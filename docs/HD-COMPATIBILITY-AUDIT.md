@@ -123,8 +123,10 @@ nonempty indexed blits. Loading all other active sequences first used
 3133/3999 usable sprite slots in both sets. This does not reproduce the
 console symptom or validate the PS5 display driver.
 
-Compile an otherwise normal PS5 executable with CXXFLAGS containing
--DFREEDINK_HEART_TRACE=1 for an opt-in diagnostic build. It emits bounded
+Build with `FREEDINK_HEART_TRACE=ON` when invoking
+`packaging/ps5/build-native.sh`, or use `--heart-trace` with the
+local Setup workflow. The default is OFF, including normal GUI builds.
+The diagnostic executable writes a session marker to startup.log. It emits bounded
 HEART messages to startup.log, indicating missing graphics, hidden
 sprites, clipping, blit failure or successful submission of frames in
 sequence 52. A successful submission does not prove a pixel is visible

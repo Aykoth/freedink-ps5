@@ -13,6 +13,10 @@ file(GLOB ALL_SRC "src/*.c" "src/*.cpp" "ps5_stubs/*.cpp")
 list(FILTER ALL_SRC EXCLUDE REGEX "[^/]*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_main|GL2)[^/]*\\.(c|cpp)$")
 
 option(FREEDINK_NATIVE_PS5 "Build native PS5 application" OFF)
+option(FREEDINK_HEART_TRACE "Enable bounded PS5 heart rendering diagnostics" OFF)
+if(FREEDINK_HEART_TRACE AND NOT FREEDINK_NATIVE_PS5)
+    message(FATAL_ERROR "FREEDINK_HEART_TRACE requires FREEDINK_NATIVE_PS5")
+endif()
 if(FREEDINK_NATIVE_PS5)
     file(GLOB PS5_ENGINE CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/platform/ps5/engine/*.cpp")
     foreach(override IN LISTS PS5_ENGINE)
@@ -23,6 +27,9 @@ if(FREEDINK_NATIVE_PS5)
 endif()
 add_executable(freedink ${ALL_SRC})
 target_compile_definitions(freedink PRIVATE FREEDINK_PS5=1)
+if(FREEDINK_HEART_TRACE)
+    target_compile_definitions(freedink PRIVATE FREEDINK_HEART_TRACE=1)
+endif()
 
 target_include_directories(freedink PRIVATE
     ${CMAKE_SOURCE_DIR}

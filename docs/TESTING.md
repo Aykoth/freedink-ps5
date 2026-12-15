@@ -5,3 +5,47 @@ RC1 initial console regression: all nine user checks passed (startup, new game, 
 For each new build test the same nine checks, then longer sessions and multiple saves. Inspect startup.log, debug.log, audio.log and memory-performance.log under /data/freedink. Keep logs local and redact paths or personal data before sharing. Verify fresh builds separately; a successful short regression does not certify the entire campaign.
 
 A fresh local Git checkout on the prepared Ubuntu host reproduced the console-tested RC1 executable byte-for-byte (SHA-256 above). No root config.h or diagnostic object files were required. This does not yet establish fresh-host SDK reproducibility.
+
+## RC2 consolidated HD-first hardware test
+
+Build from a clean committed snapshot, not a working tree containing
+unrelated experiments. Standard builds contain the HD packed-alpha and
+DualSense map corrections and have heart logging disabled. For a separate,
+local diagnostic build, run the Setup command-line workflow with the
+usual BYOA directories and artwork, and add `--heart-trace`:
+
+    ./FreeDink-PS5-Setup-x86_64.AppImage --workflow \
+      --assets /path/to/dink --icon /path/to/icon.png \
+      --background /path/to/background.png \
+      --output /path/to/RC2-heart-diagnostic --heart-trace
+
+The equivalent source command starts with `python3 setup_gui/workflow.py`.
+The command builds only local files; it never uploads. Normal GUI Setup
+does not enable the trace. Keep this test output separate from the
+ordinary build and do not distribute the user's game assets or artwork.
+
+Before hardware testing, close the existing game and back up all saves
+and the currently working app. Compare the installed campaign manifest
+with the test output; never merge differing asset editions. Edition
+changes require a separately approved, clean installation.
+
+1. Boot independently with HD and classic data, preserving the original
+   save directory. Check startup, splash and main menu.
+2. Open a dialogue that uses the HD text-box background; check opacity,
+   text legibility, clipping and responsiveness. Compare classic dialogue.
+3. With a known map pickup available, press the physical touchpad once
+   to open the map, hold it (no repeated toggle), release, then click
+   again to close. Verify movement, attack, talk, magic, inventory and menu.
+4. Reproduce a naturally occurring full-heal heart in sequence 52 while
+   below maximum life. Record whether the red sprite is visible and
+   animated, and confirm health reaches maximum on collection.
+5. For the diagnostic build only, retrieve new lines starting at
+   `HEART diagnostic build active` in /data/freedink/startup.log.
+   Record the sequence, frame, surface, outcome and bounding box;
+   the trace is capped at 72 observations per process. A drawn
+   submission is not proof of visible pixels on the physical display.
+6. Save/load, quit and relaunch. Repeat on classic assets in an isolated
+   test installation; do not overwrite the user's working saves.
+
+A host or package verification pass is not a substitute for hardware
+validation. Restore the standard executable after diagnosis.

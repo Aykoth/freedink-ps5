@@ -10,7 +10,7 @@ from backend import build
 from resources import prepare
 from provision import provision_sdk, provision_llvm, provision_native
 
-def run(assets, icon, background, output, uncompressed=False, allow_missing_audio=False, jobs=4):
+def run(assets, icon, background, output, uncompressed=False, allow_missing_audio=False, jobs=4, heart_trace=False):
     output = Path(output).expanduser().resolve()
     source = Path(assets).expanduser().resolve()
     if output == source or source in output.parents or output in source.parents:
@@ -35,7 +35,8 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         convert(icon, background, work / "artwork")
         env = provision_llvm()
         build(provision_sdk(), provision_native(env, jobs),
-              work / "artwork", result / "homebrew", jobs, build_env=env, verification=result / ".verification")
+              work / "artwork", result / "homebrew", jobs, build_env=env,
+              verification=result / ".verification", heart_trace=heart_trace)
         if output.exists():
             if not owned():
                 raise FileExistsError(output)
@@ -58,4 +59,5 @@ if __name__ == "__main__":
     p.add_argument("--uncompressed", action="store_true")
     p.add_argument("--allow-missing-audio", action="store_true")
     p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--heart-trace", action="store_true", help="Build with bounded PS5 heart rendering diagnostics (local output only)")
     run(**vars(p.parse_args()))

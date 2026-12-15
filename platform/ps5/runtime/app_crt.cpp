@@ -83,6 +83,9 @@ _start(void *process_parameters, Destructor loader_teardown)
     fd_checkpoint("04 before init\n");
     _init();
     fd_checkpoint("05 before main\n");
+#ifdef FREEDINK_HEART_TRACE
+    fd_checkpoint("HEART diagnostic build active\n");
+#endif
     const int status = application_main(argc, argv, nullptr);
     fd_checkpoint("06 main returned\n");
     catchReturnFromMain(status);
