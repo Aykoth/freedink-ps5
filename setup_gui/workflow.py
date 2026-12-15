@@ -27,7 +27,7 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         convert(icon, background, work / "artwork")
         env = provision_llvm()
         build(provision_sdk(), provision_native(env, jobs),
-              work / "artwork", result / "homebrew", jobs, build_env=env)
+              work / "artwork", result / "homebrew", jobs, build_env=env, verification=result / ".verification")
         if output.exists():
             raise FileExistsError(output)
         result.rename(output)

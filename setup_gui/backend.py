@@ -20,7 +20,7 @@ def preflight(sdk, reference, artwork):
         if not path.is_file() or not path.stat().st_size:
             raise RuntimeError(f"Missing required file: {path}")
 
-def build(sdk, reference, artwork, output, jobs, build_env=None):
+def build(sdk, reference, artwork, output, jobs, build_env=None, verification=None):
     sdk, reference, artwork, output = (Path(p).expanduser().resolve() for p in (sdk, reference, artwork, output))
     preflight(sdk, reference, artwork)
     if not 1 <= jobs <= 64:
@@ -42,6 +42,11 @@ def build(sdk, reference, artwork, output, jobs, build_env=None):
         print("STAGE 3/3: Publish local output", flush=True)
         if destination.exists() or destination.is_symlink():
             raise RuntimeError("Output appeared during build; refusing replacement")
+        if verification is not None:
+            verification = Path(verification)
+            verification.mkdir(parents=True, exist_ok=False)
+            shutil.copyfile(work / "build/converted.elf", verification / "eboot.elf")
+            shutil.copyfile(reference / "build/runtime-shim/libc-a.raw.elf", verification / "libc.elf")
         (work / "dist/PPSA89215").rename(destination)
     print(f"SUCCESS: {destination}", flush=True)
 

@@ -90,8 +90,8 @@ class Setup(QWidget):
         intro.setWordWrap(True)
         ftp_form.addRow(intro)
         self.auto_ftp = QCheckBox("Automatically transfer to PS5 after building")
-        self.auto_ftp.setToolTip("Automatic deployment is not yet implemented in this test build.")
-        self.auto_ftp.setEnabled(False)
+        self.auto_ftp.setToolTip("Internal SSD deployment only; close the game before transferring.")
+        self.auto_ftp.setEnabled(True)
         self.ftp_host = QLineEdit()
         self.ftp_host.setPlaceholderText("192.168.1.100")
         self.ftp_port = QSpinBox()
@@ -111,15 +111,21 @@ class Setup(QWidget):
         self.storage.addItem("Internal SSD (/data)", "/data")
         self.storage.addItem("M.2 NVMe (/mnt/ext1)", "/mnt/ext1")
         self.storage.addItem("USB (/mnt/usb0)", "/mnt/usb0")
+        self.storage.currentIndexChanged.connect(self.storage_changed)
         storage.addWidget(self.storage, 3)
         self.ftp_test = QPushButton("Connect to PS5")
         self.ftp_test.clicked.connect(self.test_ftp)
         storage.addWidget(self.ftp_test, 1)
         ftp_form.addRow(storage)
         ftp_form.addRow(self.auto_ftp)
-        note = QLabel("Connection testing is available. Automatic deployment is pending save-preservation validation.")
+        note = QLabel("Automatic transfer is available for Internal SSD only. Close FreeDink before deploying.")
         note.setWordWrap(True)
         ftp_form.addRow(note)
+        self.retry = QPushButton("Retry deployment")
+        self.retry.setEnabled(False)
+        self.retry.clicked.connect(self.retry_deployment)
+        ftp_form.addRow(self.retry)
+        self.pending_deployment = None
         settings.addWidget(ftp)
         layout.addWidget(QLabel("Build and deployment log"))
         self.progress = QProgressBar()
@@ -136,6 +142,23 @@ class Setup(QWidget):
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.error)
+    def storage_changed(self):
+        supported = self.storage.currentData() == "/data"
+        if not supported:
+            self.auto_ftp.setChecked(False)
+        self.auto_ftp.setEnabled(supported)
+
+    def retry_deployment(self):
+        if self.pending_deployment and QMessageBox.question(self, "Deploy to PS5", "Confirm FreeDink is closed on the PS5 before transferring.") == QMessageBox.StandardButton.Yes:
+            self.deploy()
+
+    def deploy(self):
+        output, host, port = self.pending_deployment
+        self.busy(True)
+        self.progress.setRange(0, 0)
+        self.task = "deploy"
+        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port)])
+
     def test_ftp(self):
         host = self.ftp_host.text().strip()
         if not host:
@@ -168,6 +191,8 @@ class Setup(QWidget):
     def busy(self, value):
         for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
+        self.auto_ftp.setEnabled(not value and self.storage.currentData() == "/data")
+        self.retry.setEnabled(not value and self.pending_deployment is not None)
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
             QMessageBox.warning(self, "Missing path", "Select all required files and directories.")
@@ -186,6 +211,10 @@ class Setup(QWidget):
             args.append("--uncompressed")
         if warnings:
             args.append("--allow-missing-audio")
+        if self.auto_ftp.isChecked() and not self.ftp_host.text().strip():
+            QMessageBox.warning(self, "Missing IP address", "Enter your PS5 IP address.")
+            return
+        self.pending_deployment = None
         self.log.clear()
         self.progress.setRange(0, 0)
         self.busy(True)
@@ -199,6 +228,20 @@ class Setup(QWidget):
         if getattr(self, "task", "") == "ftp":
             self.busy(False)
             self.log.appendPlainText("FTP connection test passed." if code == 0 else "FTP connection test failed.")
+            return
+        success = code == 0 and status == QProcess.ExitStatus.NormalExit
+        if self.task == "build" and success and self.auto_ftp.isChecked():
+            self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value())
+            if QMessageBox.question(self, "Deploy to PS5", "Build completed. Confirm FreeDink is closed on the PS5 before transferring.") == QMessageBox.StandardButton.Yes:
+                self.deploy()
+                return
+        if self.task == "deploy":
+            if success:
+                self.pending_deployment = None
+            self.log.appendPlainText("Deployment completed." if success else "Deployment failed. Local output retained; retry deployment after resolving the error.")
+            self.progress.setRange(0, 100)
+            self.progress.setValue(100 if success else 0)
+            self.busy(False)
             return
         self.progress.setRange(0, 100)
         self.progress.setValue(100 if code == 0 and status == QProcess.ExitStatus.NormalExit else 0)
