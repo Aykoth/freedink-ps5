@@ -1,5 +1,6 @@
 """FreeDink PS5 Setup — Linux prototype."""
 import sys
+import os
 from pathlib import Path
 from PyQt6.QtCore import QProcess
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
@@ -19,7 +20,7 @@ class Setup(QWidget):
         self.browse = []
         for key, label, value in (
             ("sdk", "PS5 SDK", "/opt/ps5-payload-sdk"),
-            ("reference", "Native tooling", str(Path(__file__).resolve().parents[2] / "syobon-reference")),
+            ("reference", "Native tooling", os.environ.get("SYOBON_ROOT", str(Path.home() / "ps5-ports/syobon-reference"))),
             ("artwork", "Authorized artwork", ""),
             ("output", "Output directory", str(Path.home() / "FreeDink-PS5-output"))):
             row = QHBoxLayout()
