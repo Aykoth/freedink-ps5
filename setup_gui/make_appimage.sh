@@ -12,6 +12,10 @@ SRC="$APP/usr/share/freedink"
 mkdir -p "$SRC"
 # Export only committed source, never local assets, logs or credentials.
 git archive HEAD | tar -x -C "$SRC"
+PYDEPS="$ROOT/build/portable-stage/pydeps"
+test -d "$PYDEPS/PyQt6"
+test -d "$PYDEPS/PIL"
+cp -a "$PYDEPS" "$APP/usr/share/freedink/_pydeps"
 cp "$SRC/share/pixmaps/freedink.png" "$APP/freedink-setup.png"
 cat > "$APP/freedink-setup.desktop" <<'DESKTOP'
 [Desktop Entry]
@@ -27,6 +31,16 @@ cat > "$APP/AppRun" <<'RUN'
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)/usr/share/freedink"
 export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$ROOT/_pydeps"
+export PYTHONNOUSERSITE=1
+if ! python3 -c 'import sys; assert sys.version_info[:2] == (3,14); import PyQt6, PIL' 2>/dev/null; then
+    echo "This development AppImage requires Python 3.14 and compatible Linux runtime libraries." >&2
+    exit 1
+fi
+if [[ "${1:-}" == --workflow ]]; then
+    shift
+    exec python3 -u "$ROOT/setup_gui/workflow.py" "$@"
+fi
 if [[ "${1:-}" == --backend ]]; then
     shift
     exec python3 -u "$ROOT/setup_gui/backend.py" "$@"

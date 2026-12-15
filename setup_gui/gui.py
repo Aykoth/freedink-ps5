@@ -7,17 +7,41 @@ from PyQt6.QtGui import QPixmap
 from assets import inspect
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QPlainTextEdit,
-    QProgressBar, QCheckBox, QMessageBox)
+    QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea)
 
 class Setup(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("FreeDink PS5 Setup — PPSA89215")
-        self.resize(820, 820)
+        self.resize(790, 900)
+        self.setStyleSheet("""
+            QWidget { background: #121826; color: #e8edf5; font-size: 14px; }
+            QLabel { background: transparent; }
+            QLineEdit, QSpinBox, QPlainTextEdit { background: #121826; border: 1px solid #343e4e; border-radius: 8px; padding: 10px; selection-background-color: #376ba3; }
+            QPushButton { background: #151d2b; border: 1px solid #343e4e; border-radius: 8px; padding: 11px; }
+            QPushButton:hover { background: #233248; border-color: #77a9e6; }
+            QPushButton:disabled, QCheckBox:disabled { color: #788393; }
+            QGroupBox { border: 0; border-top: 1px solid #343e4e; margin-top: 20px; padding-top: 22px; font-weight: bold; }
+            QGroupBox::title { subcontrol-origin: margin; left: 0; padding: 0 8px 0 0; }
+            QScrollArea { border: 0; }
+            QCheckBox { spacing: 9px; padding: 6px 0; }
+            QProgressBar { border: 1px solid #343e4e; border-radius: 5px; text-align: center; }
+            QProgressBar::chunk { background: #397b57; border-radius: 4px; }
+        """)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("<h1>FreeDink PS5 Setup</h1>Native PS5 port · PPSA89215"))
-        form = QFormLayout()
-        layout.addLayout(form)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
+        layout.addWidget(QLabel("<span style='color:#77a9e6;font-size:24px'>🎮</span> <b style='font-size:20px'>FreeDink PS5 Setup</b><br>Native PS5 port · PPSA89215"))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        settings = QVBoxLayout(content)
+        scroll.setWidget(content)
+        layout.addWidget(scroll, 3)
+        files = QGroupBox()
+        form = QVBoxLayout(files)
+        form.setSpacing(12)
+        settings.addWidget(files)
         self.fields = {}
         self.browse = []
         self.previews = {}
@@ -39,20 +63,47 @@ class Setup(QWidget):
             if key in ("icon", "background"):
                 preview = QLabel("No image selected")
                 preview.setFixedHeight(76)
+                preview.hide()
                 self.previews[key] = preview
                 group.addWidget(preview)
                 field.textChanged.connect(lambda _, k=key: self.preview(k))
-            form.addRow(label, group)
+            form.addWidget(QLabel("<b>"+label+"</b>"))
+            form.addLayout(group)
             self.fields[key] = field
             self.browse.append(button)
-        layout.addWidget(QLabel("Supported image formats: PNG, JPG, JPEG and WebP."))
-        layout.addWidget(QLabel("Background automatically converted to 3840 × 2160 BC7 DDS."))
+        settings.addWidget(QLabel("Supported image formats: PNG, JPG, JPEG and WebP."))
+        settings.addWidget(QLabel("Background automatically converted to 3840 × 2160 BC7 DDS."))
         self.compress = QCheckBox("Compress game assets (recommended)")
         self.compress.setChecked(True)
-        layout.addWidget(self.compress)
+        settings.addWidget(self.compress)
         helper = QLabel("Reduces package size and makes FTP transfers considerably faster. Game assets are automatically extracted on first launch.")
         helper.setWordWrap(True)
-        layout.addWidget(helper)
+        settings.addWidget(helper)
+        ftp = QGroupBox("Deploy to PS5")
+        ftp_form = QFormLayout(ftp)
+        self.auto_ftp = QCheckBox("Automatically transfer to PS5 after building")
+        self.auto_ftp.setToolTip("Automatic deployment is not yet implemented in this test build.")
+        self.auto_ftp.setEnabled(False)
+        ftp_form.addRow(self.auto_ftp)
+        self.ftp_host = QLineEdit()
+        self.ftp_host.setPlaceholderText("PS5 IP address")
+        self.ftp_port = QSpinBox()
+        self.ftp_port.setRange(1, 65535)
+        self.ftp_port.setValue(2121)
+        network = QHBoxLayout()
+        for label, widget, stretch in (("PS5 IP address", self.ftp_host, 3), ("FTP port", self.ftp_port, 1)):
+            column = QVBoxLayout()
+            column.addWidget(QLabel(label))
+            column.addWidget(widget)
+            network.addLayout(column, stretch)
+        ftp_form.addRow(network)
+        self.ftp_test = QPushButton("Test connection")
+        self.ftp_test.clicked.connect(self.test_ftp)
+        ftp_form.addRow(self.ftp_test)
+        note = QLabel("Connection testing is available. Automatic deployment is pending save-preservation validation.")
+        note.setWordWrap(True)
+        ftp_form.addRow(note)
+        settings.addWidget(ftp)
         layout.addWidget(QLabel("Build and deployment log"))
         self.progress = QProgressBar()
         layout.addWidget(self.progress)
@@ -68,6 +119,16 @@ class Setup(QWidget):
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.error)
+    def test_ftp(self):
+        host = self.ftp_host.text().strip()
+        if not host:
+            QMessageBox.warning(self, "Missing IP address", "Enter your PS5 IP address.")
+            return
+        self.log.appendPlainText("Testing FTP connection (read-only)...")
+        self.busy(True)
+        self.task = "ftp"
+        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_test.py")), host, str(self.ftp_port.value())])
+
     def choose(self, key):
         field = self.fields[key]
         if key in self.previews:
@@ -82,11 +143,13 @@ class Setup(QWidget):
         pix = QPixmap(self.fields[key].text())
         label = self.previews[key]
         if pix.isNull():
+            label.hide()
             label.setText("No valid image selected")
         else:
+            label.show()
             label.setPixmap(pix.scaled(220, 76, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     def busy(self, value):
-        for widget in [self.start, self.compress, *self.fields.values(), *self.browse]:
+        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
@@ -109,12 +172,17 @@ class Setup(QWidget):
         self.log.clear()
         self.progress.setRange(0, 0)
         self.busy(True)
+        self.task = "build"
         self.process.start(sys.executable, args)
     def read(self):
         self.log.insertPlainText(bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace"))
         self.log.ensureCursorVisible()
     def finished(self, code, status):
         self.read()
+        if getattr(self, "task", "") == "ftp":
+            self.busy(False)
+            self.log.appendPlainText("FTP connection test passed." if code == 0 else "FTP connection test failed.")
+            return
         self.progress.setRange(0, 100)
         self.progress.setValue(100 if code == 0 and status == QProcess.ExitStatus.NormalExit else 0)
         self.busy(False)
