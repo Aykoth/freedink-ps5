@@ -38,7 +38,7 @@ def plan(output):
             raise ValueError("Unexpected output file: "+rel)
     if not {APP+"/"+x for x in APP_FILES}.issubset({r for _,r,_ in result}):
         raise ValueError("Incomplete application")
-    return sorted(result,key=lambda x: x[1].startswith(APP+"/"))
+    return sorted(result,key=lambda x: (x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
 
 def ensure_dir(ftp,path):
     current=""
@@ -55,9 +55,17 @@ def existing(ftp,path):
     lines=[]
     ftp.retrlines("LIST "+posixpath.dirname(path),lines.append)
     name=posixpath.basename(path).casefold()
+    matches=[]
     for line in lines:
         fields=line.split(None,8)
-        if len(fields)==9 and fields[8].casefold()==name:
+        if len(fields)!=9 or fields[0][0] not in "-dl":
+            raise ValueError("Unrecognized FTP directory listing: "+line)
+        if fields[8].casefold()==name:
+            matches.append(fields)
+    if len(matches)>1:
+        raise ValueError("Ambiguous case-insensitive destination: "+path)
+    for fields in matches:
+        if fields[8].casefold()==name:
             if not fields[0].startswith("-"):
                 raise ValueError("Destination is not a regular file: "+path)
             return True
@@ -74,6 +82,11 @@ def deploy(output,host,port=2121,storage="/data"):
     if storage!="/data":
         raise ValueError("External storage deployment is not validated yet")
     files=plan(output)
+    for local,rel,_ in files:
+        if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
+            reference=Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
+            if not reference.is_file() or reference.is_symlink():
+                raise ValueError("Missing or invalid verification reference: "+str(reference))
     token=uuid.uuid4().hex
     staged=[]
     with FTP() as ftp:
@@ -87,6 +100,8 @@ def deploy(output,host,port=2121,storage="/data"):
                 if preserve and existing(ftp,dest):
                     print("Preserved "+rel,flush=True)
                     continue
+                if not preserve:
+                    existing(ftp,dest)
                 tmp=dest+".upload-"+token
                 staged.append((tmp,dest,preserve))
                 with local.open("rb") as f:

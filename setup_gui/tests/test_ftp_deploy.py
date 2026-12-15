@@ -47,6 +47,23 @@ class DeployTests(unittest.TestCase):
             p=Path(tmp)/"freedink/dink/save1.dat"
             p.parent.mkdir(parents=True);p.write_bytes(b"save")
             with self.assertRaisesRegex(ValueError,"Protected"): d.plan(tmp)
+    def test_ambiguous_destination(self):
+        ftp=FakeFTP()
+        ftp.files["/data/freedink/dink/Map.dat"]=b"duplicate"
+        with self.assertRaisesRegex(ValueError,"Ambiguous"):
+            d.existing(ftp,"/data/freedink/dink/map.dat")
+    def test_malformed_listing(self):
+        ftp=FakeFTP()
+        with patch.object(ftp,"retrlines",side_effect=lambda cmd,cb:cb("invalid listing")):
+            with self.assertRaisesRegex(ValueError,"Unrecognized"):
+                d.existing(ftp,"/data/freedink/dink/map.dat")
+    def test_eboot_last(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in d.APP_FILES:
+                p=Path(tmp)/d.APP/name
+                p.parent.mkdir(parents=True,exist_ok=True)
+                p.write_bytes(b"fixture")
+            self.assertEqual(d.plan(tmp)[-1][1],d.APP+"/eboot.bin")
     def test_external_blocked(self):
         with self.assertRaisesRegex(ValueError,"External"): d.deploy(".","fixture",storage="/mnt/ext1")
 
