@@ -16,3 +16,12 @@ Initial console regression passed: original campaign startup, rendering, control
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 The upstream README, AUTHORS, ChangeLog and COPYING remain intact. See COPYING for GPL terms. Private development does not remove license obligations when distributing binaries or source.
+
+## Contributors
+
+- **Aykoth** — PS5 port maintainer, project direction and console testing.
+- **ChatGPT (OpenAI)** — AI-assisted engineering, debugging, build tooling and technical documentation.
+
+This project is developed extensively with AI assistance, with human direction, review and real-hardware testing.
+
+See AUTHORS for the original GNU FreeDink contributors and THIRD_PARTY_NOTICES.md for external contributions.
