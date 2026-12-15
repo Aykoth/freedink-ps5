@@ -49,3 +49,38 @@ changes require a separately approved, clean installation.
 
 A host or package verification pass is not a substitute for hardware
 validation. Restore the standard executable after diagnosis.
+
+### Consolidated local validation (source d502a64)
+
+On ubuntups5 with the provisioned PacBrew v0.41.1 SDK and LLVM 21.1.8,
+the committed source and rebuilt Linux AppImage passed:
+
+- Host touchpad action regression; classic and HD heart-sequence tests
+  with 3133/3999 usable slots occupied before loading hearts.
+- Synthetic alpha/classic palette regression and actual locally supplied
+  HD dialog BMP alpha test (0.706 ms/blit on this host, not a PS5 timing).
+- Setup regression suite: 18/18; AppImage extraction, CLI help and
+  offscreen GUI initialization with automatic FTP initially disabled.
+- End-to-end Setup from the extracted AppImage: compressed HD diagnostic
+  (1201 files) and uncompressed classic standard (796 files). Both
+  independently verified asset manifests against the original input
+  directories and packaged payloads; no protected saves in either.
+- Signed eboot.bin and libc.prx integrity, extracted ELF load segment
+  comparisons, title metadata, artwork dimensions and runtime resources.
+  Diagnostic log strings exist only in the diagnostic ELF. The standard
+  eboot.bin is byte-identical to the earlier verified b38f64e build.
+
+Local outputs (not releases; game data and personal artwork remain local):
+
+    dist/FreeDink-PS5-Setup-RC2-d502a64-x86_64.AppImage
+    build/rc2-consolidated-d502a64/hd-diagnostic
+    build/rc2-consolidated-d502a64/classic-standard
+
+SHA-256:
+- AppImage: c65bf48cf8c402ee348503aafb7ea244b856ba0809e763f5980afa876a0eb1e1
+- Standard eboot.bin: 5365ec41dc34fa18c89b1d860994b1c0facce3433f6e963324e83179ce5c3374
+- Diagnostic eboot.bin: f8501ab977e5ae200740949e0b338cb983d446299fe6a2643dafe6af7e5ec860
+
+No console transfers performed. Windows Setup, fresh Linux hosts and
+physical PS5 playback still need validation. The Linux developer
+AppImage currently requires host Python 3.14 and compatible libraries.
