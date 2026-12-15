@@ -321,6 +321,8 @@ bool App::check_arg(int argc, char *argv[]) {
 	
 	fd_checkpoint("before log_init\n");
 	log_init();
+	extern bool ps5_extract_assets();
+	if (!ps5_extract_assets()) { log_error("Asset pack extraction failed"); return false; }
 	fd_checkpoint("before paths_init\n");
 	
 	if (!paths_init(argv[0], refdir_opt, dmoddir_opt)) {
@@ -362,7 +364,7 @@ int App::main(int argc, char *argv[]) {
   /* SDL */
   /* Init timer subsystem */
   fd_checkpoint("before SDL timer\n");
-  if (SDL_Init(SDL_INIT_TIMER) == -1) {
+  if (!SDL_WasInit(SDL_INIT_TIMER) && SDL_Init(SDL_INIT_TIMER) == -1) {
     log_error("Timer initialization error: %s\n", SDL_GetError());
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, PACKAGE_STRING,
 								 log_getLastLog(), NULL);
