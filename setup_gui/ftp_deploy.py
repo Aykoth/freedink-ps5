@@ -78,6 +78,40 @@ def delete_file(ftp,path):
         if str(exc).strip() != "226 File deleted":
             raise
 
+def publish(ftp, staged, token):
+    """Keep remote originals until all replacements have succeeded."""
+    attempted=[]
+    try:
+        for tmp,dest,preserve in staged:
+            present=existing(ftp,dest)
+            if preserve and present:
+                delete_file(ftp,tmp)
+                continue
+            backup=dest+".rollback-"+token
+            if existing(ftp,backup):
+                raise ValueError("Rollback destination already exists: "+backup)
+            attempted.append((tmp,dest,backup,present))
+            if present:
+                ftp.rename(dest,backup)
+            ftp.rename(tmp,dest)
+            print("Published "+dest,flush=True)
+    except Exception:
+        for tmp,dest,backup,present in reversed(attempted):
+            try:
+                if existing(ftp,backup):
+                    ftp.rename(backup,dest)
+                elif not present and not existing(ftp,tmp) and existing(ftp,dest):
+                    delete_file(ftp,dest)
+            except Exception as exc:
+                print("ROLLBACK INCOMPLETE: "+dest+"; original backup if present: "+backup+"; "+str(exc),flush=True)
+        raise
+    for _,dest,backup,present in attempted:
+        if present:
+            try:
+                delete_file(ftp,backup)
+            except Exception as exc:
+                print("Backup cleanup required: "+backup+"; "+str(exc),flush=True)
+
 def deploy(output,host,port=2121,storage="/data"):
     if storage!="/data":
         raise ValueError("External storage deployment is not validated yet")
@@ -119,12 +153,7 @@ def deploy(output,host,port=2121,storage="/data"):
                     if h.hexdigest()!=expected:
                         raise IOError("Staged verification failed: "+rel)
                 print("Verified "+rel,flush=True)
-            for tmp,dest,preserve in staged:
-                if preserve and existing(ftp,dest):
-                    delete_file(ftp,tmp)
-                else:
-                    ftp.rename(tmp,dest)
-                print("Published "+dest,flush=True)
+            publish(ftp, staged, token)
         finally:
             for tmp,_,_ in staged:
                 try:
