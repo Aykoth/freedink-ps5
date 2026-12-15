@@ -125,7 +125,16 @@ def deploy(output,host,port=2121,storage="/data"):
                 reference = None
                 if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
                     reference = Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
-                if not preserve and existing(ftp,dest) and matches(ftp,dest,local,reference):
+                present=existing(ftp,dest)
+                if rel=="freedink/freedink-assets.zip" and not present:
+                    installed=storage+"/freedink/freedink-assets.installed.zip"
+                    if existing(ftp,installed) and matches(ftp,installed,local):
+                        # Require the extracted essential files as well as the archive.
+                        essentials=("dink.dat","dink.ini","hard.dat","map.dat")
+                        if all(existing(ftp,storage+"/freedink/dink/"+name) for name in essentials):
+                            print("Already extracted; skipped "+rel,flush=True)
+                            continue
+                if not preserve and present and matches(ftp,dest,local,reference):
                     print("Already verified; skipped "+rel,flush=True)
                     continue
                 tmp=dest+".upload-"+token

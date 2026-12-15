@@ -78,6 +78,19 @@ class DeployTests(unittest.TestCase):
                 upload.reset_mock()
                 d.deploy(tmp,"fixture")
                 self.assertEqual(upload.call_count,0)
+    def test_installed_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"archive";p.write_bytes(b"archive")
+            ftp=FakeFTP()
+            ftp.files["/data/freedink/freedink-assets.installed.zip"]=b"archive"
+            for name in ("dink.dat","dink.ini","hard.dat","map.dat"):
+                ftp.files["/data/freedink/dink/"+name]=b"asset"
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=[(p,"freedink/freedink-assets.zip",False)]),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                d.deploy(tmp,"fixture")
+                self.assertEqual(upload.call_count,0)
+                del ftp.files["/data/freedink/dink/hard.dat"]
+                d.deploy(tmp,"fixture")
+                self.assertEqual(upload.call_count,1)
     def test_external_blocked(self):
         with self.assertRaisesRegex(ValueError,"External"): d.deploy(".","fixture",storage="/mnt/ext1")
 
