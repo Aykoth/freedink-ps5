@@ -121,10 +121,6 @@ class Setup(QWidget):
         note = QLabel("Automatic transfer is available for Internal SSD only. Close FreeDink before deploying.")
         note.setWordWrap(True)
         ftp_form.addRow(note)
-        self.retry = QPushButton("Retry deployment")
-        self.retry.setEnabled(False)
-        self.retry.clicked.connect(self.retry_deployment)
-        ftp_form.addRow(self.retry)
         self.pending_deployment = None
         settings.addWidget(ftp)
         layout.addWidget(QLabel("Build and deployment log"))
@@ -147,10 +143,6 @@ class Setup(QWidget):
         if not supported:
             self.auto_ftp.setChecked(False)
         self.auto_ftp.setEnabled(supported)
-
-    def retry_deployment(self):
-        if self.pending_deployment and QMessageBox.question(self, "Deploy to PS5", "Confirm FreeDink is closed on the PS5 before transferring.") == QMessageBox.StandardButton.Yes:
-            self.deploy()
 
     def deploy(self):
         output, host, port = self.pending_deployment
@@ -192,7 +184,6 @@ class Setup(QWidget):
         for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
         self.auto_ftp.setEnabled(not value and self.storage.currentData() == "/data")
-        self.retry.setEnabled(not value and self.pending_deployment is not None)
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
             QMessageBox.warning(self, "Missing path", "Select all required files and directories.")
@@ -232,13 +223,12 @@ class Setup(QWidget):
         success = code == 0 and status == QProcess.ExitStatus.NormalExit
         if self.task == "build" and success and self.auto_ftp.isChecked():
             self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value())
-            if QMessageBox.question(self, "Deploy to PS5", "Build completed. Confirm FreeDink is closed on the PS5 before transferring.") == QMessageBox.StandardButton.Yes:
-                self.deploy()
-                return
+            self.deploy()
+            return
         if self.task == "deploy":
             if success:
                 self.pending_deployment = None
-            self.log.appendPlainText("Deployment completed." if success else "Deployment failed. Local output retained; retry deployment after resolving the error.")
+            self.log.appendPlainText("Deployment completed." if success else "Deployment failed. Local output retained; build again after resolving the error.")
             self.progress.setRange(0, 100)
             self.progress.setValue(100 if success else 0)
             self.busy(False)

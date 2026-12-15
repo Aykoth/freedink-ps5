@@ -1,6 +1,7 @@
 """Local setup workflow; console deployment is a separate operation."""
 import argparse
 import os
+import uuid
 from pathlib import Path
 import tempfile
 from assets import package
@@ -14,8 +15,15 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
     source = Path(assets).expanduser().resolve()
     if output == source or source in output.parents or output in source.parents:
         raise ValueError("Choose an output directory separate from the game assets")
-    if output.exists():
-        raise FileExistsError("Choose a new output directory: " + str(output))
+    def owned():
+        return output.is_dir() and not output.is_symlink() and (
+            (output / ".verification/eboot.elf").is_file()
+            and (output / ".verification/libc.elf").is_file()
+            and (output / "homebrew/PPSA89215/eboot.bin").is_file()
+            and {p.name for p in output.iterdir()} == {"homebrew", "freedink", ".verification"}
+        )
+    if output.exists() and not owned():
+        raise FileExistsError("Output is not a recognized FreeDink build: " + str(output))
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".freedink-setup-", dir=output.parent) as tmp:
         work = Path(tmp)
@@ -29,8 +37,18 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         build(provision_sdk(), provision_native(env, jobs),
               work / "artwork", result / "homebrew", jobs, build_env=env, verification=result / ".verification")
         if output.exists():
-            raise FileExistsError(output)
-        result.rename(output)
+            if not owned():
+                raise FileExistsError(output)
+            backup = output.with_name(output.name + ".previous-" + uuid.uuid4().hex)
+            output.rename(backup)
+            try:
+                result.rename(output)
+            except BaseException:
+                backup.rename(output)
+                raise
+            print("Previous local build retained: " + str(backup), flush=True)
+        else:
+            result.rename(output)
     print("Local build completed: " + str(output), flush=True)
 
 if __name__ == "__main__":
