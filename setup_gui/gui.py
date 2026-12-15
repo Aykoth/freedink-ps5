@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPixmap
 from assets import inspect
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QPlainTextEdit,
-    QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea)
+    QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea, QComboBox)
 
 class Setup(QWidget):
     def __init__(self):
@@ -82,29 +82,41 @@ class Setup(QWidget):
         helper = QLabel("Reduces package size and makes FTP transfers considerably faster. Game assets are automatically extracted on first launch.")
         helper.setWordWrap(True)
         settings.addWidget(helper)
-        ftp = QGroupBox("Deploy to PS5")
+        ftp = QGroupBox("Console Connection & Storage")
+        ftp.setStyleSheet("QGroupBox { border: 1px solid #343e4e; border-radius: 10px; margin-top: 14px; padding: 18px 12px 12px; } QGroupBox::title { left: 12px; color: #e8edf5; } QComboBox { background: #121826; border: 1px solid #343e4e; border-radius: 8px; padding: 10px; }")
         ftp_form = QFormLayout(ftp)
         ftp_form.setVerticalSpacing(14)
+        intro = QLabel("Start ftpsrv on your PS5, connect, and select a storage target.")
+        intro.setWordWrap(True)
+        ftp_form.addRow(intro)
         self.auto_ftp = QCheckBox("Automatically transfer to PS5 after building")
         self.auto_ftp.setToolTip("Automatic deployment is not yet implemented in this test build.")
         self.auto_ftp.setEnabled(False)
-        ftp_form.addRow(self.auto_ftp)
         self.ftp_host = QLineEdit()
-        self.ftp_host.setPlaceholderText("PS5 IP address")
+        self.ftp_host.setPlaceholderText("192.168.1.100")
         self.ftp_port = QSpinBox()
         self.ftp_port.setRange(1, 65535)
         self.ftp_port.setValue(2121)
         network = QHBoxLayout()
-        for label, widget, stretch in (("PS5 IP address", self.ftp_host, 3), ("FTP port", self.ftp_port, 1)):
+        for label, widget, stretch in (("PS5 Local IP", self.ftp_host, 3), ("FTP port", self.ftp_port, 1)):
             column = QVBoxLayout()
             column.setSpacing(8)
             column.addWidget(QLabel(label))
             column.addWidget(widget)
             network.addLayout(column, stretch)
         ftp_form.addRow(network)
-        self.ftp_test = QPushButton("Test connection")
+        ftp_form.addRow(QLabel("PS5 Storage Target"))
+        storage = QHBoxLayout()
+        self.storage = QComboBox()
+        self.storage.addItem("Internal SSD (/data)", "/data")
+        self.storage.addItem("M.2 NVMe (/mnt/ext1)", "/mnt/ext1")
+        self.storage.addItem("USB (/mnt/usb0)", "/mnt/usb0")
+        storage.addWidget(self.storage, 3)
+        self.ftp_test = QPushButton("Connect to PS5")
         self.ftp_test.clicked.connect(self.test_ftp)
-        ftp_form.addRow(self.ftp_test)
+        storage.addWidget(self.ftp_test, 1)
+        ftp_form.addRow(storage)
+        ftp_form.addRow(self.auto_ftp)
         note = QLabel("Connection testing is available. Automatic deployment is pending save-preservation validation.")
         note.setWordWrap(True)
         ftp_form.addRow(note)
@@ -132,7 +144,7 @@ class Setup(QWidget):
         self.log.appendPlainText("Testing FTP connection (read-only)...")
         self.busy(True)
         self.task = "ftp"
-        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_test.py")), host, str(self.ftp_port.value())])
+        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_test.py")), host, str(self.ftp_port.value()), self.storage.currentData()])
 
     def choose(self, key):
         field = self.fields[key]
@@ -154,7 +166,7 @@ class Setup(QWidget):
             label.show()
             label.setPixmap(pix.scaled(220, 76, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     def busy(self, value):
-        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.ftp_test, *self.fields.values(), *self.browse]:
+        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
