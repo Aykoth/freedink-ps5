@@ -35,6 +35,7 @@ extern "C" void ps5_memory_checkpoint(const char *);
 #include "IOGfxPrimitives.h"
 #include "gfx.h"
 #include "ImageLoader.h"
+#include "packed_sprite_alpha.h"
 
 #include "fastfile.h"
 #include "io_util.h"
@@ -187,9 +188,8 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 			/* rwops error? */
 			log_error("Failed to open '%s' in fastfile '%s'", crap, fullpath);
 		} else {
-			/* We use IMG_Load_RW instead of SDL_LoadBMP because there
-           is no _RW access in plain SDL. However there is no
-           intent to support anything else than 8bit BMPs. */
+			/* Decode packed BMPs through SDL_image; retain the classic
+           paletted path and handle 32-bit HD bitmaps separately. */
 			surf = IMG_Load_RW(rw, 1); // auto free()
 			if (maiden) log_error("MAIDEN decode=%p error=%s",(void*)surf,surf ? "none" : SDL_GetError());
 			if (surf == NULL)
@@ -200,13 +200,21 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 			FastFileClose(pfile);
 			break;
 		}
-		if (surf->format->BitsPerPixel != 8) {
-			log_error("Failed to load %s from fastfile %s:"
-					" only 8bit paletted bitmaps are supported in dir.ff archives.",
-					crap, fullpath);
+		if (surf->format->BitsPerPixel == 32) {
+			SDL_Surface *rgba = ps5_prepare_packed_alpha(surf, black, leftalign);
 			SDL_FreeSurface(surf);
-			continue;
-		}
+			surf = rgba;
+			if (!surf) {
+				log_error("Failed to prepare high-color packed sprite %s: %s", crap, SDL_GetError());
+				FastFileClose(pfile);
+				break;
+			}
+		} else if (surf->format->BitsPerPixel != 8) {
+			log_error("Unsupported packed sprite depth for %s in %s", crap, fullpath);
+			SDL_FreeSurface(surf);
+			FastFileClose(pfile);
+			break; // do not leave an uninitialized hole or leak the FF handle
+		} else {
 
 		// Palettes and transparency
 
@@ -277,6 +285,7 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 			}
 			SDL_SetColorKey(surf, SDL_TRUE, 0);
 		}
+		} // classic 8-bit packed sprite path
 
 		k[myslot].box.top = 0;
 		k[myslot].box.left = 0;

@@ -69,3 +69,36 @@ Do not conflate this with the separate HD 32-bit dialogue image issue.
 
 RTDink is a reference for behavior, not a replacement engine or a source
 of bundled game files. This audit changed no engine code or PS5 data.
+
+## Targeted packed-alpha implementation
+
+The PS5 archive loader now accepts decoded 32-bit bitmaps, converts them
+to RGBA, preserves explicit partial alpha and applies the existing opaque
+white/black key policy (except LEFTALIGN). The ordinary 8-bit path is
+unchanged. Unsupported depths close the archive handle and terminate the
+sequence instead of leaving an uninitialized hole.
+
+Tagged RGBA surfaces use an explicit indexed-color compositing path for
+unscaled software blits. It preserves the original destination index for
+zero alpha, blends other pixels against the destination palette, and maps
+the result to the nearest available palette color. A per-blit cache
+avoids repeating palette lookups. Truecolor destinations and ordinary
+untagged surfaces use SDL's normal blit. This is not a switch to a
+truecolor engine; palette quantization remains, and scaled high-color
+sprites / additional bitmap depths are outside this correction.
+
+Host regression test (no game data required):
+
+```sh
+c++ -O2 -std=c++11 -Iplatform/ps5/engine \
+  platform/ps5/tests/test_packed_sprite_alpha.cpp \
+  platform/ps5/engine/packed_sprite_alpha.cpp \
+  $(pkg-config --cflags --libs sdl2 SDL2_image) -o /tmp/test-packed-alpha
+/tmp/test-packed-alpha
+```
+
+An optional path to a locally extracted, user-supplied HD main-02.bmp
+checks the actual 540x330 frame. The inspected reference frame yielded
+56,346 keyed-transparent, 92,826 partial-alpha, and 29,028 opaque pixels.
+Measured host compositing time was about 0.7 ms per blit; hardware
+performance and dialogue appearance still require real PS5 validation.

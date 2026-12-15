@@ -1,4 +1,5 @@
 #include "IOGfxSurfaceSW.h"
+#include "packed_sprite_alpha.h"
 
 #include "SDL.h"
 #include "SDL2_rotozoom.h"
@@ -33,7 +34,7 @@ int IOGfxSurfaceSW::blit(IOGfxSurface* src, const SDL_Rect* srcrect, SDL_Rect* d
 	if (src == NULL)
 		return SDL_SetError("IOGfxSurfaceSW::blit: passed a NULL surface");
 	SDL_Surface* src_sdl = dynamic_cast<IOGfxSurfaceSW*>(src)->image;
-	return SDL_BlitSurface(src_sdl, srcrect, image, dstrect);
+	return ps5_blit_packed_alpha(src_sdl, srcrect, image, dstrect);
 }
 
 /**
@@ -86,7 +87,7 @@ int gfx_blit_stretch(SDL_Surface *src_surf, const SDL_Rect *src_rect_opt,
 		SDL_FreeSurface(scaled);
 	} else {
 		/* No scaling */
-		retval = SDL_BlitSurface(src_surf, &src_rect, dst_surf, dst_rect);
+		retval = ps5_blit_packed_alpha(src_surf, &src_rect, dst_surf, dst_rect);
 	}
 	return retval;
 }
