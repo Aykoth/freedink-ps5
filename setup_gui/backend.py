@@ -20,7 +20,7 @@ def preflight(sdk, reference, artwork):
         if not path.is_file() or not path.stat().st_size:
             raise RuntimeError(f"Missing required file: {path}")
 
-def build(sdk, reference, artwork, output, jobs):
+def build(sdk, reference, artwork, output, jobs, build_env=None):
     sdk, reference, artwork, output = (Path(p).expanduser().resolve() for p in (sdk, reference, artwork, output))
     preflight(sdk, reference, artwork)
     if not 1 <= jobs <= 64:
@@ -31,7 +31,7 @@ def build(sdk, reference, artwork, output, jobs):
         raise RuntimeError(f"Output already exists: {destination}; choose a new directory")
     with tempfile.TemporaryDirectory(prefix=".freedink-", dir=output) as tmp:
         work = Path(tmp)
-        env = dict(os.environ, PS5_PAYLOAD_SDK=str(sdk), SYOBON_ROOT=str(reference),
+        env = dict(build_env if build_env is not None else os.environ, PS5_PAYLOAD_SDK=str(sdk), SYOBON_ROOT=str(reference),
                    FREEDINK_BUILD_DIR=str(work / "build"), JOBS=str(jobs),
                    FREEDINK_ARTWORK=str(artwork), FREEDINK_EBOOT=str(work / "build/eboot.bin"),
                    FREEDINK_DIST_DIR=str(work / "dist"))

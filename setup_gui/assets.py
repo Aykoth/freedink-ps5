@@ -1,0 +1,105 @@
+"""Validate and package user-supplied campaign files without modifying them."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+MAX_FILE = 512 * 1024**2
+MAX_TOTAL = 4 * 1024**3
+MAX_ENTRIES = 20000
+
+def protected(name):
+    n = name.lower()
+    return (n in {"save", "saves", "dmods", "debug.txt"}
+            or n.endswith(".asset-pack.tmp")
+            or (n.startswith("save") and n.endswith(".dat")))
+
+def inspect(root):
+    root = Path(root).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Select the game assets directory")
+    files = []
+    seen = set()
+    total = 0
+    for folder, dirs, names in os.walk(root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if not protected(d))
+        for d in dirs:
+            if (Path(folder) / d).is_symlink():
+                raise ValueError(f"Symbolic link not supported: {d}")
+        for name in sorted(names):
+            if protected(name):
+                continue
+            p = Path(folder) / name
+            rel = p.relative_to(root).as_posix()
+            if (len(rel.encode("utf-8")) > 512 or any(c in rel for c in "\\:")
+                    or any(ord(c) < 32 for c in rel) or p.is_symlink()
+                    or not p.is_file()):
+                raise ValueError(f"Unsupported asset path: {rel}")
+            key = rel.casefold()
+            if key in seen:
+                raise ValueError(f"Case-insensitive filename collision: {rel}")
+            seen.add(key)
+            size = p.stat().st_size
+            total += size
+            files.append((p, rel))
+            if size > MAX_FILE or total > MAX_TOTAL or len(files) > MAX_ENTRIES:
+                raise ValueError("Game assets exceed PS5 extractor limits")
+    missing = [n for n in ("dink.dat", "dink.ini", "hard.dat", "map.dat")
+               if n not in seen]
+    missing += [d + "/" for d in ("graphics", "tiles", "story")
+                if not any(n.startswith(d + "/") for n in seen)]
+    if missing:
+        raise ValueError("Missing essential game assets: " + ", ".join(missing))
+    warnings = []
+    if not any(n.startswith("sound/") and n.endswith((".wav", ".ogg")) for n in seen):
+        warnings.append("Missing sound effects (WAV/OGG)")
+    if not any(n.startswith("sound/") and n.endswith((".mid", ".midi", ".ogg")) for n in seen):
+        warnings.append("Missing music assets (MIDI/OGG)")
+    return files, total, warnings
+
+def package(root, output, compress=True, allow_missing_audio=False):
+    files, total, warnings = inspect(root)
+    if warnings and not allow_missing_audio:
+        raise ValueError("; ".join(warnings) + ". Explicit confirmation required.")
+    output = Path(output).expanduser().resolve()
+    source = Path(root).expanduser().resolve()
+    if output == source or source in output.parents or output in source.parents:
+        raise ValueError("Output and source must be separate directories")
+    output.mkdir(parents=True, exist_ok=True)
+    dest = output / ("freedink-assets.zip" if compress else "dink")
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError(dest)
+    with tempfile.TemporaryDirectory(prefix=".assets-", dir=output) as tmp:
+        staged = Path(tmp) / dest.name
+        if compress:
+            with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+                for p, rel in files:
+                    z.write(p, rel)
+            with zipfile.ZipFile(staged) as z:
+                if z.testzip() is not None or len(z.infolist()) != len(files):
+                    raise RuntimeError("Archive validation failed")
+                if sum(i.file_size for i in z.infolist()) != total:
+                    raise RuntimeError("Source sizes changed during packaging")
+        else:
+            for p, rel in files:
+                target = staged / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(p, target)
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError(dest)
+        staged.rename(dest)
+    print(f"Packaged {len(files)} files, {total} original bytes: {dest}", flush=True)
+    if compress:
+        print(f"ZIP: {dest.stat().st_size} bytes; CRC verified", flush=True)
+    return dest
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source")
+    parser.add_argument("output")
+    parser.add_argument("--uncompressed", action="store_true")
+    parser.add_argument("--allow-missing-audio", action="store_true")
+    args = parser.parse_args()
+    package(args.source, args.output, not args.uncompressed, args.allow_missing_audio)
