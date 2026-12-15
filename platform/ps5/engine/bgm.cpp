@@ -1,0 +1,174 @@
+/**
+ * Background music (currently .midi's and audio CDs)
+
+ * Copyright (C) 1997, 1998, 1999, 2002, 2003  Seth A. Robinson
+ * Copyright (C) 2005, 2007, 2008, 2009, 2010, 2014, 2015  Sylvain Beucler
+
+ * This file is part of GNU FreeDink
+
+ * GNU FreeDink is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation; either version 3 of the
+ * License, or (at your option) any later version.
+
+ * GNU FreeDink is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * General Public License for more details.
+
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+#ifdef HAVE_CONFIG_H
+#include <config.h>
+#endif
+
+/* CD functions */
+#include "SDL.h"
+/* MIDI functions */
+#include "SDL_mixer.h"
+
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+static void audio_log(const char *fmt, ...) {
+ char buf[768]; int n=snprintf(buf,sizeof(buf),"%u ",SDL_GetTicks());
+ if(n<0 || n>=int(sizeof(buf)-2)) return;
+ va_list ap; va_start(ap,fmt); int k=vsnprintf(buf+n,sizeof(buf)-n-1,fmt,ap); va_end(ap);
+ if(k<0)return; n+=k<int(sizeof(buf)-n-1)?k:int(sizeof(buf)-n-2); buf[n++]='\n';
+ int fd=open("/data/freedink/audio.log",O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){write(fd,buf,n);close(fd);}
+}
+#include <string.h>
+#include <strings.h> /* strcasecmp */
+
+#include "bgm.h"
+#include "io_util.h"
+#include "str_util.h"
+#include "paths.h"
+#include "log.h"
+#include "sfx.h" /* sound_on */
+
+/* Current background music (not cd) */
+static Mix_Music *music_data = NULL;
+static char* last_midi = NULL;
+static int loop_midi = 0;
+int midi_active = 1;
+
+/*
+ * MIDI functions
+ */
+
+/**
+ * Returns whether the background music is currently playing
+ */
+int something_playing(void)
+{
+  return Mix_PlayingMusic();
+}
+
+
+/**
+ * Clean-up music when it's finished or manually halted
+ */
+static void release_music() {
+  Mix_HookMusicFinished(NULL);
+  Mix_HaltMusic();
+  if(music_data){ audio_log("music_release"); Mix_FreeMusic(music_data); music_data=NULL; }
+}
+int PlayMidi(char *name) {
+  if(!sound_on) return 1;
+  if(!name || !*name || strlen(name)>240) return 0;
+  if(last_midi && compare(last_midi,name) && Mix_PlayingMusic()) return 0;
+  char rel[256], ogg[256]; size_t len=strlen(name);
+  bool alt=len>=4 && strcasecmp(name+len-4,".mid")==0;
+  if(alt){strcpy(ogg,name);strcpy(ogg+len-4,".ogg");}
+  char *path=NULL;
+  for(int scope=0;scope<2 && !path;scope++) for(int variant=0;variant<(alt?2:1);variant++) {
+    snprintf(rel,sizeof(rel),"sound/%s",alt && variant==0?ogg:name);
+    char *candidate=scope?paths_fallbackfile(rel):paths_dmodfile(rel);
+    if(candidate && exist(candidate)){path=candidate;break;} free(candidate);
+  }
+  if(!path){audio_log("music_missing name=%s",name);return 0;}
+  audio_log("music_request name=%s path=%s",name,path);
+  release_music();
+  static bool configured=false;
+  if(!configured){
+    const char *cfg="/data/freedink/timidity/timidity.cfg";
+    int fd=open(cfg,O_RDONLY); audio_log("midi_config_probe fd=%d",fd); if(fd>=0)close(fd);
+    int rc=Mix_SetTimidityCfg(cfg); audio_log("midi_config result=%d error=%s",rc,rc?"none":Mix_GetError()); configured=rc!=0;
+  }
+  Uint32 t=SDL_GetTicks(); music_data=Mix_LoadMUS(path);
+  if(!music_data){audio_log("music_load_failed path=%s error=%s elapsed=%u",path,Mix_GetError(),SDL_GetTicks()-t);free(path);return 0;}
+  audio_log("music_loaded path=%s type=%d elapsed=%u",path,(int)Mix_GetMusicType(music_data),SDL_GetTicks()-t);
+  int rc=Mix_PlayMusic(music_data,loop_midi? -1:1);
+  audio_log("music_play result=%d playing=%d volume=%d error=%s",rc,Mix_PlayingMusic(),Mix_VolumeMusic(-1),rc<0?Mix_GetError():"none");
+  if(rc<0){release_music();free(path);return 0;}
+  free(last_midi);last_midi=strdup(name);free(path);return 1;
+}
+
+/**
+ * Pause midi file if we're not already paused
+ */
+/* TODO: should be used when player hits 'n' or alt+'n' - but I never
+   got it to work in the original game */
+int PauseMidi()
+{
+  Mix_PauseMusic();
+  return 1;
+}
+	
+/**
+ * Resumes playing of a midi file
+ */
+/* TODO: should be used when player hits 'b' or alt+'b' - but I never
+   got it to work in the original game */
+int
+ResumeMidi()
+{
+  Mix_ResumeMusic();
+  return 1;
+}
+
+
+/**
+ * Stops a midi file playing	
+ */
+// TODO: rename *Midi to *BGM (BackGround Music) - we may support
+// background .ogg's in the future
+// DinkC binding: stopmidi()
+int StopMidi()
+{
+  release_music();
+  return 1;
+}
+
+/**
+ * Initialize BackGround Music (currently nothing to do, MIDI init is
+ * done with SDL_INIT_AUDIO in sfx.c).
+ */
+void bgm_init(void)
+{
+}
+
+void bgm_quit(void)
+{
+  release_music();
+  if (last_midi != NULL)
+    free(last_midi);
+  last_midi = NULL;
+}
+
+
+
+/** DinkC procedures **/
+void loopmidi(int arg_loop_midi)
+{
+  if (arg_loop_midi > 0)
+    loop_midi = 1;
+  else
+    loop_midi = 0;
+}

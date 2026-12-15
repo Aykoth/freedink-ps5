@@ -42,18 +42,69 @@ void IOGfxDisplaySW::close() {
 }
 
 bool IOGfxDisplaySW::createRenderer() {
-	/* TODO SDL2: make it configurable for speed: nearest/linear/DX-specific-best */
-	//SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-	/* TODO SDL2: make render driver configurable to ease software-mode testing */
-	renderer = SDL_CreateRenderer(window, -1/*autoselect*/, 0);
-	/* TODO SDL2: optionally pass SDL_RENDERER_PRESENTVSYNC to 3rd param */
-	if (renderer == NULL) {
-		log_error("Unable to create renderer: %s\n", SDL_GetError());
-		return false;
-	}
-	// Specify aspect ratio
-	SDL_RenderSetLogicalSize(renderer, w, h);
-	return true;
+
+    fprintf(stderr, "\n[PS5-DBG] Checking window surface\n");
+    fflush(stderr);
+
+    SDL_ClearError();
+
+    SDL_Surface *surface = SDL_GetWindowSurface(window);
+
+    if (surface == NULL) {
+        fprintf(stderr, "[PS5-DBG] SDL_GetWindowSurface FAILED: %s\n",
+            SDL_GetError());
+    } else {
+        fprintf(stderr, "[PS5-DBG] SDL_GetWindowSurface SUCCESS\n");
+        fprintf(stderr, "[PS5-DBG] Surface dimensions: %d x %d\n",
+            surface->w, surface->h);
+        fprintf(stderr, "[PS5-DBG] Surface pitch: %d\n",
+            surface->pitch);
+        fprintf(stderr, "[PS5-DBG] Surface bits per pixel: %d\n",
+            surface->format->BitsPerPixel);
+    }
+
+    fflush(stderr);
+
+    fprintf(stderr, "\n[PS5-DBG] Checking renderer drivers\n");
+    fprintf(stderr, "[PS5-DBG] Current video driver: %s\n",
+        SDL_GetCurrentVideoDriver() ?
+        SDL_GetCurrentVideoDriver() : "NULL");
+
+    fprintf(stderr, "[PS5-DBG] Number of render drivers: %d\n",
+        SDL_GetNumRenderDrivers());
+
+    for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
+        SDL_RendererInfo info;
+
+        if (SDL_GetRenderDriverInfo(i, &info) == 0) {
+            fprintf(stderr, "[PS5-DBG] Renderer %d: %s | flags: %u\n",
+                i, info.name, info.flags);
+        }
+    }
+
+    fflush(stderr);
+
+    fprintf(stderr, "\n[PS5-DBG] Creating software renderer\n");
+
+    SDL_ClearError();
+
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+
+    if (renderer == NULL) {
+        fprintf(stderr, "[PS5-DBG] SDL_CreateRenderer FAILED: %s\n",
+            SDL_GetError());
+        fflush(stderr);
+
+        log_error("Unable to create renderer: %s", SDL_GetError());
+        return false;
+    }
+
+    fprintf(stderr, "[PS5-DBG] SDL_CreateRenderer SUCCESS\n");
+    fflush(stderr);
+
+    SDL_RenderSetLogicalSize(renderer, w, h);
+
+    return true;
 }
 
 /**

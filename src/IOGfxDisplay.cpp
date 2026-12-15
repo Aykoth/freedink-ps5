@@ -21,10 +21,26 @@ IOGfxDisplay::~IOGfxDisplay() {
 
 bool IOGfxDisplay::open() {
 	if (!SDL_WasInit(SDL_INIT_VIDEO)) {
-		if (SDL_InitSubSystem(SDL_INIT_VIDEO) == -1) {
-			log_error("Video initialization error: %s", SDL_GetError());
-			return false;
-		}
+
+        fprintf(stderr, "\n[PS5-DBG] Initializing SDL video subsystem\n");
+        fflush(stderr);
+
+        SDL_ClearError();
+
+        if (SDL_InitSubSystem(SDL_INIT_VIDEO) == -1) {
+                fprintf(stderr, "[PS5-DBG] SDL_InitSubSystem FAILED: %s\n",
+                        SDL_GetError());
+                fflush(stderr);
+
+                log_error("Video initialization error: %s", SDL_GetError());
+                return false;
+        }
+
+        fprintf(stderr, "[PS5-DBG] SDL_InitSubSystem SUCCESS\n");
+        fprintf(stderr, "[PS5-DBG] SDL error immediately after initialization: %s\n",
+                SDL_GetError());
+        fflush(stderr);
+
 		initializedVideo = true;
 	}
 
@@ -45,34 +61,56 @@ void IOGfxDisplay::close() {
 }
 
 bool IOGfxDisplay::createWindow() {
-	window = SDL_CreateWindow(PACKAGE_STRING,
-		SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-		w, h, flags);
-	if (window == NULL) {
-		log_error("Unable to create %dx%d window: %s\n",
-		          w, h, SDL_GetError());
-		return false;
-	}
 
-	SDL_GetWindowSize(window, &w, &h);
-	// There's a delay between theoretical and actual full-screen resize, impacting e.g. in OpenGL targets
-	// Also (not worked-around here): starting in full-screen mode make the window keep the full size even when toggleFullScreen
-	// TODO: fix me in SDL2 [master 2015-08]
-	if (flags & SDL_WINDOW_FULLSCREEN)
-		SDL_Delay(100);
+        fprintf(stderr, "\n[PS5-DBG] Creating SDL window\n");
+        fprintf(stderr, "[PS5-DBG] Requested dimensions: %d x %d\n", w, h);
+        fprintf(stderr, "[PS5-DBG] Requested flags: %u\n", flags);
+        fflush(stderr);
 
-	/* Window configuration */
-	{
-		SDL_Surface *icon = NULL;
-		if ((icon = IMG_ReadXPMFromArray(freedink_xpm)) == NULL) {
-			log_error("Error loading icon: %s", IMG_GetError());
-		} else {
-			SDL_SetWindowIcon(window, icon);
-			SDL_FreeSurface(icon);
-		}
-	}
+        SDL_ClearError();
 
-	return true;
+        window = SDL_CreateWindow(PACKAGE_STRING,
+                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                w, h, flags);
+
+        if (window == NULL) {
+                fprintf(stderr, "[PS5-DBG] SDL_CreateWindow FAILED: %s\n",
+                        SDL_GetError());
+                fflush(stderr);
+
+                log_error("Unable to create %dx%d window: %s\n",
+                          w, h, SDL_GetError());
+                return false;
+        }
+
+        fprintf(stderr, "[PS5-DBG] SDL_CreateWindow SUCCESS\n");
+        fflush(stderr);
+
+        SDL_GetWindowSize(window, &w, &h);
+
+        fprintf(stderr, "[PS5-DBG] Actual window dimensions: %d x %d\n", w, h);
+        fprintf(stderr, "[PS5-DBG] Window flags after creation: %u\n",
+                SDL_GetWindowFlags(window));
+        fflush(stderr);
+
+        if (flags & SDL_WINDOW_FULLSCREEN)
+                SDL_Delay(100);
+
+        {
+                SDL_Surface *icon = NULL;
+
+                if ((icon = IMG_ReadXPMFromArray(freedink_xpm)) == NULL) {
+                        log_error("Error loading icon: %s", IMG_GetError());
+                } else {
+                        SDL_SetWindowIcon(window, icon);
+                        SDL_FreeSurface(icon);
+                }
+        }
+
+        fprintf(stderr, "[PS5-DBG] Window initialization completed\n");
+        fflush(stderr);
+
+        return true;
 }
 
 

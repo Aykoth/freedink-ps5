@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.16)
+project(freedink C CXX)
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_CXX_STANDARD 11)
+add_definitions(-DHAVE_CONFIG_H)
+add_compile_options(-fpermissive -Wno-writable-strings)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL2 REQUIRED sdl2 SDL2_image SDL2_mixer SDL2_ttf SDL2_gfx)
+
+file(GLOB ALL_SRC "src/*.c" "src/*.cpp" "ps5_stubs/*.cpp")
+list(FILTER ALL_SRC EXCLUDE REGEX ".*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_main|GL2).*\\.(c|cpp)$")
+
+option(FREEDINK_NATIVE_PS5 "Build native PS5 application" OFF)
+if(FREEDINK_NATIVE_PS5)
+    file(GLOB PS5_ENGINE CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/platform/ps5/engine/*.cpp")
+    foreach(override IN LISTS PS5_ENGINE)
+        get_filename_component(name "${override}" NAME)
+        list(REMOVE_ITEM ALL_SRC "${CMAKE_SOURCE_DIR}/src/${name}")
+    endforeach()
+    list(APPEND ALL_SRC ${PS5_ENGINE})
+endif()
+add_executable(freedink ${ALL_SRC})
+target_compile_definitions(freedink PRIVATE FREEDINK_PS5=1)
+
+target_include_directories(freedink PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/ps5_stubs
+    ${CMAKE_SOURCE_DIR}/src
+    ${SDL2_INCLUDE_DIRS}
+)
+
+target_link_directories(freedink PRIVATE
+    ${SDL2_LIBRARY_DIRS}
+)
+
+target_link_libraries(freedink PRIVATE
+    ${SDL2_LIBRARIES}
+    m
+)
+
+if(FREEDINK_NATIVE_PS5)
+    target_include_directories(freedink BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/platform/ps5)
+    include(platform/ps5/native.cmake)
+endif()

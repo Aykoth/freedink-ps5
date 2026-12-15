@@ -35,6 +35,40 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef FREEDINK_PS5
+#include <fcntl.h>
+#include <stddef.h>
+/* Use the native kernel directory API instead of the incompatible libc DIR API. */
+static int ps5_match_entry(const char *parent, char *name)
+{
+  int fd = open(parent, O_RDONLY | O_DIRECTORY);
+  if (fd < 0) return 0;
+  alignas(16384) static char buffer[65536];
+  long base = 0;
+  int found = 0;
+  const size_t len = strlen(name);
+  for (;;) {
+    int n = getdirentries(fd, buffer, sizeof(buffer), &base);
+    if (n <= 0 || n > (int)sizeof(buffer)) break;
+    size_t pos = 0;
+    while (pos < (size_t)n) {
+      if ((size_t)n-pos < offsetof(struct dirent,d_name)+1) goto done;
+      const struct dirent *e = reinterpret_cast<const struct dirent *>(buffer+pos);
+      size_t rec = e->d_reclen;
+      if (rec < offsetof(struct dirent,d_name)+1 || rec > (size_t)n-pos) goto done;
+      size_t avail = rec - offsetof(struct dirent,d_name);
+      if (memchr(e->d_name, 0, avail) && strlen(e->d_name)==len && !strcasecmp(name,e->d_name)) {
+        memcpy(name,e->d_name,len); found=1; goto done;
+      }
+      pos += rec;
+    }
+  }
+done:
+  { int saved=errno; close(fd); errno=saved; }
+  return found;
+}
+#endif
+
 
 #include "SDL.h"
 #ifdef HAVE_LIBZIP
@@ -125,6 +159,17 @@ ciconvert (char *filename)
       struct dirent *entry;
       int found = 0;
       
+#ifdef FREEDINK_PS5
+      /* Exact-case components need no directory enumeration. */
+      char *candidate = (char*)malloc(strlen(cur_dir)+strlen(pcur_elt)+1);
+      if (candidate) {
+        strcpy(candidate,cur_dir); strcat(candidate,pcur_elt);
+        struct stat st;
+        found = stat(candidate,&st)==0;
+        free(candidate);
+      }
+      if (!found) found = ps5_match_entry(cur_dir,pcur_elt);
+#else
       list = opendir (cur_dir);
       if (list != NULL)
 	{
@@ -147,6 +192,7 @@ ciconvert (char *filename)
 	     /data/data on Android, try to use it as-is. */
 	  found = 1;
 	}
+#endif
       if (!found)
 	error = 1;
 

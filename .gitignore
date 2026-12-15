@@ -39,3 +39,26 @@ gmon.out
 .cproject
 .settings/
 .autotools
+
+# PS5 local outputs and user data
+/build/
+/dist/
+/release/
+/packaging/ps5/artwork/
+**/__pycache__/
+*.pre-ps5-path
+*.pre-flat-data
+*.elf
+*.prx
+*.bin
+*.log
+*.dat
+*.dmod
+*.ffpkg
+*.ufs2
+.env
+/assets/
+/dmods/
+/downloads/
+
+!/platform/ps5/config.h

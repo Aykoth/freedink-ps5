@@ -185,6 +185,9 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
 #if defined __ANDROID__ || defined _WIN32 || defined __WIN32__ || defined __CYGWIN__
     /* "./freedink" */
     pkgdatadir = strdup("./" PACKAGE);
+#elif defined(FREEDINK_PS5)
+    /* PS5: package resources are deployed directly in BUILD_DATA_DIR. */
+    pkgdatadir = strdup(BUILD_DATA_DIR);
 #else
     /* (e.g. "/usr/share/freedink") */
     pkgdatadir = br_build_path(BUILD_DATA_DIR, PACKAGE);
@@ -204,7 +207,11 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
       lookup[0] = refdir_opt;
 
     /* Use absolute filename, otherwise SDL_rwops fails on Android (java.io.FileNotFoundException) */
+#if defined(FREEDINK_PS5)
+    lookup[1] = strdup(BUILD_DATA_DIR);
+#else
     lookup[1] = paths_getcwd();
+#endif
 
     /* FHS mentions optional 'share/games' which some Debian packagers
        seem to be found of */
@@ -212,7 +219,12 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
        _consistent_ way across platforms. If you need an alternate
        path, consider using ./configure --prefix=..., or contact
        bug-freedink@gnu.org to discuss it. */
+#if defined(FREEDINK_PS5)
+    /* PS5: reference data is directly in BUILD_DATA_DIR/dink. */
+    lookup[2] = strdup(BUILD_DATA_DIR);
+#else
     lookup[2] = br_build_path(BUILD_DATA_DIR, "dink");
+#endif
     lookup[3] = "/usr/local/share/games/dink";
     lookup[4] = "/usr/local/share/dink";
     lookup[5] = "/usr/share/games/dink";
@@ -443,55 +455,23 @@ FILE* paths_pkgdatafile_fopen(const char *file, const char *mode)
 
 FILE *paths_savegame_fopen(int num, const char *mode)
 {
-  char *fullpath_in_dmoddir = NULL;
-  char *fullpath_in_userappdir = NULL;
-  FILE *fp = NULL;
-
-  /* 20 decimal digits max for 64bit integer - should be enough :) */
   char file[4 + 20 + 4 + 1];
   sprintf(file, "save%d.dat", num);
 
+  char *savedir = strdup("/data/freedink/dink/saves");
+  if (strchr(mode, 'w') != NULL || strchr(mode, 'a') != NULL) {
+    if (!is_directory(savedir) && (mkdir(savedir, 0777) < 0)) {
+      free(savedir);
+      return NULL;
+    }
+  }
 
-  /** fullpath_in_userappdir **/
-  char *savedir = strdup(userappdir);
-  savedir = (char*)realloc(savedir, strlen(userappdir) + 1 + strlen(dmodname) + 1);
-  strcat(savedir, "/");
-  strcat(savedir, dmodname);
-  /* Create directories if needed */
-  if (strchr(mode, 'w') != NULL || strchr(mode, 'a') != NULL)
-      /* Note: 0777 & umask => 0755 in common case */
-      if ((!is_directory(userappdir) && (mkdir(userappdir, 0777) < 0))
-	  || (!is_directory(savedir) && (mkdir(savedir, 0777) < 0)))
-	{
-	  free(savedir);
-	  return NULL;
-	}
-  fullpath_in_userappdir = br_build_path(savedir, file);
-  ciconvert(fullpath_in_userappdir);
+  char *fullpath = br_build_path(savedir, file);
+  ciconvert(fullpath);
   free(savedir);
 
-
-  /** fullpath_in_dmoddir **/
-  fullpath_in_dmoddir = paths_dmodfile(file);
-  ciconvert(fullpath_in_dmoddir);
-  
-
-  /* Try ~/.dink (if present) when reading - but don't try that
-     first when writing */
-  if (strchr(mode, 'r') != NULL)
-    fp = fopen(fullpath_in_userappdir, mode);
-
-  /* Try in the D-Mod dir */
-  if (fp == NULL)
-    fp = fopen(fullpath_in_dmoddir, mode);
-
-  /* Then try in ~/.dink */
-  if (fp == NULL)
-    fp = fopen(fullpath_in_userappdir, mode);
-
-  free(fullpath_in_dmoddir);
-  free(fullpath_in_userappdir);
-
+  FILE *fp = fopen(fullpath, mode);
+  free(fullpath);
   return fp;
 }
 

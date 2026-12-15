@@ -25,6 +25,7 @@
 #endif
 
 #include <locale.h>
+#include <string.h>
 #include "gettext.h"
 #include <alloca.h>
 #include <ctype.h>

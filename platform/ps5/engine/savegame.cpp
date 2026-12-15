@@ -1,0 +1,490 @@
+/**
+ * Load and save game progress
+
+ * Copyright (C) 1997, 1998, 1999, 2002, 2003  Seth A. Robinson
+ * Copyright (C) 2003, 2004, 2005, 2007, 2008, 2009, 2010, 2012, 2014, 2015  Sylvain Beucler
+
+ * This file is part of GNU FreeDink
+
+ * GNU FreeDink is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation; either version 3 of the
+ * License, or (at your option) any later version.
+
+ * GNU FreeDink is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * General Public License for more details.
+
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+#ifdef HAVE_CONFIG_H
+#include <config.h>
+#endif
+
+#include <string.h>
+
+#include "game_engine.h"
+#include "live_sprites_manager.h"
+#include "DMod.h"
+#include "dinkc.h"
+#include "sfx.h"
+#include "bgm.h"
+#include "log.h"
+#include "paths.h"
+#include "input.h"
+#include "gfx.h"
+#include "gfx_palette.h"
+#include "ImageLoader.h"
+
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <stdint.h>
+static unsigned char save_buffer[400000];
+static size_t save_pos, save_limit;
+static bool save_bad;
+static size_t mem_write(const void *p,size_t n,size_t count,FILE *) { size_t k=n*count; if(k>sizeof(save_buffer)-save_pos){save_bad=true;return 0;} memcpy(save_buffer+save_pos,p,k);save_pos+=k;return count; }
+static size_t mem_read(void *p,size_t n,size_t count,FILE *) { size_t k=n*count; if(k>save_limit-save_pos){save_bad=true;memset(p,0,k);return 0;} memcpy(p,save_buffer+save_pos,k);save_pos+=k;return count; }
+static void mem_num(uint32_t n,int k,FILE *f){unsigned char b[4];for(int i=0;i<k;i++)b[i]=n>>(8*i);mem_write(b,k,1,f);}
+static uint32_t mem_get(int k,FILE *f){unsigned char b[4]={};mem_read(b,k,1,f);uint32_t n=0;for(int i=0;i<k;i++)n|=uint32_t(b[i])<<(8*i);return n;}
+static int mem_putc(int n,FILE *f){mem_num(n,1,f);return n;}
+static int mem_getc(FILE *f){return mem_get(1,f);}
+static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);int fd=open(path,O_RDONLY);if(fd<0)return false;save_limit=0;while(save_limit<sizeof(save_buffer)){ssize_t n=read(fd,save_buffer+save_limit,sizeof(save_buffer)-save_limit);if(n<0&&errno==EINTR)continue;if(n<0){close(fd);return false;}if(!n)break;save_limit+=n;}close(fd);save_pos=0;save_bad=false;const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+(GFX_TILES_NB_SETS+1)*50+3000;log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);return save_limit>=minimum&&save_limit<sizeof(save_buffer);}
+static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
+/*bool*/int add_time_to_saved_game(int num)
+{
+  FILE *f = NULL;
+
+  f = paths_savegame_fopen(num, "rb");
+  if (!f)
+    {
+      log_error("Couldn't load save game %d", num);
+      return /*false*/0;
+    }
+
+  int minutes = 0;
+  int minutes_offset = 200;
+  fseek(f, minutes_offset, SEEK_SET);
+  minutes = read_lsb_int(f);
+  fclose(f);
+  
+  //great, now let's resave it with added time
+  log_info("Ok, adding time.");
+  time_t ct;
+  
+  time(&ct);
+  minutes += (int) (difftime(ct,time_start) / 60);
+  
+  f = paths_savegame_fopen(num, "rb+");
+  if (f)
+    {
+      fseek(f, minutes_offset, SEEK_SET);
+      write_lsb_int(minutes, f);
+      fclose(f);
+    }
+  log_info("Wrote it.(%d of time)", minutes);
+  
+  return /*true*/1;
+}
+
+
+/*bool*/int load_game(int num)
+{
+  if (!load_buffer(num)) { log_error("PS5 incomplete or unreadable save %d",num); return 0; }
+
+  char skipbuf[10000]; // more than any fseek we do
+  char dinkdat[50] = "";
+  char mapdat[50] = "";
+  
+  FILE *f = NULL;
+  
+  //lets get rid of our magic and weapon scripts
+  if (weapon_script != 0)
+    {
+      if (locate(weapon_script, "DISARM"))
+	{
+	  run_script(weapon_script);
+	}
+    }
+
+  if (magic_script != 0 && locate(magic_script, "DISARM"))
+    run_script(magic_script);
+
+  bow.active = /*false*/0;
+  weapon_script = 0;
+  magic_script = 0;
+  midi_active = /*true*/1;
+  
+  if (last_saved_game > 0)
+    {
+      log_info("Modifying saved game.");
+      if (!add_time_to_saved_game(last_saved_game))
+	log_error("Error modifying saved game.");
+    }
+  StopMidi();
+  
+  /* Portably load struct player_info play from disk */
+  int i = 0;
+  // TODO: check 'version' field and warn/upgrade/downgrade if
+  // savegame version != dversion
+  mem_read(skipbuf, 4, 1, f);
+  mem_read(skipbuf, 77+1, 1, f); // skip save_game_info, cf. save_game_small(...)
+  mem_read(skipbuf, 118, 1, f); // unused
+  // offset 200
+  play.minutes = (int)mem_get(4, f);
+  spr[1].x = (int)mem_get(4, f);
+  spr[1].y = (int)mem_get(4, f);
+  mem_read(skipbuf, 4, 1, f); // unused 'die' field
+  spr[1].size = (int)mem_get(4, f);
+  spr[1].defense = (int)mem_get(4, f);
+  spr[1].dir = (int)mem_get(4, f);
+  spr[1].pframe = (int)mem_get(4, f);
+  spr[1].pseq = (int)mem_get(4, f);
+  spr[1].seq = (int)mem_get(4, f);
+  spr[1].frame = (int)mem_get(4, f);
+  spr[1].strength = (int)mem_get(4, f);
+  spr[1].base_walk = (int)mem_get(4, f);
+  spr[1].base_idle = (int)mem_get(4, f);
+  spr[1].base_hit = (int)mem_get(4, f);
+  spr[1].que = (int)mem_get(4, f);
+  // offset 264
+
+  // skip first originally unused mitem entry
+  mem_read(skipbuf, 20, 1, f);
+  for (i = 0; i < NB_MITEMS; i++)
+    {
+      play.mitem[i].active = mem_getc(f);
+      mem_read(play.mitem[i].name, 11, 1, f);
+      /* The item script could overflow, overwriting 'seq'; if */
+      play.mitem[i].name[11-1] = '\0'; // safety
+      play.mitem[i].seq = (int)mem_get(4, f);
+      play.mitem[i].frame = (int)mem_get(4, f);
+    }
+  // skip first originally unused item entry
+  mem_read(skipbuf, 20, 1, f);
+  for (i = 0; i < NB_ITEMS; i++)
+    {
+      play.item[i].active = mem_getc(f);
+      mem_read(play.item[i].name, 11, 1, f);
+      play.item[i].name[11-1] = '\0'; // safety
+      play.item[i].seq = (int)mem_get(4, f);
+      play.item[i].frame = (int)mem_get(4, f);
+    }
+  // offset 784
+
+  play.curitem = (int)mem_get(4, f) - 1;
+  mem_read(skipbuf, 4, 1, f); // reproduce unused 'unused' field
+  mem_read(skipbuf, 4, 1, f); // reproduce unused 'counter' field
+  mem_read(skipbuf, 1, 1, f); // reproduce unused 'idle' field
+  mem_read(skipbuf, 3, 1, f); // reproduce memory alignment
+  // offset 796
+
+  for (i = 0; i < 769; i++)
+    {
+      /* Thoses are char arrays, not null-terminated strings */
+      int j = 0;
+      mem_read(play.spmap[i].type, 100, 1, f);
+      for (j = 0; j < 100; j++)
+	play.spmap[i].seq[j] = (short)mem_get(2, f);
+      mem_read(play.spmap[i].frame, 100, 1, f);
+      play.spmap[i].last_time = (unsigned int)mem_get(4, f);
+    }
+
+  /* Here's we'll perform a few tricks to respect a misconception in
+     the original savegame format */
+  // skip first originally unused play.button entry
+  mem_read(skipbuf, 4, 1, f);
+  // first play.var entry (cf. below) was overwritten by
+  // play.button[10], writing 10 play.button entries:
+  for (i = 0; i < 10; i++) // use fixed 10 rather than NB_BUTTONS
+    input_set_button_action(i, (int)mem_get(4, f));
+  // skip the rest of first unused play.var entry
+  mem_read(skipbuf, 32-4, 1, f);
+
+  // reading the rest of play.var
+  for (i = 1; i < MAX_VARS; i++)
+    {
+      play.var[i].var = (int)mem_get(4, f);
+      mem_read(play.var[i].name, 20, 1, f);
+      play.var[i].name[20-1] = '\0'; // safety
+      play.var[i].scope = (int)mem_get(4, f);
+      play.var[i].active = mem_getc(f);
+      mem_read(skipbuf, 3, 1, f); // reproduce memory alignment
+    }
+
+  play.push_active = mem_getc(f);
+  mem_read(skipbuf, 3, 1, f); // reproduce memory alignment
+  play.push_dir = (int)mem_get(4, f);
+
+  play.push_timer = (int)mem_get(4, f);
+
+  play.last_talk = (int)mem_get(4, f);
+  play.mouse = (int)mem_get(4, f);
+  play.item_type = (enum item_type)mem_getc(f);
+  mem_read(skipbuf, 3, 1, f); // reproduce memory alignment
+  play.last_map = (int)mem_get(4, f);
+  mem_read(skipbuf, 4, 1, f); // reproduce unused 'crap' field
+  mem_read(skipbuf, 95 * 4, 1, f); // reproduce unused 'buff' field
+  mem_read(skipbuf, 20 * 4, 1, f); // reproduce unused 'dbuff' field
+  mem_read(skipbuf, 10 * 4, 1, f); // reproduce unused 'lbuff' field
+  
+  /* v1.08: use wasted space for storing file location of map.dat,
+     dink.dat, palette, and tiles */
+  /* char cbuff[6000]; */
+  /* Thoses are char arrays, not null-terminated strings */
+  mem_read(mapdat, 50, 1, f);
+  mem_read(dinkdat, 50, 1, f);
+  mem_read(play.palette, 50, 1, f);
+
+  for (i = 0; i < GFX_TILES_NB_SETS+1; i++)
+    {
+      mem_read(play.tile[i].file, 50, 1, f);
+      play.tile[i].file[50-1] = '\0'; // safety
+    }
+  for (i = 0; i < 100; i++)
+    {
+      mem_read(play.func[i].file, 10, 1, f);
+      play.func[i].file[10-1] = '\0'; // safety
+      mem_read(play.func[i].func, 20, 1, f);
+      play.func[i].func[20-1] = '\0'; // safety
+    }
+  /* Remains 750 unused chars at the end of the file. */
+  /* mem_read(play.cbuff, 750, 1, f); */
+
+  if (save_bad) return 0;
+
+
+  if (dversion >= 108)
+    {
+      // new map, if exist
+      if (strlen (mapdat) > 0 && strlen (dinkdat) > 0)
+	{
+	  g_dmod.map = EditorMap(dinkdat, mapdat);
+	  g_dmod.map.load();
+	}
+      
+      // load palette
+      if (strlen(play.palette) > 0)
+	{
+	  if (gfx_palette_set_from_bmp(play.palette) < 0)
+	    log_error("Couldn't load palette from '%s': %s", play.palette, SDL_GetError());
+	  gfx_palette_get_phys(GFX_ref_pal);
+	}
+      
+      /* Reload tiles */
+      g_dmod.bgTilesets.loadDefault();
+      
+      /* Replace with custom tiles if needed */
+      for (i = 1; i <= GFX_TILES_NB_SETS; i++)
+	if (strlen(play.tile[i].file) > 0)
+	  g_dmod.bgTilesets.loadSlot(i, play.tile[i].file);
+    }
+  
+  
+  spr[1].damage = 0;
+  walk_off_screen = 0;
+  spr[1].nodraw = 0;
+  push_active = 1;
+  
+  time(&time_start);
+  
+  int script = load_script("main", 0);
+  locate(script, "main");
+  run_script(script);
+  //lets attach our vars to the scripts
+  
+  attach();
+  log_debug("Attached vars.");
+  dinkspeed = 3;
+  
+  if (*pcur_weapon >= 1 && *pcur_weapon <= NB_ITEMS)
+    {
+      if (play.item[*pcur_weapon - 1].active == 0)
+	{
+	  *pcur_weapon = 1;
+	  weapon_script = 0;
+	  log_error("Loadgame error: Player doesn't have armed weapon - changed to 1.");
+	}
+      else
+	{
+	  weapon_script = load_script(play.item[*pcur_weapon - 1].name, 1000);
+	  if (locate(weapon_script, "DISARM"))
+	    run_script(weapon_script);
+	  weapon_script = load_script(play.item[*pcur_weapon - 1].name, 1000);
+	  if (locate(weapon_script, "ARM"))
+	    run_script(weapon_script);
+	}
+    }
+  if (*pcur_magic >= 1 && *pcur_magic <= NB_MITEMS)
+    {
+      if (play.item[*pcur_magic - 1].active == /*false*/0)
+	{
+	  *pcur_magic = 0;
+	  magic_script = 0;
+	  log_error("Loadgame error: Player doesn't have armed magic - changed to 0.");
+	}
+      else
+	{
+	  
+	  magic_script = load_script(play.mitem[*pcur_magic - 1].name, 1000);
+	  if (locate(magic_script, "DISARM"))
+	    run_script(magic_script);
+	  magic_script = load_script(play.mitem[*pcur_magic - 1].name, 1000);
+	  if (locate(magic_script, "ARM"))
+	    run_script(magic_script);
+	}
+    }
+  kill_repeat_sounds_all();
+  game_load_screen(g_dmod.map.loc[*pplayer_map]);
+  log_info("Loaded map.");
+  draw_screen_game();
+  log_info("Map drawn.");
+  
+  last_saved_game = num;
+  
+  return /*true*/1;
+}
+
+
+void save_game(int num)
+{
+  char skipbuf[10000]; // more than any fseek we do
+  memset(skipbuf, 0, 10000);
+
+  FILE *f;
+
+  //lets set some vars first
+  time_t ct;
+  time(&ct);
+  play.minutes += (int) (difftime(ct,time_start) / 60);
+        //reset timer
+  time(&time_start);
+
+  last_saved_game = num;
+  f = NULL; save_pos=0; save_bad=false;
+  /* Portably dump struct player_info play to disk */
+  int i = 0;
+  mem_num(dversion, 4, f);
+  // set_save_game_info() support:
+  {
+    char* info_temp = strdup(save_game_info);
+    decipher_string(&info_temp, 0);
+    mem_write(info_temp, 77+1, 1, f);
+    free(info_temp);
+  }
+  mem_write(skipbuf, 118, 1, f); // unused
+  // offset 200
+  mem_num(play.minutes, 4, f);
+  mem_num(spr[1].x, 4, f);
+  mem_num(spr[1].y, 4, f);
+  mem_write(skipbuf, 4, 1, f); // unused 'die' field
+  mem_num(spr[1].size, 4, f);
+  mem_num(spr[1].defense, 4, f);
+  mem_num(spr[1].dir, 4, f);
+  mem_num(spr[1].pframe, 4, f);
+  mem_num(spr[1].pseq, 4, f);
+  mem_num(spr[1].seq, 4, f);
+  mem_num(spr[1].frame, 4, f);
+  mem_num(spr[1].strength, 4, f);
+  mem_num(spr[1].base_walk, 4, f);
+  mem_num(spr[1].base_idle, 4, f);
+  mem_num(spr[1].base_hit, 4, f);
+  mem_num(spr[1].que, 4, f);
+  // offset 264
+
+  // skip first originally unused mitem entry
+  mem_write(skipbuf, 20, 1, f);
+  for (i = 0; i < NB_MITEMS; i++)
+    {
+      mem_putc(play.mitem[i].active, f);
+      mem_write(play.mitem[i].name, 11, 1, f);
+      mem_num(play.mitem[i].seq, 4, f);
+      mem_num(play.mitem[i].frame, 4, f);
+    }
+  // skip first originally unused item entry
+  mem_write(skipbuf, 20, 1, f);
+  for (i = 0; i < NB_ITEMS; i++)
+    {
+      mem_putc(play.item[i].active, f);
+      mem_write(play.item[i].name, 11, 1, f);
+      mem_num(play.item[i].seq, 4, f);
+      mem_num(play.item[i].frame, 4, f);
+    }
+  // offset 784
+
+  mem_num(play.curitem + 1, 4, f);
+  mem_write(skipbuf, 4, 1, f); // reproduce unused 'unused' field
+  mem_write(skipbuf, 4, 1, f); // reproduce unused 'counter' field
+  mem_write(skipbuf, 1, 1, f); // reproduce unused 'idle' field
+  mem_write(skipbuf, 3, 1, f); // reproduce memory alignment
+  // offset 796
+
+  for (i = 0; i < 769; i++)
+    {
+      int j = 0;
+      mem_write(play.spmap[i].type, 100, 1, f);
+      for (j = 0; j < 100; j++)
+	mem_num(play.spmap[i].seq[j], 2, f);
+      mem_write(play.spmap[i].frame, 100, 1, f);
+      mem_num(play.spmap[i].last_time, 4, f);
+    }
+
+  /* Here's we'll perform a few tricks to respect a misconception in
+     the original savegame format */
+  // skip first originally unused play.button entry
+  mem_write(skipbuf, 4, 1, f);
+  // first play.var entry (cf. below) was overwritten by
+  // play.button[10], writing 10 play.button entries:
+  for (i = 0; i < 10; i++) // use fixed 10 rather than NB_BUTTONS
+    mem_num(input_get_button_action(i), 4, f);
+  // skip the rest of first unused play.var entry
+  mem_write(skipbuf, 32-4, 1, f);
+
+  // writing the rest of play.var
+  for (i = 1; i < MAX_VARS; i++)
+    {
+      mem_num(play.var[i].var, 4, f);
+      mem_write(play.var[i].name, 20, 1, f);
+      mem_num(play.var[i].scope, 4, f);
+      mem_putc(play.var[i].active, f);
+      mem_write(skipbuf, 3, 1, f); // reproduce memory alignment
+    }
+
+  mem_putc(play.push_active, f);
+  mem_write(skipbuf, 3, 1, f); // reproduce memory alignment
+  mem_num(play.push_dir, 4, f);
+
+  mem_num(play.push_timer, 4, f);
+
+  mem_num(play.last_talk, 4, f);
+  mem_num(play.mouse, 4, f);
+  mem_putc(play.item_type, f);
+  mem_write(skipbuf, 3, 1, f); // reproduce memory alignment
+  mem_num(play.last_map, 4, f);
+  mem_write(skipbuf, 4, 1, f); // reproduce unused 'crap' field
+  mem_write(skipbuf, 95 * 4, 1, f); // reproduce unused 'buff' field
+  mem_write(skipbuf, 20 * 4, 1, f); // reproduce unused 'dbuff' field
+  mem_write(skipbuf, 10 * 4, 1, f); // reproduce unused 'lbuff' field
+  
+  /* v1.08: use wasted space for storing file location of map.dat,
+     dink.dat, palette, and tiles */
+  /* char cbuff[6000];*/
+  { char v[50]={}; strncpy(v,g_dmod.map.map_dat.c_str(),49); mem_write(v,50,1,f); }
+  { char v[50]={}; strncpy(v,g_dmod.map.dink_dat.c_str(),49); mem_write(v,50,1,f); }
+  mem_write(play.palette, 50, 1, f);
+
+  for (i = 0; i < GFX_TILES_NB_SETS+1; i++)
+    mem_write(play.tile[i].file, 50, 1, f);
+  for (i = 0; i < 100; i++)
+    {
+      mem_write(play.func[i].file, 10, 1, f);
+      mem_write(play.func[i].func, 20, 1, f);
+    }
+  mem_write(skipbuf, 750, 1, f);
+
+  if (!store_buffer(num)) log_error("PS5 save failed slot=%d",num);
+}
