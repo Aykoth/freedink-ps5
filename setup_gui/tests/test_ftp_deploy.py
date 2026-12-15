@@ -64,28 +64,20 @@ class DeployTests(unittest.TestCase):
                 p.parent.mkdir(parents=True,exist_ok=True)
                 p.write_bytes(b"fixture")
             self.assertEqual(d.plan(tmp)[-1][1],d.APP+"/eboot.bin")
-    def test_publication_rollback(self):
-        ftp=FakeFTP()
-        dest="/data/freedink/font"
-        second="/data/freedink/config"
-        ftp.files.update({dest:b"old",dest+".tmp":b"new",second+".tmp":b"config"})
-        original=ftp.rename
-        def fail(a,b):
-            if a==second+".tmp": raise OSError("publication failure")
-            original(a,b)
-        with patch.object(ftp,"rename",side_effect=fail):
-            with self.assertRaises(OSError):
-                d.publish(ftp,[(dest+".tmp",dest,False),(second+".tmp",second,False)],"test")
-        self.assertEqual(ftp.files[dest],b"old")
-        self.assertNotIn(second,ftp.files)
-        self.assertNotIn(dest+".rollback-test",ftp.files)
-    def test_publication_success(self):
-        ftp=FakeFTP()
-        dest="/data/freedink/font"
-        ftp.files.update({dest:b"old",dest+".tmp":b"new"})
-        d.publish(ftp,[(dest+".tmp",dest,False)],"test")
-        self.assertEqual(ftp.files[dest],b"new")
-        self.assertNotIn(dest+".rollback-test",ftp.files)
+    def test_incremental_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"asset";p.write_bytes(b"new")
+            plan=[(p,"freedink/font",False),(p,"freedink/config",False)]
+            ftp=FakeFTP()
+            ftp.files["/data/freedink/font"]=b"new"
+            ftp.files["/data/freedink/config"]=b"old"
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                d.deploy(tmp,"fixture")
+                self.assertEqual(upload.call_count,1)
+                self.assertIn("/data/freedink/config.upload-",upload.call_args.args[0])
+                upload.reset_mock()
+                d.deploy(tmp,"fixture")
+                self.assertEqual(upload.call_count,0)
     def test_external_blocked(self):
         with self.assertRaisesRegex(ValueError,"External"): d.deploy(".","fixture",storage="/mnt/ext1")
 

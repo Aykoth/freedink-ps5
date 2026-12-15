@@ -78,39 +78,27 @@ def delete_file(ftp,path):
         if str(exc).strip() != "226 File deleted":
             raise
 
+def matches(ftp, remote, local, reference=None):
+    if reference is not None:
+        received=io.BytesIO()
+        ftp.retrbinary("RETR "+remote,received.write)
+        try:
+            verify(received.getvalue(),reference.read_bytes())
+        except (ValueError, IOError):
+            return False
+        return True
+    h=hashlib.sha256()
+    ftp.retrbinary("RETR "+remote,h.update)
+    with local.open("rb") as f:
+        return h.hexdigest()==hashlib.file_digest(f,"sha256").hexdigest()
+
 def publish(ftp, staged, token):
-    """Keep remote originals until all replacements have succeeded."""
-    attempted=[]
-    try:
-        for tmp,dest,preserve in staged:
-            present=existing(ftp,dest)
-            if preserve and present:
-                delete_file(ftp,tmp)
-                continue
-            backup=dest+".rollback-"+token
-            if existing(ftp,backup):
-                raise ValueError("Rollback destination already exists: "+backup)
-            attempted.append((tmp,dest,backup,present))
-            if present:
-                ftp.rename(dest,backup)
+    for tmp,dest,preserve in staged:
+        if preserve and existing(ftp,dest):
+            delete_file(ftp,tmp)
+        else:
             ftp.rename(tmp,dest)
-            print("Published "+dest,flush=True)
-    except Exception:
-        for tmp,dest,backup,present in reversed(attempted):
-            try:
-                if existing(ftp,backup):
-                    ftp.rename(backup,dest)
-                elif not present and not existing(ftp,tmp) and existing(ftp,dest):
-                    delete_file(ftp,dest)
-            except Exception as exc:
-                print("ROLLBACK INCOMPLETE: "+dest+"; original backup if present: "+backup+"; "+str(exc),flush=True)
-        raise
-    for _,dest,backup,present in attempted:
-        if present:
-            try:
-                delete_file(ftp,backup)
-            except Exception as exc:
-                print("Backup cleanup required: "+backup+"; "+str(exc),flush=True)
+        print("Published "+dest,flush=True)
 
 def deploy(output,host,port=2121,storage="/data"):
     if storage!="/data":
@@ -134,24 +122,18 @@ def deploy(output,host,port=2121,storage="/data"):
                 if preserve and existing(ftp,dest):
                     print("Preserved "+rel,flush=True)
                     continue
-                if not preserve:
-                    existing(ftp,dest)
+                reference = None
+                if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
+                    reference = Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
+                if not preserve and existing(ftp,dest) and matches(ftp,dest,local,reference):
+                    print("Already verified; skipped "+rel,flush=True)
+                    continue
                 tmp=dest+".upload-"+token
                 staged.append((tmp,dest,preserve))
                 with local.open("rb") as f:
                     ftp.storbinary("STOR "+tmp,f)
-                if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
-                    reference = Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
-                    received=io.BytesIO()
-                    ftp.retrbinary("RETR "+tmp,received.write)
-                    verify(received.getvalue(),reference.read_bytes())
-                else:
-                    h=hashlib.sha256()
-                    ftp.retrbinary("RETR "+tmp,h.update)
-                    with local.open("rb") as f:
-                        expected=hashlib.file_digest(f,"sha256").hexdigest()
-                    if h.hexdigest()!=expected:
-                        raise IOError("Staged verification failed: "+rel)
+                if not matches(ftp,tmp,local,reference):
+                    raise IOError("Staged verification failed: "+rel)
                 print("Verified "+rel,flush=True)
             publish(ftp, staged, token)
         finally:
