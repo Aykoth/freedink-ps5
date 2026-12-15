@@ -131,3 +131,20 @@ sequence 52. A successful submission does not prove a pixel is visible
 on the physical display. No trace is emitted in standard builds.
 The missing heart remains an RC2 blocker until reproduced and validated
 on the console; do not alter game artwork or gameplay merely to conceal it.
+
+## DualSense map input
+
+The pinned PacBrew v0.41.1 SDL2 PS5 joystick backend emits the physical
+touchpad click on zero-based raw button 4. The existing default mapping
+left it unused. The PS5 engine now maps it to ACTION_MAP, keeping button
+5's existing map binding and all other input mappings intact. Older PS5
+saves with NOOP in slot 4 are interpreted as Map at polling time, without
+rewriting the save or its mapping. Explicit remaps to another action
+are preserved; NOOP on this specific PS5 slot now means the map fallback.
+
+The host regression uses SDL virtual joystick input and the actual PS5
+check_joystick path to test click/hold/release, repeat click, old saved
+mappings, explicit remaps, existing controls, and simultaneous map
+buttons. Run `platform/ps5/tests/run-touchpad-map.sh`; SDL2_GFX_INCLUDE
+can point to the SDL2_gfx headers if that host package is unavailable.
+Physical console input and actual map open/close remain to be verified.

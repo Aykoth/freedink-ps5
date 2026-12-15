@@ -248,7 +248,8 @@ void input_set_default_buttons(void)
   input_set_button_action( 2-1, ACTION_MAGIC);
   input_set_button_action( 3-1, ACTION_TALK);
   input_set_button_action( 4-1, ACTION_INVENTORY);
-  input_set_button_action( 5-1, ACTION_NOOP);
+  // PS5 SDL raw button 4 is the physical DualSense touchpad click.
+  input_set_button_action( 5-1, ACTION_MAP);
   input_set_button_action( 6-1, ACTION_MAP);
   input_set_button_action( 7-1, ACTION_MENU);
   input_set_button_action( 8-1, ACTION_BUTTON8);

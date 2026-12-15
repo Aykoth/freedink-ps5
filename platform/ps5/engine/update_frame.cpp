@@ -97,9 +97,17 @@ void check_joystick()
       Sint16 x_pos = 0, y_pos = 0;
       /* SDL counts buttons from 0, not from 1 */
       int i = 0;
-      for (i = 0; i < NB_BUTTONS; i++)
-	if (SDL_JoystickGetButton(jinfo, i))
-	  sjoy.joybit[input_get_button_action(i)] = 1;
+      const int num_buttons = SDL_JoystickNumButtons(jinfo);
+      for (i = 0; i < NB_BUTTONS && i < num_buttons; i++) {
+        if (!SDL_JoystickGetButton(jinfo, i))
+          continue;
+        int action = input_get_button_action(i);
+        // Older PS5 saves stored NOOP for the touchpad. Treat that
+        // legacy value as Map at runtime, but respect explicit remaps.
+        if (i == 4 && action == ACTION_NOOP)
+          action = ACTION_MAP;
+        sjoy.joybit[action] = 1;
+      }
 
       if (SDL_JoystickGetButton(jinfo, 11)) sjoy.up = 1;
       if (SDL_JoystickGetButton(jinfo, 12)) sjoy.down = 1;
