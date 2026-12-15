@@ -13,8 +13,9 @@ TEMPLATE="$ROOT/packaging/ps5/param.template.json"
 EBoot="${FREEDINK_EBOOT:-$ROOT/build/rc1-clean/eboot.bin}"
 LIBC="$SYOBON/runtime/libc.prx"
 
-APP="$ROOT/dist/$TITLE_ID"
-TMP="$ROOT/dist/.${TITLE_ID}.tmp"
+DIST="${FREEDINK_DIST_DIR:-$ROOT/dist}"
+APP="$DIST/$TITLE_ID"
+TMP="$DIST/.${TITLE_ID}.tmp"
 
 set -e
 
@@ -40,7 +41,7 @@ echo "========== VERIFY SIGNED EXECUTABLE =========="
 echo
 echo "========== GENERATE APPLICATION METADATA =========="
 
-mkdir -p "$ROOT/dist"
+mkdir -p "$DIST"
 rm -rf "$TMP"
 mkdir -p "$TMP/sce_sys" "$TMP/sce_module"
 
