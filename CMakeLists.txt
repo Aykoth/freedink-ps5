@@ -10,7 +10,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2 SDL2_image SDL2_mixer SDL2_ttf SDL2_gfx)
 
 file(GLOB ALL_SRC "src/*.c" "src/*.cpp" "ps5_stubs/*.cpp")
-list(FILTER ALL_SRC EXCLUDE REGEX ".*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_main|GL2).*\\.(c|cpp)$")
+list(FILTER ALL_SRC EXCLUDE REGEX "[^/]*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_main|GL2)[^/]*\\.(c|cpp)$")
 
 option(FREEDINK_NATIVE_PS5 "Build native PS5 application" OFF)
 if(FREEDINK_NATIVE_PS5)
