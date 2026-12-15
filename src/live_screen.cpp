@@ -386,12 +386,51 @@ unsigned char get_hard(int x1, int y1, int screenlock)
     return(/*false*/0);
 }
 
+#if defined(FREEDINK_PS5) && defined(FREEDINK_HEART_TRACE)
+// Temporary, opt-in hardware diagnosis. Record each observed frame/outcome
+// once per sprite slot; no logging on normal builds or unrelated sprites.
+#include <cstdio>
+extern "C" void fd_checkpoint(const char *);
+static void trace_heart(int h, int stage, const rect *dst = nullptr)
+{
+  if (h <= 0 || h > MAX_SPRITES_AT_ONCE)
+    return;
+  const auto &s = spr[h];
+  if (s.pseq != 52 && s.seq != 52 && s.seq_orig != 52)
+    return;
+  static unsigned short seen[MAX_SPRITES_AT_ONCE + 1][5] = {};
+  static unsigned total = 0;
+  const unsigned bit = 1u << ((s.pframe >= 1 && s.pframe <= 8) ? s.pframe : 0);
+  if (total >= 72 || (seen[h][stage] & bit))
+    return;
+  seen[h][stage] |= bit;
+  ++total;
+  const char *stages[] = {"hidden", "no-box", "empty-box", "blit-error", "drawn"};
+  int slot = 0;
+  if (s.pseq > 0 && s.pseq < MAX_SEQUENCES &&
+      s.pframe > 0 && s.pframe <= MAX_FRAMES_PER_ABUSED_SEQUENCE)
+    slot = seq[s.pseq].frame[s.pframe];
+  const bool surface = slot > 0 && slot < MAX_SPRITES && GFX_k[slot].k != nullptr;
+  char line[384];
+  std::snprintf(line, sizeof(line),
+      "HEART %s id=%d seq=%d pseq=%d frame=%d slot=%d surface=%d brain=%d nodraw=%d size=%d xy=%d,%d box=%d,%d,%d,%d\n",
+      stages[stage], h, s.seq, s.pseq, s.pframe, slot, int(surface),
+      s.brain, s.nodraw, s.size, s.x, s.y,
+      dst ? dst->left : 0, dst ? dst->top : 0,
+      dst ? dst->right : 0, dst ? dst->bottom : 0);
+  fd_checkpoint(line);
+}
+#define TRACE_HEART(...) trace_heart(__VA_ARGS__)
+#else
+#define TRACE_HEART(...) ((void)0)
+#endif
+
 void draw_sprite_game(IOGfxSurface *GFX_lpdest, int h)
 {
-  if (spr[h].brain == 8)
-    return; // text
-  if (spr[h].nodraw == 1)
-    return; // invisible
+  if (spr[h].brain == 8 || spr[h].nodraw == 1) {
+    TRACE_HEART(h, 0);
+    return; // text or invisible
+  }
 
   rect box_crap,box_real;
 
@@ -403,8 +442,10 @@ void draw_sprite_game(IOGfxSurface *GFX_lpdest, int h)
 	 vary. Maybe we need to clip the source zone before scaling
 	 it.. */
       // error checking for invalid rectangle
-      if (box_crap.left >= box_crap.right || box_crap.top >= box_crap.bottom)
+      if (box_crap.left >= box_crap.right || box_crap.top >= box_crap.bottom) {
+        TRACE_HEART(h, 2, &box_crap);
 	return;
+      }
       
       SDL_Rect src, dst;
       int retval = 0;
@@ -418,6 +459,7 @@ void draw_sprite_game(IOGfxSurface *GFX_lpdest, int h)
       dst.h = box_crap.bottom - box_crap.top;
 
       retval = GFX_lpdest->blitStretch(GFX_k[getpic(h)].k, &src, &dst);
+      TRACE_HEART(h, retval < 0 ? 3 : 4, &box_crap);
       
       if (retval < 0) {
 	log_error("Could not draw sprite %d: %s", getpic(h), SDL_GetError());
@@ -426,8 +468,11 @@ void draw_sprite_game(IOGfxSurface *GFX_lpdest, int h)
 	if (spr[h].pseq != 0)
 	  check_seq_status(spr[h].pseq);
     }
+  } else {
+    TRACE_HEART(h, 1);
   }
 }
+#undef TRACE_HEART
 
 
 

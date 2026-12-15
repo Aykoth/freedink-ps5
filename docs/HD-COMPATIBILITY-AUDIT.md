@@ -102,3 +102,32 @@ checks the actual 540x330 frame. The inspected reference frame yielded
 56,346 keyed-transparent, 92,826 partial-alpha, and 29,028 opaque pixels.
 Measured host compositing time was about 0.7 ms per blit; hardware
 performance and dialogue appearance still require real PS5 validation.
+
+## Heart regression and opt-in hardware trace
+
+Run the host check against a user-supplied data root, on a Linux host with
+a C++ compiler and SDL2, SDL2_image and SDL2_gfx development headers:
+
+    platform/ps5/tests/run-heart-sequences.sh /path/to/dink --stress
+
+The optional SDL2_GFX_INCLUDE environment variable can point to a directory
+containing SDL2_framerate.h when the host SDL2_gfx development package is
+unavailable. The test uses the actual PS5 packed sprite loader, classic
+reference palette, RLE setup, case resolver, dink.ini registration, and
+live animation advancement, with a headless display adapter and host SDL.
+It never copies or modifies the game assets.
+
+The reference HD and GNU FreeDink data passed all 24 logical frame checks,
+including 15 distinct packed images, their aliases, frame delays and
+nonempty indexed blits. Loading all other active sequences first used
+3133/3999 usable sprite slots in both sets. This does not reproduce the
+console symptom or validate the PS5 display driver.
+
+Compile an otherwise normal PS5 executable with CXXFLAGS containing
+-DFREEDINK_HEART_TRACE=1 for an opt-in diagnostic build. It emits bounded
+HEART messages to startup.log, indicating missing graphics, hidden
+sprites, clipping, blit failure or successful submission of frames in
+sequence 52. A successful submission does not prove a pixel is visible
+on the physical display. No trace is emitted in standard builds.
+The missing heart remains an RC2 blocker until reproduced and validated
+on the console; do not alter game artwork or gameplay merely to conceal it.
