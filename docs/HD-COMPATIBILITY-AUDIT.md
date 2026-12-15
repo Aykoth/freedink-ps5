@@ -1,0 +1,71 @@
+# HD asset compatibility audit (RC2)
+
+Baseline: FreeDink PS5 Setup commit b41f7e3; RTDink reference commit
+9bb96cd355387a753d2cce560eeff0c64c1ef674. Compared local original 1.08
+data, RTDink reference data, and selected fingerprints from a separate
+installed HD copy on Windows. No game files are included in this report.
+
+## Findings
+
+- Dink.dat, Hard.dat and Map.dat match byte-for-byte across all three
+  inspected sources. The 849 normalized non-comment Dink.ini lines match
+  in order across all three, despite different raw file hashes.
+- Case-insensitive inventory comparison of original and reference graphics:
+  262 of 264 files match byte-for-byte; only graphics/inter/menu/dir.ff
+  and graphics/inter/text-box/dir.ff differ. The corresponding Windows HD
+  archives match the reference hashes.
+- Both engines read the same basic FF layout: little-endian count and
+  17-byte directory records (32-bit offset, 13-byte name).
+- Original graphics FFs contain 3447 BMP payloads, all 8-bit.
+  Reference HD contains 3446 8-bit BMPs and one 32-bit BMP. Non-BMP
+  archive members were not counted as pictures.
+- The HD 32-bit member is graphics/inter/text-box/dir.ff, main-02.bmp
+  (540x330, BI_RGB, alpha bytes 131 and 255). It supplies sequence 30,
+  frame 2, which the choice-dialog renderer uses as a background.
+  The current PS5 archive loader explicitly rejects non-8-bit surfaces.
+  Its rejection path also fails to close the FF handle and leaves a frame
+  hole. This is a confirmed compatibility gap, not a confirmed crash.
+  Preserve the original paletted path; investigate correct RGBA compositing
+  onto our current indexed/truecolor software surfaces before changing it.
+- HD adds 18 OGG music tracks, plus additional sound and MIDI support
+  files. The current PS5 music loader already tries OGG replacements for
+  MIDI. Verify actual HD music/sound playback, including fallback cases.
+- Both engines prefer .d scripts before .c within the same data root.
+  Original data has 381 .d scripts; reference HD has 381 .d and 380 .c
+  (one different .d filename and 41 shared .d files with changed hashes).
+  Windows HD has the same script extension counts. Audit changed scripts
+  and runtime commands rather than changing script selection precedence.
+- These checks do not establish full gameplay/save compatibility. The
+  original and HD installations must each be validated independently.
+
+## Full-heal red heart (release blocker)
+
+The reference HD, original 1.08 and installed Windows HD heart archive
+graphics/bonuses/heart/dir.ff all have SHA-256
+56340511d40a7ccdc1be4b41da0471ab244f0eeab315f61600871204f9113b21.
+All five HEART frames are valid 8-bit BMP payloads. The full-heal script
+heart.d is likewise byte-identical across the inspected sources.
+It uses sequence 52, initially frame 1, and restores life to maximum.
+Dink.ini defines five physical frames and aliases frames 6-8 to 4, 3, 2.
+Therefore missing source artwork or HD-only format changes do not explain
+the reported invisible sprite. Inspect lazy sequence loading, case
+resolution, frame aliases and draw calls in a controlled hardware test.
+Do not conflate this with the separate HD 32-bit dialogue image issue.
+
+## Implementation order and acceptance criteria
+
+1. Detect original/HD asset editions and prevent mixing different
+   installed asset sets. Preserve saves and never distribute game assets.
+   Do a clean HD-only deployment only after backing up saves and obtaining
+   the user's confirmation that gameplay is closed.
+2. Add a narrowly scoped HD bitmap compatibility fix and test both the
+   original palette behavior and HD dialog rendering.
+3. Diagnose sequence 52 on hardware; confirm five physical frames,
+   three aliases, visible animation and actual full healing.
+4. Map DualSense touchpad click to the existing map action, verify no
+   regression in controller input, check map open/close on hardware.
+5. Verify original and HD on Linux and Windows builders; compare built
+   artifacts and test independent gameplay and save/load.
+
+RTDink is a reference for behavior, not a replacement engine or a source
+of bundled game files. This audit changed no engine code or PS5 data.
