@@ -7,7 +7,10 @@ import io
 from elf_verify import verify
 import posixpath
 import uuid
-from assets import protected
+import tempfile
+import zipfile
+from assets import MAX_TOTAL, protected
+from asset_identity import NAME, encode, from_payload, from_zip
 
 APP = "homebrew/PPSA89215"
 APP_FILES = {"eboot.bin", "sce_module/libc.prx", "sce_sys/param.json",
@@ -30,7 +33,7 @@ def plan(output):
             result.append((p,rel,False))
         elif rel.startswith("freedink/"):
             name = rel[len("freedink/"):]
-            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf"} or name.startswith(("timidity/","licenses/","dink/")):
+            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf",NAME} or name.startswith(("timidity/","licenses/","dink/")):
                 result.append((p,rel,name.startswith("dink/")))
             else:
                 raise ValueError("Unexpected resource: "+rel)
@@ -38,7 +41,10 @@ def plan(output):
             raise ValueError("Unexpected output file: "+rel)
     if not {APP+"/"+x for x in APP_FILES}.issubset({r for _,r,_ in result}):
         raise ValueError("Incomplete application")
-    return sorted(result,key=lambda x: (x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
+    # Publish the identity before campaign files, so interrupted publishing is
+    # bound to the same asset set. eboot.bin remains last.
+    return sorted(result,key=lambda x: (x[1] != "freedink/"+NAME,
+                                        x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
 
 def ensure_dir(ftp,path):
     current=""
@@ -70,6 +76,138 @@ def existing(ftp,path):
                 raise ValueError("Destination is not a regular file: "+path)
             return True
     return False
+
+def directory_entries(ftp, path):
+    """Read-only listing with exact names and no ambiguous case aliases."""
+    lines = []
+    ftp.retrlines("LIST " + path, lines.append)
+    entries = {}
+    for line in lines:
+        fields = line.split(None, 8)
+        if len(fields) != 9 or fields[0][0] not in "-dl":
+            raise ValueError("Unrecognized FTP directory listing: " + line)
+        name = fields[8]
+        # Conventional LIST format appends the target for symbolic links.
+        # Keep the entry name, but never follow a campaign symlink.
+        if fields[0][0] == "l":
+            name = name.partition(" -> ")[0]
+        if name in (".", ".."):
+            continue
+        if not name or "/" in name or any(ord(c) < 32 for c in name):
+            raise ValueError("Invalid remote entry: " + name)
+        key = name.casefold()
+        if key in entries:
+            raise ValueError("Ambiguous case-insensitive destination: " + path)
+        entries[key] = (name, fields[0][0])
+    return entries
+
+def conflict(detail):
+    raise ValueError("Campaign asset conflict: " + detail +
+                     ". No files have been uploaded. Back up saves and arrange a clean asset installation before switching asset sets.")
+
+def guard_campaign(ftp, output, files, storage):
+    """Bind a destination to one exact asset inventory before any writes.
+
+    Establish the identity of a legacy install by reading its existing
+    campaign files and archives. Managed installs use the verified identity
+    marker; do not delete or modify user data here.
+    """
+    manifest_rel = "freedink/" + NAME
+    campaign = [(p, r) for p,r,_ in files
+                if r.startswith("freedink/dink/") or r == "freedink/freedink-assets.zip"]
+    marker = next((p for p,r,_ in files if r == manifest_rel), None)
+    if not campaign and marker is None:
+        return
+    if marker is None or not campaign:
+        raise ValueError("Build has no campaign identity; rebuild it with the updated Setup")
+    identity = from_payload(Path(output) / "freedink")
+    payload = encode(identity)
+    if marker.read_bytes() != payload:
+        raise ValueError("Local campaign identity does not match the packaged assets; rebuild")
+    print("Campaign: " + identity["edition"], flush=True)
+    parent = storage + "/freedink"
+    root = directory_entries(ftp, storage)
+    if "freedink" not in root:
+        return
+    if root["freedink"] != ("freedink", "d"):
+        conflict("invalid campaign root")
+    listing = directory_entries(ftp, parent)
+    if NAME in listing:
+        if listing[NAME] != (NAME, "-"):
+            conflict("invalid identity marker")
+        received = bytearray()
+        def receive(chunk):
+            if len(received)+len(chunk) > len(payload):
+                conflict("different campaign identity")
+            received.extend(chunk)
+        ftp.retrbinary("RETR " + parent + "/" + NAME, receive)
+        if received != payload:
+            conflict("different campaign identity")
+        print("Existing managed campaign identity matches", flush=True)
+        return
+    # Legacy or interrupted installation without an identity marker.
+    print("Checking existing legacy campaign; this one-time check may take a while", flush=True)
+    for name in ("freedink-assets.zip", "freedink-assets.installed.zip"):
+        if name not in listing:
+            continue
+        if listing[name] != (name, "-"):
+            conflict("invalid archive " + name)
+        with tempfile.TemporaryFile() as tmp:
+            count = 0
+            def receive(chunk):
+                nonlocal count
+                count += len(chunk)
+                if count > MAX_TOTAL + 64*1024**2:
+                    conflict("oversized archive " + name)
+                tmp.write(chunk)
+            ftp.retrbinary("RETR " + parent + "/" + name, receive)
+            tmp.seek(0)
+            try:
+                remote = from_zip(tmp)
+            except (OSError, ValueError, zipfile.BadZipFile) as exc:
+                conflict("cannot validate " + name + ": " + str(exc))
+            if encode(remote) != payload:
+                conflict("different asset archive " + name)
+    if "dink" not in listing:
+        return
+    if listing["dink"] != ("dink", "d"):
+        conflict("invalid extracted campaign directory")
+    expected = identity["files"]
+    expected_dirs = {"/".join(n.split("/")[:i]).casefold():
+                     "/".join(n.split("/")[:i])
+                     for n in expected for i in range(1,len(n.split("/")))}
+    checked = 0
+    def walk(path, prefix=""):
+        nonlocal checked
+        for name,kind in directory_entries(ftp,path).values():
+            if protected(name):
+                continue
+            rel = prefix + name
+            remote = path + "/" + name
+            if kind == "d":
+                if expected_dirs.get(rel.casefold(), rel) != rel:
+                    conflict("directory spelling differs: " + rel)
+                walk(remote, rel + "/")
+                continue
+            if kind != "-" or rel not in expected:
+                conflict("unrecognized campaign entry " + rel)
+            record = expected[rel]
+            h = hashlib.sha256()
+            count = 0
+            def receive(chunk):
+                nonlocal count
+                count += len(chunk)
+                if count > record["size"]:
+                    conflict("different campaign file " + rel)
+                h.update(chunk)
+            ftp.retrbinary("RETR " + remote, receive)
+            if count != record["size"] or h.hexdigest() != record["sha256"]:
+                conflict("different campaign file " + rel)
+            checked += 1
+            if checked % 100 == 0:
+                print(f"Checked {checked} existing campaign files", flush=True)
+    walk(parent + "/dink")
+    print(f"Confirmed {checked} existing campaign files; saves excluded", flush=True)
 
 def delete_file(ftp,path):
     try:
@@ -115,6 +253,7 @@ def deploy(output,host,port=2121,storage="/data"):
         ftp.connect(host,port,timeout=30)
         ftp.login()
         ftp.cwd(storage)
+        guard_campaign(ftp, output, files, storage)
         try:
             for local,rel,preserve in files:
                 dest=storage+"/"+rel

@@ -71,6 +71,10 @@ def package(root, output, compress=True, allow_missing_audio=False):
     dest = output / ("freedink-assets.zip" if compress else "dink")
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(dest)
+    from asset_identity import NAME, encode, from_zip, from_directory
+    manifest = output / NAME
+    if manifest.exists() or manifest.is_symlink():
+        raise FileExistsError(manifest)
     with tempfile.TemporaryDirectory(prefix=".assets-", dir=output) as tmp:
         staged = Path(tmp) / dest.name
         if compress:
@@ -89,7 +93,12 @@ def package(root, output, compress=True, allow_missing_audio=False):
                 shutil.copyfile(p, target)
         if dest.exists() or dest.is_symlink():
             raise FileExistsError(dest)
+        identity = from_zip(staged) if compress else from_directory(staged)
+        manifest_stage = Path(tmp) / NAME
+        manifest_stage.write_bytes(encode(identity))
         staged.rename(dest)
+        manifest_stage.rename(manifest)
+    print("Detected assets: " + identity["edition"], flush=True)
     print(f"Packaged {len(files)} files, {total} original bytes: {dest}", flush=True)
     if compress:
         print(f"ZIP: {dest.stat().st_size} bytes; CRC verified", flush=True)

@@ -47,7 +47,7 @@ class Setup(QWidget):
         self.browse = []
         self.previews = {}
         for key, label, hint, helper in (
-            ("assets", "Game assets folder", "Select your Dink game directory", "Original Dink Smallwood game assets."),
+            ("assets", "Game assets folder", "Select your Dink game directory", "Dink Smallwood HD recommended; classic / FreeDink data also supported."),
             ("icon", "Icon image", "Select image file", "Square image recommended · Used for icon0.png"),
             ("background", "Background image", "Select image file", "16:9 image recommended · Used for pic0.dds and pic1.dds"),
             ("output", "Output directory", "Select destination folder", "Location where the generated application will be saved.")):

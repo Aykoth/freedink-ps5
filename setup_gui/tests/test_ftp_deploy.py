@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import ftp_deploy as d
+from assets import package
+from asset_identity import NAME, from_payload, encode
 
 class FakeFTP:
     def __init__(self, fail=False):
@@ -18,9 +20,14 @@ class FakeFTP:
     def cwd(self,path): pass
     def retrlines(self,cmd,callback):
         parent=cmd[5:]
+        entries={}
         for path in self.files:
-            if str(Path(path).parent)==parent:
-                callback("-rw-r--r-- 1 user group 4 Jan 1 00:00 "+Path(path).name)
+            if not path.startswith(parent.rstrip("/")+"/"):
+                continue
+            name, sep, _ = path[len(parent.rstrip("/"))+1:].partition("/")
+            entries[name]="d" if sep else "-"
+        for name, kind in entries.items():
+            callback(kind+"rw-r--r-- 1 user group 4 Jan 1 00:00 "+name)
     def storbinary(self,cmd,stream):
         self.files[cmd[5:]]=stream.read()
         if self.fail: raise OSError("simulated interrupted transfer")
@@ -28,18 +35,40 @@ class FakeFTP:
     def rename(self,a,b): self.files[b]=self.files.pop(a)
     def delete(self,p): del self.files[p]
 
+def build_fixture(root, tag=b"original", compress=False):
+    root=Path(root)
+    source=root/"source"
+    for name,data in {
+        "map.dat":tag, "dink.dat":b"dink", "dink.ini":b"ini", "hard.dat":b"hard",
+        "graphics/dir.ff":b"graphics", "tiles/ts01.bmp":b"tile",
+        "story/main.d":b"script", "new.dat":b"new",
+        "sound/a.wav":b"wav", "sound/a.mid":b"mid",
+        "save1.dat":b"local save",
+    }.items():
+        p=source/name
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_bytes(data)
+    output=root/"output"
+    package(source, output/"freedink",compress)
+    result=[]
+    for p in (output/"freedink").rglob("*"):
+        if p.is_file():
+            rel=p.relative_to(output).as_posix()
+            result.append((p,rel,rel.startswith("freedink/dink/")))
+    result.sort(key=lambda x:(x[1]!="freedink/"+NAME,x[1]))
+    return output,result
+
 class DeployTests(unittest.TestCase):
     def test_preserve_and_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"asset";p.write_bytes(b"new")
-            plan=[(p,"freedink/dink/map.dat",True),(p,"freedink/dink/new.dat",True)]
+            output,plan=build_fixture(tmp)
             ftp=FakeFTP(True)
             original=dict(ftp.files)
             with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan):
-                with self.assertRaises(OSError): d.deploy(tmp,"fixture")
+                with self.assertRaises(OSError): d.deploy(output,"fixture")
                 self.assertEqual(ftp.files,original)
                 ftp.fail=False
-                d.deploy(tmp,"fixture")
+                d.deploy(output,"fixture")
                 self.assertEqual(ftp.files["/data/freedink/dink/new.dat"],b"new")
                 for path,data in original.items(): self.assertEqual(ftp.files[path],data)
     def test_reject_protected_path(self):
@@ -80,17 +109,108 @@ class DeployTests(unittest.TestCase):
                 self.assertEqual(upload.call_count,0)
     def test_installed_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"archive";p.write_bytes(b"archive")
+            output,plan=build_fixture(tmp,compress=True)
             ftp=FakeFTP()
-            ftp.files["/data/freedink/freedink-assets.installed.zip"]=b"archive"
+            ftp.files["/data/freedink/freedink-assets.installed.zip"]=(output/"freedink/freedink-assets.zip").read_bytes()
             for name in ("dink.dat","dink.ini","hard.dat","map.dat"):
-                ftp.files["/data/freedink/dink/"+name]=b"asset"
-            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=[(p,"freedink/freedink-assets.zip",False)]),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
-                d.deploy(tmp,"fixture")
+                ftp.files["/data/freedink/dink/"+name]=(Path(tmp)/"source"/name).read_bytes()
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,1) # only identity marker
+                self.assertIn(NAME,upload.call_args.args[0])
+                upload.reset_mock()
+                d.deploy(output,"fixture")
                 self.assertEqual(upload.call_count,0)
                 del ftp.files["/data/freedink/dink/hard.dat"]
-                d.deploy(tmp,"fixture")
+                d.deploy(output,"fixture")
                 self.assertEqual(upload.call_count,1)
+                self.assertIn("freedink-assets.zip",upload.call_args.args[0])
+    def test_legacy_mismatch_blocks_all_uploads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(tmp,b"other edition",compress=True)
+            ftp=FakeFTP()
+            original=dict(ftp.files)
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"different campaign file"):
+                    d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,0)
+                self.assertEqual(ftp.files,original)
+    def test_managed_identity_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(Path(tmp)/"first",compress=True)
+            other,otherplan=build_fixture(Path(tmp)/"second",b"changed",compress=True)
+            ftp=FakeFTP()
+            ftp.files={}
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan):
+                d.deploy(output,"fixture")
+            before=dict(ftp.files)
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=otherplan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"different campaign identity"):
+                    d.deploy(other,"fixture")
+                self.assertEqual(upload.call_count,0)
+                self.assertEqual(ftp.files,before)
+    def test_legacy_archive_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(Path(tmp)/"first",compress=True)
+            other,_=build_fixture(Path(tmp)/"second",b"changed",compress=True)
+            ftp=FakeFTP()
+            ftp.files={"/data/freedink/freedink-assets.installed.zip":(other/"freedink/freedink-assets.zip").read_bytes()}
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"different asset archive"):
+                    d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,0)
+    def test_identity_independent_of_compression(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first,_=build_fixture(Path(tmp)/"first",compress=True)
+            second,_=build_fixture(Path(tmp)/"second",compress=False)
+            self.assertEqual(encode(from_payload(first/"freedink")),encode(from_payload(second/"freedink")))
+    def test_tampered_local_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(tmp)
+            (output/"freedink/dink/map.dat").write_bytes(b"tampered")
+            ftp=FakeFTP()
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"Local campaign identity"):
+                    d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,0)
+    def test_interrupted_publish_retries_same_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(tmp)
+            ftp=FakeFTP()
+            ftp.files={"/data/freedink/dink/save1.dat":b"save"}
+            original_rename=ftp.rename
+            def fail_after_marker(src,dst):
+                if not dst.endswith(NAME):
+                    raise OSError("simulated interruption after identity publication")
+                original_rename(src,dst)
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan):
+                with patch.object(ftp,"rename",side_effect=fail_after_marker):
+                    with self.assertRaises(OSError):
+                        d.deploy(output,"fixture")
+                self.assertIn("/data/freedink/"+NAME,ftp.files)
+                self.assertNotIn("/data/freedink/dink/map.dat",ftp.files)
+                self.assertEqual(ftp.files["/data/freedink/dink/save1.dat"],b"save")
+                d.deploy(output,"fixture")
+                self.assertEqual(ftp.files["/data/freedink/dink/map.dat"],b"original")
+                self.assertEqual(ftp.files["/data/freedink/dink/save1.dat"],b"save")
+    def test_unrecognized_legacy_campaign_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(tmp,compress=True)
+            ftp=FakeFTP()
+            ftp.files["/data/freedink/dink/story/foreign.d"]=b"foreign"
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"unrecognized campaign entry"):
+                    d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,0)
+    def test_zip_without_identity_requires_rebuild(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output,plan=build_fixture(tmp,compress=True)
+            plan=[item for item in plan if not item[1].endswith(NAME)]
+            ftp=FakeFTP()
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"storbinary",wraps=ftp.storbinary) as upload:
+                with self.assertRaisesRegex(ValueError,"no campaign identity"):
+                    d.deploy(output,"fixture")
+                self.assertEqual(upload.call_count,0)
     def test_external_blocked(self):
         with self.assertRaisesRegex(ValueError,"External"): d.deploy(".","fixture",storage="/mnt/ext1")
 
