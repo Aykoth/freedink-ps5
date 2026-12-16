@@ -27,7 +27,8 @@ def plan(output):
         if not p.is_file():
             continue
         rel = p.relative_to(root).as_posix()
-        if any(protected(x) or any(ord(c)<32 or c in "\\\\:" for c in x) for x in rel.split("/")):
+        policy_path = rel[len("freedink/dink/"):] if rel.startswith("freedink/dink/") else rel
+        if protected(policy_path) or any(ord(c)<32 or c in "\\:" for c in rel):
             raise ValueError("Protected or invalid path: " + rel)
         if rel.startswith(APP+"/") and rel[len(APP)+1:] in APP_FILES:
             result.append((p,rel,False))
@@ -180,9 +181,9 @@ def guard_campaign(ftp, output, files, storage):
     def walk(path, prefix=""):
         nonlocal checked
         for name,kind in directory_entries(ftp,path).values():
-            if protected(name):
-                continue
             rel = prefix + name
+            if protected(rel):
+                continue
             remote = path + "/" + name
             if kind == "d":
                 if expected_dirs.get(rel.casefold(), rel) != rel:

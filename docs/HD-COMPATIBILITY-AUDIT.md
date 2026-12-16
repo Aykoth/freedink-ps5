@@ -150,3 +150,29 @@ mappings, explicit remaps, existing controls, and simultaneous map
 buttons. Run `platform/ps5/tests/run-touchpad-map.sh`; SDL2_GFX_INCLUDE
 can point to the SDL2_gfx headers if that host package is unavailable.
 Physical console input and actual map open/close remain to be verified.
+
+## RC2 console validation: save-machine archive omission
+
+A clean HD installation extracted 1201 files, reached the main menu and
+played through the first Bonca. The tester reported improved sound and
+graphics; sequence 52's red heart was photographed on screen and the
+hardware trace logged successful submissions of frames 1–8. The
+full-healing action and touchpad map still need explicit confirmation.
+
+The invisible save machine was not a rendering regression: the asset
+packager's component-only save protection mistakenly pruned
+graphics/inter/save. Debug logs confirmed sequence 449 was repeatedly
+trying to load the missing sprite files. The HD, original and FreeDink
+asset sources contain an identical dir.ff with five 120x85 8-bit images.
+The only file excluded from the tested HD source was this archive.
+
+The save protection now evaluates the campaign-relative path in Setup
+inspection, identity validation, FTP deployment and the native extractor.
+Only the legitimate graphics/inter/save component is exempted; real
+save files, save directories, D-Mod directories and temporary files
+remain protected, including nested paths. The revised HD and classic
+packages contain 1202 and 797 files respectively. For the specific
+previous HD test install, the repair adds exactly the previously omitted
+dir.ff without changing any prior manifest entry, and updates the
+installed archive/manifest. Other differing asset manifests must still
+be rejected rather than merged.

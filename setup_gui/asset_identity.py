@@ -18,8 +18,8 @@ def build(records):
     total = 0
     for name, size, sha in records:
         parts = name.split("/")
-        if (len(name.encode("utf-8")) > 512 or any(
-                not p or p in {".", ".."} or protected(p)
+        if (len(name.encode("utf-8")) > 512 or protected(name) or any(
+                not p or p in {".", ".."}
                 or any(ord(c) < 32 or c in "\\\\:" for c in p) for p in parts)):
             raise ValueError("Invalid campaign path: " + name)
         for i in range(1, len(parts)):

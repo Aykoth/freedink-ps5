@@ -41,6 +41,10 @@ def build_fixture(root, tag=b"original", compress=False):
     for name,data in {
         "map.dat":tag, "dink.dat":b"dink", "dink.ini":b"ini", "hard.dat":b"hard",
         "graphics/dir.ff":b"graphics", "tiles/ts01.bmp":b"tile",
+        "graphics/inter/save/dir.ff":b"save-machine artwork",
+        "graphics/inter/save/save1.dat":b"protected",
+        "save/local.dat":b"protected", "saves/save2.dat":b"protected",
+        "dmods/custom/story/main.d":b"protected",
         "story/main.d":b"script", "new.dat":b"new",
         "sound/a.wav":b"wav", "sound/a.mid":b"mid",
         "save1.dat":b"local save",
@@ -76,6 +80,41 @@ class DeployTests(unittest.TestCase):
             p=Path(tmp)/"freedink/dink/save1.dat"
             p.parent.mkdir(parents=True);p.write_bytes(b"save")
             with self.assertRaisesRegex(ValueError,"Protected"): d.plan(tmp)
+    def test_save_machine_in_both_payload_modes(self):
+        from asset_identity import build
+        for compressed in (False, True):
+            with self.subTest(compressed=compressed), tempfile.TemporaryDirectory() as tmp:
+                output, plan = build_fixture(tmp, compress=compressed)
+                records = from_payload(output/"freedink")["files"]
+                self.assertIn("graphics/inter/save/dir.ff", records)
+                self.assertNotIn("graphics/inter/save/save1.dat", records)
+                self.assertNotIn("save/local.dat", records)
+                self.assertNotIn("saves/save2.dat", records)
+                self.assertNotIn("dmods/custom/story/main.d", records)
+                for name in d.APP_FILES:
+                    p = output/d.APP/name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(b"fixture")
+                actual_plan = d.plan(output)
+                if not compressed:
+                    self.assertIn("freedink/dink/graphics/inter/save/dir.ff",
+                                  [rel for _,rel,_ in actual_plan])
+        for invalid in ("save/local.dat", "saves/save2.dat", "graphics/inter/save/save1.dat",
+                        "graphics/inter/save/saves/local.dat", "dmods/mod/story/main.d"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                build([(invalid, 0, "0"*64)])
+
+    def test_legacy_save_machine_asset_validated_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output, plan = build_fixture(tmp, compress=True)
+            ftp = FakeFTP()
+            target = "/data/freedink/dink/graphics/inter/save/dir.ff"
+            ftp.files[target] = b"save-machine artwork"
+            d.guard_campaign(ftp, output, plan, "/data")
+            ftp.files[target] = b"wrong image"
+            with self.assertRaisesRegex(ValueError, "different campaign file"):
+                d.guard_campaign(ftp, output, plan, "/data")
+
     def test_ambiguous_destination(self):
         ftp=FakeFTP()
         ftp.files["/data/freedink/dink/Map.dat"]=b"duplicate"

@@ -10,11 +10,21 @@ MAX_FILE = 512 * 1024**2
 MAX_TOTAL = 4 * 1024**3
 MAX_ENTRIES = 20000
 
-def protected(name):
-    n = name.lower()
-    return (n in {"save", "saves", "dmods", "debug.txt"}
-            or n.endswith(".asset-pack.tmp")
-            or (n.startswith("save") and n.endswith(".dat")))
+def protected(path):
+    """Exclude user state, not the game's graphics/inter/save artwork.
+
+    The input is relative to the campaign root (or the relevant payload
+    root for non-campaign resources). Check every path component.
+    """
+    parts = path.casefold().split("/")
+    for i, n in enumerate(parts):
+        if n == "save" and parts[:i+1] == ["graphics", "inter", "save"]:
+            continue
+        if (n in {"save", "saves", "dmods", "debug.txt"}
+                or n.endswith(".asset-pack.tmp")
+                or (n.startswith("save") and n.endswith(".dat"))):
+            return True
+    return False
 
 def inspect(root):
     root = Path(root).expanduser().resolve(strict=True)
@@ -24,15 +34,16 @@ def inspect(root):
     seen = set()
     total = 0
     for folder, dirs, names in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if not protected(d))
+        dirs[:] = sorted(d for d in dirs
+                         if not protected((Path(folder) / d).relative_to(root).as_posix()))
         for d in dirs:
             if (Path(folder) / d).is_symlink():
                 raise ValueError(f"Symbolic link not supported: {d}")
         for name in sorted(names):
-            if protected(name):
-                continue
             p = Path(folder) / name
             rel = p.relative_to(root).as_posix()
+            if protected(rel):
+                continue
             if (len(rel.encode("utf-8")) > 512 or any(c in rel for c in "\\:")
                     or any(ord(c) < 32 for c in rel) or p.is_symlink()
                     or not p.is_file()):

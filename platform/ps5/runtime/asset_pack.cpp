@@ -2,6 +2,7 @@
 #include "SDL_ttf.h"
 #include "gfx.h"
 #include "IOGfxDisplaySW.h"
+#include "asset_path.h"
 #include <minizip/unzip.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -20,10 +21,6 @@ static void failure(const char *op,const std::string &path,int e){
 }
 static const char *root="/data/freedink/dink/";
 static const char *pack="/data/freedink/freedink-assets.zip";
-static bool safe(const std::string &s) {
- if(s.empty()||s.size()>512||s[0]=='/'||s.find('\\')!=s.npos||s.find(':')!=s.npos) return false;
- size_t p=0; while(p<s.size()){size_t e=s.find('/',p);std::string c=s.substr(p,e-p);if(c.empty()||c=="."||c=="..")return false;for(char &v:c){if((unsigned char)v<32)return false;v=std::tolower((unsigned char)v);}if((c.size()>=15&&c.substr(c.size()-15)==".asset-pack.tmp")||c=="saves"||c=="save"||c=="dmods"||c=="debug.txt"||(c.size()>8&&c.substr(0,4)=="save"&&c.substr(c.size()-4)==".dat"))return false;if(e==s.npos)break;p=e+1;}return true;
-}
 static bool dir(const std::string &p){
  std::string path=p;while(path.size()>1&&path.back()=='/')path.pop_back();
  int fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
@@ -108,7 +105,7 @@ static bool extract_attempt(){
  int r=ok?unzGoToFirstFile(z):UNZ_ERRNO;
  while(ok&&r==UNZ_OK){
   unz_file_info64 info;char name[513]={};if(unzGetCurrentFileInfo64(z,&info,name,sizeof(name),0,0,0,0)!=UNZ_OK||info.size_filename>=sizeof(name)||strlen(name)!=info.size_filename){ok=false;break;}
-  std::string s(name);if(!safe(s)||((info.external_fa>>16)&0170000)==0120000||++count>20000||info.uncompressed_size>512ULL*1024*1024||(total+=info.uncompressed_size)>4ULL*1024*1024*1024){ok=false;break;}
+  std::string s(name);if(!ps5_asset_path_safe(s)||((info.external_fa>>16)&0170000)==0120000||++count>20000||info.uncompressed_size>512ULL*1024*1024||(total+=info.uncompressed_size)>4ULL*1024*1024*1024){ok=false;break;}
   std::string dest=std::string(root)+s;for(size_t i=strlen(root);i<dest.size();++i)if(dest[i]=='/'&&!dir(dest.substr(0,i))){ok=false;break;}if(!ok)break;
   if(s.back()=='/'){r=unzGoToNextFile(z);continue;}
   int existing=open(dest.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);

@@ -61,11 +61,12 @@ int main(int argc,char**argv) {
  dinkini_init(1000);
  load_batch(false);
  if(argc==3 && std::string(argv[2])=="--stress"){
-  for(int i=1;i<MAX_SEQUENCES;i++) if(i<52||i>54) check_seq_status(i);
+  for(int i=1;i<MAX_SEQUENCES;i++) if((i<52||i>54)&&i!=449) check_seq_status(i);
   int used=0;for(int i=1;i<MAX_SPRITES;i++)used+=GFX_k[i].k!=nullptr;
-  printf("Other sequences used %d of %d slots before hearts\n",used,MAX_SPRITES-1);
+  printf("Other sequences used %d of %d slots before hearts and save machine\n",used,MAX_SPRITES-1);
  }
- for(int n=52;n<=54;n++) {
+ const int sequences[]={52,53,54,449};
+ for(int n:sequences) {
   check_seq_status(n);assert(seq[n].len==5);
   auto& q=seq[n];
   assert(q.frame[6]==q.frame[4]&&q.frame[7]==q.frame[3]&&q.frame[8]==q.frame[2]&&q.frame[9]==0);
@@ -88,11 +89,11 @@ int main(int argc,char**argv) {
     live_sprite_animate(1,tick,&hitting);
     assert(spr[1].pseq==n&&spr[1].pframe==frame);
     assert(getpic(1)==q.frame[frame]);
-    tick+=76;
+    tick+=q.delay[frame]+1;
   }
   live_sprite_animate(1,tick,&hitting);
   assert(spr[1].seq==0&&spr[1].pframe==8);
  }
  sprites_unload();dinkini_quit();SDL_FreeSurface(ImageLoader::blitFormat);
- puts("PASS: heart sequences 52–54 decode, register aliases and blit nonempty pixels");
+ puts("PASS: heart sequences 52–54 and save machine 449 decode, register aliases and blit nonempty pixels");
 }
