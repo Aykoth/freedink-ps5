@@ -36,7 +36,9 @@ def build(sdk, reference, artwork, output, jobs, build_env=None, verification=No
                    FREEDINK_ARTWORK=str(artwork), FREEDINK_EBOOT=str(work / "build/eboot.bin"),
                    FREEDINK_DIST_DIR=str(work / "dist"),
                    FREEDINK_HEART_TRACE="ON" if heart_trace else "OFF",
-                   FREEDINK_HD_INTERFACE="ON" if hd_interface else "OFF")
+                   FREEDINK_HD_INTERFACE="ON" if hd_interface else "OFF",
+                   FREEDINK_DMOD_SELECTOR="ON" if hd_interface else "OFF",
+                   FREEDINK_DMOD_ONLINE="ON" if hd_interface else "OFF")
         print("STAGE 1/3: Compile, convert and sign", flush=True)
         subprocess.run(["bash", str(ROOT / "packaging/ps5/build-native.sh")], env=env, check=True)
         print("STAGE 2/3: Validate and package", flush=True)

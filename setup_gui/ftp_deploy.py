@@ -35,7 +35,7 @@ def plan(output):
             result.append((p,rel,False))
         elif rel.startswith("freedink/"):
             name = rel[len("freedink/"):]
-            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf",NAME} or name.startswith(("timidity/","licenses/","dink/")):
+            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf","ca-certificates.crt",NAME} or name.startswith(("timidity/","licenses/","dink/")):
                 result.append((p,rel,name.startswith("dink/")))
             elif name.startswith("hd/"):
                 hd_resources.validate(p, name[3:])

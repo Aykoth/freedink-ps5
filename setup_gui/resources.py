@@ -1,5 +1,6 @@
 """Prepare the verified FreePats runtime and upstream font."""
 from dependencies import acquire, digest, FREEPATS
+from ca_bundle import prepare as prepare_ca
 import os
 from pathlib import Path
 import shutil
@@ -37,6 +38,9 @@ def prepare(output):
         (dest/"timidity.cfg").write_text(config)
         notices = output/"licenses"
         notices.mkdir()
+        prepare_ca(output)
+        for name in ("ca-certificates.NOTICE.txt","ca-certificates.COPYRIGHT.txt"):
+            shutil.copyfile(ROOT/"setup_gui/resources"/name,notices/name)
         shutil.copyfile(root/"usr/share/doc/freepats/copyright",notices/"FreePats-copyright.txt")
         shutil.copyfile(ROOT/"share/README.fonts",notices/"LiberationSans-license.txt")
         shutil.copyfile(ROOT/"share/freedink/LiberationSans-Regular.ttf",output/"LiberationSans-Regular.ttf")

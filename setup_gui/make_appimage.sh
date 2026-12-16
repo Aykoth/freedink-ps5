@@ -41,6 +41,9 @@ ROOT="$(cd "$(dirname "$0")" && pwd)/usr/share/freedink"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/_pydeps"
 export PYTHONNOUSERSITE=1
+if [[ "${1:-}" == --prepare-ca || "${1:-}" == --refresh-ca || "${1:-}" == --verify-ca ]]; then
+    exec python3 "$ROOT/setup_gui/ca_bundle.py" "$@"
+fi
 if ! python3 -c 'import sys; assert sys.version_info[:2] == (3,14); import PyQt6, PIL' 2>/dev/null; then
     echo "This development AppImage requires Python 3.14 and compatible Linux runtime libraries." >&2
     exit 1
