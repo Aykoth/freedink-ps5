@@ -1,5 +1,6 @@
 # Known issues and troubleshooting
 
+- RC3: Quit requests exit status 0 but the console reports SIGSYS (12), with RIP in libkernel.sprx at module offset 0x3ac. Exact syscall and runtime cause remain unconfirmed. Deferred to the final RC3 pre-release task; verify clean termination without a crash dialog or save regression.
 - DinkC script-null warnings remain; no crash observed in RC1 regression.
 - Repeated large memory mappings remain an optimization opportunity.
 - Extended gameplay, D-Mods, keyboard and additional firmware are unverified.

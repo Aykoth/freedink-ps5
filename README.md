@@ -208,6 +208,7 @@ Known limitations include script-null warnings, repeated large mappings and inco
 - [ ] Native widescreen with correct sprite proportions.
 - [ ] Performance and startup optimizations.
 - [ ] Single-file ShadowMountPlus FFPKG/UFS2 packaging.
+- [ ] Final RC3 release task: clean PS5 application termination without a crash report.
 
 These are development goals, not promised release features.
 

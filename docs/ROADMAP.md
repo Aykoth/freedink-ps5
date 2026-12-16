@@ -21,5 +21,6 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 5. Native widescreen with preserved sprite proportions.
 6. Performance and startup optimization.
 7. Single-file FFPKG/UFS2 packaging.
+8. Final pre-release task: investigate and correct native application termination (SIGSYS on Quit), then verify clean return to the PS5 home screen from both title and gameplay menus.
 
 Suggested implementation order is provisional; validate each feature against the frozen RC2 baseline. Keep original 1.08 support and do not distribute proprietary assets or personal artwork. Use a separate RC3 branch; preserve the validated RC2 tag and release preparation branch.
