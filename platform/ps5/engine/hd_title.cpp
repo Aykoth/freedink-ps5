@@ -22,6 +22,7 @@ int continue_slot=0;
 bool about_open=false;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
+SDL_Surface *back_arrow=nullptr,*back_glow=nullptr;
 SDL_Surface *glows[5]={};
 float scales[5]={1.15f,1.f,1.f,1.f,1.f};
 Uint32 last_frame=0;
@@ -77,6 +78,8 @@ bool prepare() {
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
     if(ready) {
+        back_arrow=hd::texture("/data/freedink/hd/interface/large/button_arrow_back.rttex");
+        if(back_arrow) back_glow=make_glow(back_arrow);
         about_panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
         if(!hd::font("/data/freedink/hd/interface/font_normal.rtfont",about_font)) {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
@@ -110,8 +113,8 @@ bool hd_title_input(int cursor) {
     if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;return false;}
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
     if(about_open) {
-        if(sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_TALK] || sjoy.button[ACTION_MENU]) {
-            sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
+        if(sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_MAGIC] || sjoy.button[ACTION_TALK] || sjoy.button[ACTION_MENU]) {
+            sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
             about_open=false; hd_title_click();
         }
         return true;
@@ -194,12 +197,23 @@ bool hd_title_render(SDL_Surface *target) {
         const char *lines[]={"About GNU FreeDink","Dink Smallwood - Seth A. Robinson / RTsoft",
             "GNU FreeDink - Sylvain Beucler and contributors",
             "Native PS5 port - Aykoth","RC3 development build","GNU GPL v3 or later (engine)",
-            "Game assets supplied by the player","github.com/Aykoth/freedink-ps5","Press confirm or back to return"};
+            "Game assets supplied by the player","github.com/Aykoth/freedink-ps5"};
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
-        for(int i=0;i<9;++i) {
+        for(int i=0;i<8;++i) {
             int w=about_font.text(lines[i]);
             if(w>0 && w<510) about_font.text(lines[i],frame,(640-w)/2,92+i*32);
         }
+        // The only selectable control in About; preserve the title selection.
+        if(back_arrow) {
+            SDL_Rect arrow={270,352,48,48};
+            if(back_glow) {
+                SDL_Rect halo={267,349,54,54};
+                SDL_BlitScaled(back_glow,nullptr,frame,&halo);
+            }
+            SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
+        }
+        about_font.text("Back",frame,324,365);
+
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;
