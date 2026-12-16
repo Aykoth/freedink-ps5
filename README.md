@@ -196,7 +196,7 @@ Known limitations include script-null warnings, repeated large mappings and inco
 
 ## RC3 roadmap
 
-- [ ] Detect complete HD installations and selectively import supported resources.
+- [x] Detect HD installation folders and optionally stage selected interface files in [development Setup](setup_gui/README.md#hd-installation-discovery-in-rc3).
 - [ ] HD menus, fonts and interface sounds; RTTEX/RTFONT support.
 - [ ] Extended HD scripting compatibility.
 - [ ] D-Mod compatibility, discovery, management and independent saves.

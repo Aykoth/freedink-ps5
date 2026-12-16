@@ -14,7 +14,7 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 
 ## RC3 — approved development scope
 
-1. HD installation discovery and selective resource import, with BYOA and save protection.
+1. [HD installation discovery and selective resource import](../setup_gui/README.md#hd-installation-discovery-in-rc3) implemented in development Setup. BYOA and campaign save protection retained.
 2. RTTEX/RTFONT decoding, HD fonts, menus and interface sounds.
 3. Extended HD scripting and D-Mod compatibility, discovery, management and independent saves.
 4. Quick-save and quick-load.

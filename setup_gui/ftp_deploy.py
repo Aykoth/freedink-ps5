@@ -9,6 +9,7 @@ import posixpath
 import uuid
 import tempfile
 import zipfile
+import hd_resources
 from assets import MAX_TOTAL, protected
 from asset_identity import NAME, encode, from_payload, from_zip
 
@@ -22,7 +23,7 @@ def plan(output):
     for p in sorted(root.rglob("*")):
         if p.relative_to(root).parts[0] == ".verification":
             continue
-        if p.is_symlink():
+        if p.is_symlink() or p.is_junction():
             raise ValueError("Symlink in output: " + str(p))
         if not p.is_file():
             continue
@@ -36,6 +37,9 @@ def plan(output):
             name = rel[len("freedink/"):]
             if name in {"freedink-assets.zip","LiberationSans-Regular.ttf",NAME} or name.startswith(("timidity/","licenses/","dink/")):
                 result.append((p,rel,name.startswith("dink/")))
+            elif name.startswith("hd/"):
+                hd_resources.validate(p, name[3:])
+                result.append((p, rel, False))
             else:
                 raise ValueError("Unexpected resource: "+rel)
         else:
@@ -117,11 +121,14 @@ def guard_campaign(ftp, output, files, storage):
     campaign = [(p, r) for p,r,_ in files
                 if r.startswith("freedink/dink/") or r == "freedink/freedink-assets.zip"]
     marker = next((p for p,r,_ in files if r == manifest_rel), None)
-    if not campaign and marker is None:
+    has_hd = any(r.startswith("freedink/hd/") for _, r, _ in files)
+    if not campaign and marker is None and not has_hd:
         return
     if marker is None or not campaign:
         raise ValueError("Build has no campaign identity; rebuild it with the updated Setup")
     identity = from_payload(Path(output) / "freedink")
+    if has_hd:
+        hd_resources.require_hd(identity)
     payload = encode(identity)
     if marker.read_bytes() != payload:
         raise ValueError("Local campaign identity does not match the packaged assets; rebuild")

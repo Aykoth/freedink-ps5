@@ -1,10 +1,11 @@
-"""FreeDink PS5 Setup — Linux prototype."""
+"""FreeDink PS5 Setup for Linux and Windows."""
 import sys
 import os
 from pathlib import Path
 from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QPixmap
 from assets import inspect
+import hd_resources
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QPlainTextEdit,
     QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea, QComboBox)
@@ -12,7 +13,7 @@ from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
 class Setup(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("FreeDink PS5 Setup — PPSA89215")
+        self.setWindowTitle("FreeDink PS5 Setup — RC3 development · PPSA89215")
         self.resize(790, 900)
         self.setStyleSheet("""
             QWidget { background: #121826; color: #e8edf5; font-size: 14px; }
@@ -47,7 +48,8 @@ class Setup(QWidget):
         self.browse = []
         self.previews = {}
         for key, label, hint, helper in (
-            ("assets", "Game assets folder", "Select your Dink game directory", "Dink Smallwood HD recommended; classic / FreeDink data also supported."),
+            ("assets", "Game assets folder", "Select the HD installation or the dink folder",
+             "Select the installation for HD extras, or select dink for campaign files only."),
             ("icon", "Icon image", "Select image file", "Square image recommended · Used for icon0.png"),
             ("background", "Background image", "Select image file", "16:9 image recommended · Used for pic0.dds and pic1.dds"),
             ("output", "Output directory", "Select destination folder", "Location where the generated application will be saved.")):
@@ -63,6 +65,15 @@ class Setup(QWidget):
             group.setContentsMargins(0, 0, 0, 10)
             group.addLayout(row)
             group.addWidget(QLabel(helper))
+            if key == "assets":
+                self.hd_interface = QCheckBox("Include HD interface files (experimental)")
+                self.hd_interface.setEnabled(False)
+                self.hd_status = QLabel("Optional files are staged for RC3. The in-game interface is unchanged.")
+                self.hd_status.setWordWrap(True)
+                group.addWidget(self.hd_interface)
+                group.addWidget(self.hd_status)
+                field.textChanged.connect(self.reset_hd)
+                field.editingFinished.connect(self.detect_hd)
             if key in ("icon", "background"):
                 preview = QLabel("No image selected")
                 preview.setFixedHeight(76)
@@ -177,6 +188,35 @@ class Setup(QWidget):
                 path = str(Path(path) / "FreeDink-PS5-output")
         if path:
             field.setText(path)
+            if key == "assets":
+                self.detect_hd()
+
+    def reset_hd(self):
+        self.hd_interface.setChecked(False)
+        self.hd_interface.setEnabled(False)
+        self.hd_status.setText("Choose a full installation to check for HD interface files.")
+
+    def detect_hd(self):
+        selected = self.fields["assets"].text().strip()
+        if not selected:
+            self.reset_hd()
+            return
+        try:
+            campaign = hd_resources.campaign_path(selected)
+            found = hd_resources.discover(selected, campaign)
+        except (OSError, ValueError) as exc:
+            self.reset_hd()
+            self.hd_status.setText(f"HD detection unavailable. {exc}")
+            return
+        self.hd_interface.setEnabled(bool(found))
+        if found:
+            self.hd_status.setText(
+                f"Found {len(found)} of {len(hd_resources.FILES)} HD interface files. "
+                "Staging these files does not change the in-game interface yet.")
+        else:
+            self.hd_interface.setChecked(False)
+            self.hd_status.setText("Campaign only. No supported HD interface files detected.")
+
     def preview(self, key):
         pix = QPixmap(self.fields[key].text())
         label = self.previews[key]
@@ -190,12 +230,20 @@ class Setup(QWidget):
         for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
         self.auto_ftp.setEnabled(not value and self.storage.currentData() == "/data")
+        if value:
+            self.hd_interface.setEnabled(False)
+        else:
+            self.detect_hd()
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
             QMessageBox.warning(self, "Missing path", "Select all required files and directories.")
             return
         try:
-            _, _, warnings = inspect(self.fields["assets"].text())
+            selected = self.fields["assets"].text()
+            campaign = hd_resources.campaign_path(selected)
+            _, _, warnings = inspect(campaign)
+            if self.hd_interface.isChecked() and not hd_resources.discover(selected, campaign):
+                raise ValueError("HD interface files are unavailable. Check the installation folder.")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Invalid game assets", str(exc))
             return
@@ -204,6 +252,8 @@ class Setup(QWidget):
         args = ["-u", str(Path(__file__).with_name("workflow.py"))]
         for key, field in self.fields.items():
             args += ["--"+key, field.text()]
+        if self.hd_interface.isChecked():
+            args.append("--hd-interface")
         if not self.compress.isChecked():
             args.append("--uncompressed")
         if warnings:

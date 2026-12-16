@@ -10,7 +10,8 @@ from backend import build
 from resources import prepare
 from provision import provision_sdk, provision_llvm, provision_native
 
-def run(assets, icon, background, output, uncompressed=False, allow_missing_audio=False, jobs=4, heart_trace=False):
+def run(assets, icon, background, output, uncompressed=False, allow_missing_audio=False, jobs=4, heart_trace=False,
+        hd_interface=False):
     output = Path(output).expanduser().resolve()
     source = Path(assets).expanduser().resolve()
     if output == source or source in output.parents or output in source.parents:
@@ -29,7 +30,7 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         work = Path(tmp)
         result = work / "result"
         print("Preparing game assets", flush=True)
-        package(assets, result / "freedink", not uncompressed, allow_missing_audio)
+        package(assets, result / "freedink", not uncompressed, allow_missing_audio, hd_interface)
         prepare(result / "freedink")
         print("Converting artwork", flush=True)
         convert(icon, background, work / "artwork")
@@ -58,6 +59,8 @@ if __name__ == "__main__":
         p.add_argument("--"+name, required=True)
     p.add_argument("--uncompressed", action="store_true")
     p.add_argument("--allow-missing-audio", action="store_true")
+    p.add_argument("--hd-interface", action="store_true",
+                   help="Stage selected interface resources from a full HD installation")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--heart-trace", action="store_true", help="Build with bounded PS5 heart rendering diagnostics (local output only)")
     run(**vars(p.parse_args()))
