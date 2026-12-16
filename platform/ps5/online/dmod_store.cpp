@@ -92,6 +92,52 @@ bool archive_filename(const std::string&name) {
         if(s.size()>suffix.size()&&s.compare(s.size()-suffix.size(),suffix.size(),suffix)==0)return true;
     return false;
 }
+namespace {
+bool safe_incoming_name(const std::string&name) {
+    if(name.empty()||name.size()>255||name.front()=='.'||!archive_filename(name))return false;
+    for(unsigned char c:name)if(c<32||c==127||c=='/'||c=='\\')return false;
+    return true;
+}
+bool same_source(const struct stat&a,const struct stat&b) {
+    return ps5_regular_file(a,true)&&ps5_regular_file(b,true)&&a.st_size>0&&
+        a.st_dev==b.st_dev&&a.st_ino==b.st_ino&&a.st_size==b.st_size&&
+        a.st_mtim.tv_sec==b.st_mtim.tv_sec&&a.st_mtim.tv_nsec==b.st_mtim.tv_nsec&&
+        a.st_ctim.tv_sec==b.st_ctim.tv_sec&&a.st_ctim.tv_nsec==b.st_ctim.tv_nsec;
+}
+bool verify_source(int parent,const std::string&name,const struct stat&original) {
+    int f=openat(parent,name.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(f<0)return false;
+    struct stat now={};
+    const bool match=fstat(f,&now)==0&&same_source(original,now);
+    return close(f)==0&&match;
+}
+}
+void IncomingArchiveTicket::reset() {
+    if(directory_fd_>=0)close(directory_fd_);
+    directory_fd_=-1;name_.clear();original_={};
+}
+bool IncomingArchiveTicket::remember(const std::string&root,const std::string&name,int source_fd,const struct stat&before) {
+    reset();
+    struct stat after={};
+    if(!safe_incoming_name(name)||source_fd<0||fstat(source_fd,&after)!=0||!same_source(before,after)||
+       !directory(root))return false;
+    int fd=open((root+"/incoming").c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd<0)return false;
+    if(!verify_source(fd,name,before)){close(fd);return false;}
+    directory_fd_=fd;name_=name;original_=before;return true;
+}
+bool IncomingArchiveTicket::erase(std::string&error) {
+    if(!available()||!verify_source(directory_fd_,name_,original_)) {
+        error="Installation file changed or unavailable";
+        reset();return false;
+    }
+    // unlinkat removes only the selected directory entry; it never follows
+    // a symlink or touches the installed D-Mod or its separate save directory.
+    if(unlinkat(directory_fd_,name_.c_str(),0)!=0) {
+        error="Unable to delete installation file";return false;
+    }
+    reset();error.clear();return true;
+}
 std::string metadata_title(const std::string&path) {
     int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
     if(fd<0)return {};

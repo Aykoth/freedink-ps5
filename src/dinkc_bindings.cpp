@@ -1034,11 +1034,7 @@ void dc_kill_game(int script, int* yield, int* preturnint)
 {
 #ifdef FREEDINK_DMOD_SELECTOR
   extern bool ps5_request_campaign(const std::string &);
-  if ((mode != 1 || strcmp(paths_getdmoddir(), BUILD_DATA_DIR "/dink") != 0) && ps5_request_campaign("")) {
-      extern void ps5_note_script_exit();
-      ps5_note_script_exit();
-      *yield=1;return;
-  }
+  if ((mode != 1 || strcmp(paths_getdmoddir(), BUILD_DATA_DIR "/dink") != 0) && ps5_request_campaign("")) { *yield=1;return; }
 #endif
   log_info("Was told to kill game, so doing it like a good boy.");
   /* Send QUIT event to the main game loop,
@@ -1787,9 +1783,6 @@ void dc_get_time_real(int script, int* yield, int* preturnint)
 void dc_get_truecolor(int script, int* yield, int* preturnint)
 {
     *preturnint = truecolor;
-#ifdef FREEDINK_DMOD_SELECTOR
-    if(!truecolor){extern void ps5_note_truecolor_check();ps5_note_truecolor_check();}
-#endif
 }
 
 void dc_show_console(int script, int* yield, int* preturnint)

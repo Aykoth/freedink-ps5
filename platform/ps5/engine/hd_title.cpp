@@ -33,6 +33,8 @@ static dmod::ArchiveProgress archive_progress;
 static std::atomic<bool> extracting{false};
 static dmod::Installed completed_mod;
 static bool install_complete=false;
+static DmodInstallSelection completion_selection;
+static dmod::IncomingArchiveTicket completed_archive;
 static std::atomic<bool> online_done{false};
 static SDL_Thread *online_worker=nullptr;
 static bool online_open=false, online_install=false, online_ok=false, local_open=false;
@@ -86,7 +88,11 @@ static int online_job(void*) {
         extracting=true;
         fd_checkpoint(f?"dmod local stream ready\n":"dmod local stream failed\n");
         online_ok=f&&dmod::install_archive(f,"/data/freedink",name,online_progress.cancelled,completed_mod,online_error,&archive_progress,{},true);
-        if(f)fclose(f);else online_error="Cannot open archive";
+        if(f) {
+            if(online_ok&&!completed_archive.remember("/data/freedink",name,fd,st))
+                online_error="Installation file retained (not verified)";
+            fclose(f);
+        } else online_error="Cannot open archive";
     } else {
         dmod::HttpSession http("/data/freedink/ca-certificates.crt");
         if(!online_install) online_ok=http.catalog(online_entries,online_progress,online_error);
@@ -115,7 +121,7 @@ static int online_job(void*) {
     online_done.store(true);return 0;
 }
 static void online_start(bool install) {
-    online_install=install;install_complete=false;extracting=false;archive_progress.phase=dmod::ArchivePhase::Verifying;archive_progress.bytes=0;archive_progress.total=0;online_error.clear();online_done=false;online_progress.cancelled=false;online_progress.received=0;online_progress.total=0;
+    online_install=install;install_complete=false;completion_selection.reset();completed_archive.reset();extracting=false;archive_progress.phase=dmod::ArchivePhase::Verifying;archive_progress.bytes=0;archive_progress.total=0;online_error.clear();online_done=false;online_progress.cancelled=false;online_progress.received=0;online_progress.total=0;
     online_worker=SDL_CreateThreadWithStackSize(online_job,"dmod-worker",1024*1024,nullptr);
     if(!online_worker) {online_error="Cannot start worker";online_ok=false;online_done=true;}
 }
@@ -135,7 +141,6 @@ const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about","main_but_options"};
 SDL_Surface *images[9]={};
 bool dmods_open=false;
-bool truecolor_notice=false;
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
@@ -329,7 +334,6 @@ bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
 }
 }
-void hd_title_notify_truecolor_return(){truecolor_notice=true;}
 static int dmod_scroll_direction=0;
 static Uint32 dmod_scroll_at=0;
 static int dmod_scroll_step() {
@@ -351,22 +355,51 @@ bool hd_title_input(int cursor) {
         volume_direction=0;return false;
     }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
-    if(truecolor_notice) {
-        if(hd_cross_pressed||menu_back()){truecolor_notice=false;hd_title_click();}
-        consume_menu_edges();return true;
-    }
     if(!dmods_open)dmod_scroll_direction=0;
     if(dmods_open) {
         const int scroll=dmod_scroll_step();
 #ifdef FREEDINK_DMOD_ONLINE
         if(online_open) {
-            if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {install_complete=true;online_error.clear();dmod::discover_installed("/data/freedink",installed_mods,mod_status);}}
+            if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {install_complete=true;completion_selection.reset();dmod::discover_installed("/data/freedink",installed_mods,mod_status);}}
             if(online_worker) {if(menu_back()) online_progress.cancelled=true;}
             else if(install_complete) {
-                if(menu_back()) {install_complete=false;online_open=false;local_open=false;mod_row=mod_top=0;}
-                else if(hd_cross_pressed) {
-                    if(ps5_request_campaign(completed_mod.id)) {install_complete=false;online_open=false;local_open=false;dmods_open=false;entered=false;}
-                    else online_error="Unable to launch campaign";
+                const bool has_file=completed_archive.available();
+                auto leave_success=[&](){
+                    completion_selection.reset();completed_archive.reset();
+                    install_complete=false;online_open=false;local_open=false;mod_row=mod_top=0;
+                };
+                if(menu_back()) {
+                    hd_title_click();
+                    if(completion_selection.confirmation)completion_selection.reset();
+                    else leave_success();
+                } else {
+                    if(scroll){completion_selection.move(scroll,has_file);hd_title_click();}
+                    if(hd_cross_pressed) {
+                        hd_title_click();
+                        switch(completion_selection.action(has_file)) {
+                        case DmodInstallAction::Play:
+                            if(ps5_request_campaign(completed_mod.id)) {leave_success();dmods_open=false;entered=false;}
+                            else online_error="Unable to launch campaign";
+                            break;
+                        case DmodInstallAction::Delete:
+                            completion_selection.ask_delete();break;
+                        case DmodInstallAction::Back:
+                            leave_success();break;
+                        case DmodInstallAction::Keep:
+                            completion_selection.reset();break;
+                        case DmodInstallAction::ConfirmDelete: {
+                            dmod::Installed verify;
+                            if(!dmod::read_installed("/data/freedink",completed_mod.id,verify)||
+                               verify.path!=completed_mod.path) {
+                                online_error="Quest could not be verified; file kept";
+                            } else if(completed_archive.erase(online_error)) {
+                                online_error="Installation file deleted";
+                            }
+                            completion_selection.reset();
+                            break;
+                        }
+                        }
+                    }
                 }
             }
             else if(menu_back()) {online_open=false;local_open=false;mod_row=mod_top=0;}
@@ -607,12 +640,27 @@ bool hd_title_render(SDL_Surface *target) {
                 draw_setting_row(155,36,false,progress.c_str());
                 draw_setting_row(205,36,false,"Circle: Cancel");
             } else if(install_complete) {
-                std::string name=completed_mod.title;
-                while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
-                draw_setting_row(140,36,false,"Installed successfully");
-                draw_setting_row(185,36,false,name.c_str());
-                draw_setting_row(245,36,true,"Play Now");
-                draw_setting_row(305,36,false,online_error.empty()?"Cross: Play Now / Circle: Back":online_error.c_str());
+                const bool has_file=completed_archive.available();
+                if(completion_selection.confirmation) {
+                    std::string name=completed_archive.name();
+                    while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
+                    draw_setting_row(130,36,false,"Delete installation file?");
+                    draw_setting_row(170,36,false,name.c_str());
+                    draw_setting_row(210,36,false,"Installed quest and saves will be kept.");
+                    draw_setting_row(255,36,completion_selection.row==0,"Keep File");
+                    draw_setting_row(298,36,completion_selection.row==1,"Delete File");
+                } else {
+                    std::string name=completed_mod.title;
+                    while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
+                    draw_setting_row(125,36,false,"Installed successfully");
+                    draw_setting_row(167,36,false,name.c_str());
+                    draw_setting_row(215,36,completion_selection.row==0,"Play Now");
+                    if(has_file)draw_setting_row(258,36,completion_selection.row==1,"Delete Installation File");
+                    draw_back(completion_selection.row==(has_file?2:1),has_file?301:258,36);
+                    std::string status=online_error;
+                    while(!status.empty()&&about_font.text(status.c_str())>420)status.pop_back();
+                    if(!status.empty())draw_setting_row(350,36,false,status.c_str());
+                }
             } else {
                 for(int i=online_top;i<static_cast<int>(local_open?local_files.size():online_entries.size()) && i<online_top+5;++i) {
                     std::string label=local_open?local_files[i]:online_entries[i].title;
@@ -644,15 +692,6 @@ bool hd_title_render(SDL_Surface *target) {
         if(!mod_status.empty()) draw_setting_row(350,36,false,"Unable to load campaign");
         }
 #endif
-    }
-    if(truecolor_notice && about_panel) {
-        SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
-        draw_setting_row(85,40,false,"Quest compatibility");
-        draw_setting_row(140,36,false,"The quest returned to the main menu.");
-        draw_setting_row(183,36,false,"It may require True Color mode.");
-        draw_setting_row(226,36,false,"True Color is not enabled in RC3.");
-        draw_back(true,305,36);
     }
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};

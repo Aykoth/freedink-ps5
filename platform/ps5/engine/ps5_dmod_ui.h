@@ -14,12 +14,22 @@ inline bool dmod_scrollbar(int count,int visible,int top,int height,int&offset,i
     return true;
 }
 
-// A query is not itself a requirement. Only report a possible compatibility
-// issue if an add-on immediately ends its title after a negative query.
-struct DmodTitleExitProbe {
-    bool checked=false;
-    std::uint32_t tick=0;
-    void reset(){checked=false;tick=0;}
-    void note(std::uint32_t now){checked=true;tick=now;}
-    bool recent(std::uint32_t now)const{return checked&&std::uint32_t(now-tick)<=30000u;}
+// The destructive choice is always a separate confirmation screen with
+// Keep File selected by default, regardless of the previous row.
+enum class DmodInstallAction { Play, Delete, Back, Keep, ConfirmDelete };
+struct DmodInstallSelection {
+    int row=0;
+    bool confirmation=false;
+    void reset(){row=0;confirmation=false;}
+    void ask_delete(){row=0;confirmation=true;}
+    void move(int direction,bool has_file) {
+        const int count=confirmation?2:(has_file?3:2);
+        row=(row+direction+count)%count;
+    }
+    DmodInstallAction action(bool has_file) const {
+        if(confirmation)return row==0?DmodInstallAction::Keep:DmodInstallAction::ConfirmDelete;
+        if(row==0)return DmodInstallAction::Play;
+        if(has_file&&row==1)return DmodInstallAction::Delete;
+        return DmodInstallAction::Back;
+    }
 };

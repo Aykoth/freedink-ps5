@@ -11,10 +11,13 @@ int main(){
     assert(dmod_scrollbar(396,5,196,196,offset,thumb)&&offset>0&&offset+thumb<196);
     assert(dmod_scrollbar(396,5,391,196,offset,thumb)&&offset+thumb==196);
     assert(dmod_scrollbar(396,5,999,196,offset,thumb)&&offset+thumb==196);
-    DmodTitleExitProbe probe;
-    assert(!probe.recent(100));
-    probe.note(100);assert(probe.recent(100)&&probe.recent(30100)&&!probe.recent(30101));
-    probe.note(0xfffffff0u);assert(probe.recent(10));
-    probe.reset();assert(!probe.recent(10));
-    std::cout<<"D-Mod scrollbar and compatibility notice tests passed\\n";
+    DmodInstallSelection selection;
+    assert(selection.action(true)==DmodInstallAction::Play);
+    selection.move(1,true);assert(selection.action(true)==DmodInstallAction::Delete);
+    selection.ask_delete();assert(selection.action(true)==DmodInstallAction::Keep);
+    selection.move(1,true);assert(selection.action(true)==DmodInstallAction::ConfirmDelete);
+    selection.reset();assert(selection.action(false)==DmodInstallAction::Play);
+    selection.move(1,false);assert(selection.action(false)==DmodInstallAction::Back);
+    selection.move(1,false);assert(selection.action(false)==DmodInstallAction::Play);
+    std::cout<<"D-Mod scrollbar tests passed\n";
 }
