@@ -167,3 +167,16 @@ restart and verify the saves and playtime remain correct. Recheck map, music,
 Gamepad options and volume settings. Then test two distinct D-Mods once local
 import and launch support are ready. Do not claim D-Mod hardware validation
 from the host fixture alone.
+
+### Save-isolation startup correction
+
+Hardware result for `ef4b2dc`: startup failed before SDL initialization.
+The console debug log reported that the save namespace could not be
+established for `/data/freedink/dink`. The base scope now uses the existing
+campaign directory validation and preserves the previously tested base
+file-open/read/write/rename sequence. D-Mod directory and file probes use
+the same no-follow open and fstat pattern as the console asset extractor
+instead of the new lstat probe. Host coverage includes selecting the base
+namespace without creating or probing its data directory, writing a spare
+base slot, and retaining the independent D-Mod namespace protections.
+Repeat startup and save/load testing on hardware before accepting this fix.

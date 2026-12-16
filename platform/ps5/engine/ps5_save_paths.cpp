@@ -23,15 +23,15 @@ bool real_directory(const char *path,std::string &resolved) {
     return resolved.size()<path_limit;
 }
 
+// Match the already hardware-tested asset extractor. The PS5 runtime's
+// lstat-based directory probe rejected the valid data root at startup.
 bool regular_directory(const std::string &path,bool create) {
-    struct stat st;
-    if (lstat(path.c_str(),&st)!=0) {
-        if (!create || errno!=ENOENT) return false;
-        if (mkdir(path.c_str(),0777)!=0 && errno!=EEXIST) return false;
-        if (lstat(path.c_str(),&st)!=0) return false;
-    }
-    // Never follow a symlink from a mod's save namespace into another game.
-    return S_ISDIR(st.st_mode);
+    int fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if (fd>=0) return close(fd)==0;
+    if (!create || errno!=ENOENT) return false;
+    if (mkdir(path.c_str(),0777)!=0 && errno!=EEXIST) return false;
+    fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    return fd>=0 && close(fd)==0;
 }
 
 bool begins(const std::string &s,const std::string &prefix) {
@@ -61,10 +61,11 @@ std::string external_key(const std::string &canonical) {
     return key+"/slots";
 }
 
-bool regular_file(const std::string &path,bool allow_missing,bool isolated) {
-    struct stat st;
-    if (lstat(path.c_str(),&st)!=0) return allow_missing && errno==ENOENT;
-    return S_ISREG(st.st_mode) && (!isolated || st.st_nlink==1);
+bool isolated_file_info(const std::string &path,struct stat &info,bool allow_missing) {
+    int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd<0) return allow_missing && errno==ENOENT;
+    const bool ok=fstat(fd,&info)==0 && S_ISREG(info.st_mode) && info.st_nlink==1;
+    return close(fd)==0 && ok;
 }
 }
 
@@ -77,21 +78,21 @@ bool Ps5SaveScope::configure(const char *data_root,const char *game_directory) {
     if (!data_root || !game_directory || data_root[0]!='/') return false;
     std::string root=data_root;
     while (root.size()>1 && root.back()=='/') root.pop_back();
-    if (root=="/" || root.size()+80>=path_limit || !regular_directory(root,false))
-        return false;
+    if (root=="/" || root.size()+80>=path_limit) return false;
 
     const std::string base=root+"/dink";
     std::string game=game_directory;
     while (game.size()>1 && game.back()=='/') game.pop_back();
     if (game==base) {
-        // Keep the validated campaign path exactly as it was, even on a
-        // console where game resources are served from an asset archive.
+        // paths_init already validated the campaign directory. Preserve
+        // the exact legacy scope without new filesystem probes at startup.
         root_=root;directory_=base+"/saves";base_=true;
         return true;
     }
 
     std::string canonical_root,canonical_game,canonical_base;
-    if (!real_directory(root.c_str(),canonical_root) ||
+    if (!regular_directory(root,false) ||
+        !real_directory(root.c_str(),canonical_root) ||
         !real_directory(game.c_str(),canonical_game) ||
         !real_directory(base.c_str(),canonical_base)) return false;
     // A D-Mod path alias, or a directory inside the campaign or its save
@@ -119,18 +120,33 @@ bool Ps5SaveScope::slot_path(int slot,bool create,std::string &path) const {
     path.clear();
     // Slot zero is retained for scripts that use it; negative sentinels
     // cannot refer to a save. Higher positive script slots remain valid.
-    if (!ready() || slot<0 || !regular_directory(root_,false)) return false;
-    size_t end=root_.size();
-    while (end<directory_.size()) {
-        end=directory_.find('/',end+1);
-        if (end==std::string::npos) end=directory_.size();
-        if (!regular_directory(directory_.substr(0,end),create)) return false;
+    if (!ready() || slot<0) return false;
+    if (base_) {
+        // Preserve legacy base-campaign behavior: read operations use the
+        // existing path directly, writes can create the saves directory.
+        if (create) {
+            struct stat st;
+            if (stat(directory_.c_str(),&st)!=0) {
+                if (mkdir(directory_.c_str(),0777)!=0 && errno!=EEXIST) return false;
+            } else if (!S_ISDIR(st.st_mode)) return false;
+        }
+    } else {
+        if (!regular_directory(root_,false)) return false;
+        size_t end=root_.size();
+        while (end<directory_.size()) {
+            end=directory_.find('/',end+1);
+            if (end==std::string::npos) end=directory_.size();
+            if (!regular_directory(directory_.substr(0,end),create)) return false;
+        }
     }
     char name[48];
     int n=snprintf(name,sizeof(name),"/save%d.dat",slot);
     if (n<0 || size_t(n)>=sizeof(name)) return false;
     path=directory_+name;
-    return path.size()<path_limit && regular_file(path,create,!base_);
+    if (path.size()>=path_limit) return false;
+    if (base_) return true;
+    struct stat info;
+    return isolated_file_info(path,info,create);
 }
 
 FILE *Ps5SaveScope::fopen_slot(int slot,const char *mode) const {
@@ -147,18 +163,19 @@ FILE *Ps5SaveScope::fopen_slot(int slot,const char *mode) const {
 
 bool Ps5SaveScope::stat_slot(int slot,struct stat &info) const {
     std::string path;
-    return slot_path(slot,false,path) && lstat(path.c_str(),&info)==0 &&
-        S_ISREG(info.st_mode) && (base_ || info.st_nlink==1);
+    if (!slot_path(slot,false,path)) return false;
+    return base_ ? (stat(path.c_str(),&info)==0 && S_ISREG(info.st_mode)) :
+        isolated_file_info(path,info,false);
 }
 
 bool Ps5SaveScope::read_slot(int slot,void *buffer,size_t capacity,size_t &length) const {
     length=0;
     std::string path;
     if (!buffer || !capacity || !slot_path(slot,false,path)) return false;
-    int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW);
+    int fd=open(path.c_str(),base_?O_RDONLY:(O_RDONLY|O_NOFOLLOW|O_NONBLOCK));
     if (fd<0) return false;
     struct stat st;
-    bool ok=fstat(fd,&st)==0 && S_ISREG(st.st_mode) && (base_ || st.st_nlink==1);
+    bool ok=base_ || (fstat(fd,&st)==0 && S_ISREG(st.st_mode) && st.st_nlink==1);
     auto *data=static_cast<unsigned char *>(buffer);
     while (ok && length<capacity) {
         ssize_t n=read(fd,data+length,capacity-length);
@@ -179,12 +196,20 @@ bool Ps5SaveScope::write_slot(int slot,const void *buffer,size_t length) const {
     int fd=-1;
     std::string temp;
     static unsigned serial=0;
-    for (int i=0;i<8;++i) {
-        char suffix[48];
-        snprintf(suffix,sizeof(suffix),".tmp.%ld.%u",long(getpid()),++serial);
-        temp=path+suffix;
-        fd=open(temp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0666);
-        if (fd>=0 || errno!=EEXIST) break;
+    if (base_) {
+        // This write/rename sequence was validated on the console before
+        // D-Mod isolation. Do not make an untested syscall a base save
+        // prerequisite.
+        temp=path+".tmp";
+        fd=open(temp.c_str(),O_WRONLY|O_CREAT|O_TRUNC,0666);
+    } else {
+        for (int i=0;i<8;++i) {
+            char suffix[48];
+            snprintf(suffix,sizeof(suffix),".tmp.%u",++serial);
+            temp=path+suffix;
+            fd=open(temp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0666);
+            if (fd>=0 || errno!=EEXIST) break;
+        }
     }
     if (fd<0) return false;
     size_t off=0;

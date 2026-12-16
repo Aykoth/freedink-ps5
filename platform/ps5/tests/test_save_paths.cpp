@@ -32,10 +32,24 @@ int main(int argc,char **argv) {
     FILE *f=fopen((base+"/saves/save1.dat").c_str(),"wb");
     assert(f && fwrite("legacy-campaign",1,15,f)==15 && fclose(f)==0);
 
+    // Base scope selection must not require a new filesystem probe. The
+    // native paths_init already validated the campaign; a D-Mod still
+    // needs a verified directory before it can acquire a save namespace.
+    Ps5SaveScope early;
+    const std::string deferred=root+"/not-created";
+    assert(early.configure(deferred.c_str(),(deferred+"/dink").c_str()));
+    assert(early.is_base() && !exists(deferred));
+    assert(!early.configure(deferred.c_str(),(deferred+"/dmods/alpha").c_str()));
+    assert(!early.ready());
+
     Ps5SaveScope campaign,a,b;
     assert(campaign.configure(root.c_str(),base.c_str()) && campaign.is_base());
     assert(campaign.directory()==base+"/saves");
     expect(campaign,1,"legacy-campaign");
+    put(campaign,2,"spare-slot");
+    expect(campaign,2,"spare-slot");
+    expect(campaign,1,"legacy-campaign");
+    puts("PASS: probe-free base startup and legacy campaign writer");
     assert(a.configure(root.c_str(),(mods+"/alpha").c_str()) && !a.is_base());
     assert(b.configure(root.c_str(),(mods+"/beta").c_str()) && !b.is_base());
     assert(a.directory()==root+"/dmod-saves/installed/alpha");
