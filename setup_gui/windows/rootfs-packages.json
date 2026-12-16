@@ -1,0 +1,1521 @@
+[
+  {
+    "package": "apt",
+    "version": "3.2.0",
+    "source": "apt",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/apt/copyright"
+  },
+  {
+    "package": "base-files",
+    "version": "14ubuntu6.2",
+    "source": "base-files",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/base-files/copyright"
+  },
+  {
+    "package": "base-passwd",
+    "version": "3.6.8",
+    "source": "base-passwd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/base-passwd/copyright"
+  },
+  {
+    "package": "bash",
+    "version": "5.3-2ubuntu1",
+    "source": "bash",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/bash/copyright"
+  },
+  {
+    "package": "binutils",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils/copyright"
+  },
+  {
+    "package": "binutils-common",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils-common/copyright"
+  },
+  {
+    "package": "binutils-x86-64-linux-gnu",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils-common/copyright"
+  },
+  {
+    "package": "bsdutils",
+    "version": "1:2.41.3-3ubuntu2",
+    "source": "util-linux (2.41.3-3ubuntu2)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/bsdutils/copyright"
+  },
+  {
+    "package": "ca-certificates",
+    "version": "20261130ubuntu0.26.04.1",
+    "source": "ca-certificates",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/ca-certificates/copyright"
+  },
+  {
+    "package": "cmake",
+    "version": "4.2.3-2ubuntu2",
+    "source": "cmake",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cmake/copyright"
+  },
+  {
+    "package": "cmake-data",
+    "version": "4.2.3-2ubuntu2",
+    "source": "cmake",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/cmake-data/copyright"
+  },
+  {
+    "package": "coreutils",
+    "version": "9.5-1ubuntu2+0.0.0~ubuntu25",
+    "source": "coreutils-from (0.0.0~ubuntu25)",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/coreutils/copyright"
+  },
+  {
+    "package": "coreutils-from-uutils",
+    "version": "0.0.0~ubuntu25",
+    "source": "coreutils-from",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/coreutils-from-uutils/copyright"
+  },
+  {
+    "package": "cpp",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "cpp-15",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "cpp-15-x86-64-linux-gnu",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "cpp-x86-64-linux-gnu",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "dash",
+    "version": "0.5.12-12ubuntu3",
+    "source": "dash",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/dash/copyright"
+  },
+  {
+    "package": "debconf",
+    "version": "1.5.92",
+    "source": "debconf",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/debconf/copyright"
+  },
+  {
+    "package": "debianutils",
+    "version": "5.23.2build1",
+    "source": "debianutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/debianutils/copyright"
+  },
+  {
+    "package": "diffutils",
+    "version": "1:3.12-1",
+    "source": "diffutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/diffutils/copyright"
+  },
+  {
+    "package": "dpkg",
+    "version": "1.23.7ubuntu1",
+    "source": "dpkg",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/dpkg/copyright"
+  },
+  {
+    "package": "e2fsprogs",
+    "version": "1.47.2-3ubuntu4",
+    "source": "e2fsprogs",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/e2fsprogs/copyright"
+  },
+  {
+    "package": "findutils",
+    "version": "4.10.0-3build2",
+    "source": "findutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/findutils/copyright"
+  },
+  {
+    "package": "g++",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "g++-15",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "g++-15-x86-64-linux-gnu",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "g++-x86-64-linux-gnu",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "gcc",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "gcc-15",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "gcc-15-base",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "gcc-15-x86-64-linux-gnu",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "gcc-16-base",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "gcc-x86-64-linux-gnu",
+    "version": "4:15.2.0-5ubuntu1",
+    "source": "gcc-defaults (1.230ubuntu1)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/cpp-x86-64-linux-gnu/copyright"
+  },
+  {
+    "package": "git",
+    "version": "1:2.53.0-1ubuntu1.2",
+    "source": "git",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/git/copyright"
+  },
+  {
+    "package": "git-man",
+    "version": "1:2.53.0-1ubuntu1.2",
+    "source": "git",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/git-man/copyright"
+  },
+  {
+    "package": "gnu-coreutils",
+    "version": "9.7-3ubuntu2",
+    "source": "coreutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gnu-coreutils/copyright"
+  },
+  {
+    "package": "gpgv",
+    "version": "2.4.8-4ubuntu3",
+    "source": "gnupg2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gpgv/copyright"
+  },
+  {
+    "package": "grep",
+    "version": "3.12-1",
+    "source": "grep",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/grep/copyright"
+  },
+  {
+    "package": "gzip",
+    "version": "1.14-1~exp2ubuntu1.1",
+    "source": "gzip",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gzip/copyright"
+  },
+  {
+    "package": "hostname",
+    "version": "3.25build1",
+    "source": "hostname",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/hostname/copyright"
+  },
+  {
+    "package": "init-system-helpers",
+    "version": "1.69",
+    "source": "init-system-helpers",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/init-system-helpers/copyright"
+  },
+  {
+    "package": "libacl1",
+    "version": "2.3.2-2",
+    "source": "acl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libacl1/copyright"
+  },
+  {
+    "package": "libapt-pkg7.0",
+    "version": "3.2.0",
+    "source": "apt",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libapt-pkg7.0/copyright"
+  },
+  {
+    "package": "libarchive13t64",
+    "version": "3.8.5-1ubuntu2.4",
+    "source": "libarchive",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libarchive13t64/copyright"
+  },
+  {
+    "package": "libasan8",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libatomic1",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libattr1",
+    "version": "1:2.5.2-4",
+    "source": "attr",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libattr1/copyright"
+  },
+  {
+    "package": "libaudit-common",
+    "version": "1:4.1.2-1build1",
+    "source": "audit",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/libaudit-common/copyright"
+  },
+  {
+    "package": "libaudit1",
+    "version": "1:4.1.2-1build1",
+    "source": "audit",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libaudit1/copyright"
+  },
+  {
+    "package": "libbinutils",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils-common/copyright"
+  },
+  {
+    "package": "libblkid1",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libblkid1/copyright"
+  },
+  {
+    "package": "libbrotli1",
+    "version": "1.2.0-3ubuntu0.1",
+    "source": "brotli",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libbrotli1/copyright"
+  },
+  {
+    "package": "libbsd0",
+    "version": "0.12.2-2build2",
+    "source": "libbsd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libbsd0/copyright"
+  },
+  {
+    "package": "libbz2-1.0",
+    "version": "1.0.8-6build2",
+    "source": "bzip2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libbz2-1.0/copyright"
+  },
+  {
+    "package": "libc-bin",
+    "version": "2.43-2ubuntu2.8",
+    "source": "glibc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libc-bin/copyright"
+  },
+  {
+    "package": "libc-dev-bin",
+    "version": "2.43-2ubuntu2.8",
+    "source": "glibc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libc-dev-bin/copyright"
+  },
+  {
+    "package": "libc-gconv-modules-extra",
+    "version": "2.43-2ubuntu2.8",
+    "source": "glibc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libc-gconv-modules-extra/copyright"
+  },
+  {
+    "package": "libc6",
+    "version": "2.43-2ubuntu2.8",
+    "source": "glibc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libc6/copyright"
+  },
+  {
+    "package": "libc6-dev",
+    "version": "2.43-2ubuntu2.8",
+    "source": "glibc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libc6-dev/copyright"
+  },
+  {
+    "package": "libcap-ng0",
+    "version": "0.8.5-4build5",
+    "source": "libcap-ng",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libcap-ng0/copyright"
+  },
+  {
+    "package": "libcc1-0",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libcom-err2",
+    "version": "1.47.2-3ubuntu4",
+    "source": "e2fsprogs",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libcom-err2/copyright"
+  },
+  {
+    "package": "libcrypt1",
+    "version": "1:4.5.1-1",
+    "source": "libxcrypt",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libcrypt1/copyright"
+  },
+  {
+    "package": "libctf-nobfd0",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libctf-nobfd0/copyright"
+  },
+  {
+    "package": "libctf0",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils-common/copyright"
+  },
+  {
+    "package": "libcurl3t64-gnutls",
+    "version": "8.18.0-1ubuntu2.8",
+    "source": "curl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libcurl3t64-gnutls/copyright"
+  },
+  {
+    "package": "libcurl4t64",
+    "version": "8.18.0-1ubuntu2.8",
+    "source": "curl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libcurl4t64/copyright"
+  },
+  {
+    "package": "libdb5.3t64",
+    "version": "5.3.28+dfsg2-10ubuntu1",
+    "source": "db5.3",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libdb5.3t64/copyright"
+  },
+  {
+    "package": "libdebconfclient0",
+    "version": "0.280ubuntu1",
+    "source": "cdebconf",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libdebconfclient0/copyright"
+  },
+  {
+    "package": "libdeflate0",
+    "version": "1.23-2ubuntu1",
+    "source": "libdeflate",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libdeflate0/copyright"
+  },
+  {
+    "package": "libedit2",
+    "version": "3.1-20251016-1",
+    "source": "libedit",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libedit2/copyright"
+  },
+  {
+    "package": "liberror-perl",
+    "version": "0.17030-1",
+    "source": "liberror-perl",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/liberror-perl/copyright"
+  },
+  {
+    "package": "libexpat1",
+    "version": "2.7.4-1ubuntu0.5",
+    "source": "expat",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libexpat1/copyright"
+  },
+  {
+    "package": "libext2fs2t64",
+    "version": "1.47.2-3ubuntu4",
+    "source": "e2fsprogs",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libext2fs2t64/copyright"
+  },
+  {
+    "package": "libffi8",
+    "version": "3.5.2-4",
+    "source": "libffi",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libffi8/copyright"
+  },
+  {
+    "package": "libfreetype6",
+    "version": "2.14.2+dfsg-1ubuntu0.2",
+    "source": "freetype",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libfreetype6/copyright"
+  },
+  {
+    "package": "libfribidi0",
+    "version": "1.0.16-5",
+    "source": "fribidi",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libfribidi0/copyright"
+  },
+  {
+    "package": "libgcc-15-dev",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "libgcc-s1",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libgcrypt20",
+    "version": "1.12.0-2ubuntu1",
+    "source": "libgcrypt20",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgcrypt20/copyright"
+  },
+  {
+    "package": "libgdbm-compat4t64",
+    "version": "1.26-1build1",
+    "source": "gdbm",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgdbm-compat4t64/copyright"
+  },
+  {
+    "package": "libgdbm6t64",
+    "version": "1.26-1build1",
+    "source": "gdbm",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgdbm6t64/copyright"
+  },
+  {
+    "package": "libglib2.0-0t64",
+    "version": "2.88.0-1ubuntu0.1",
+    "source": "glib2.0",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libglib2.0-0t64/copyright"
+  },
+  {
+    "package": "libgmp10",
+    "version": "2:6.3.0+dfsg-5ubuntu2",
+    "source": "gmp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgmp10/copyright"
+  },
+  {
+    "package": "libgnutls30t64",
+    "version": "3.8.12-2ubuntu1.1",
+    "source": "gnutls28",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgnutls30t64/copyright"
+  },
+  {
+    "package": "libgomp1",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libgpg-error0",
+    "version": "1.58-2",
+    "source": "libgpg-error",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgpg-error0/copyright"
+  },
+  {
+    "package": "libgprofng0",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/binutils-common/copyright"
+  },
+  {
+    "package": "libgraphite2-3",
+    "version": "1.3.14-11ubuntu1.1",
+    "source": "graphite2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgraphite2-3/copyright"
+  },
+  {
+    "package": "libgssapi-krb5-2",
+    "version": "1.22.1-2ubuntu4.3",
+    "source": "krb5",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libgssapi-krb5-2/copyright"
+  },
+  {
+    "package": "libharfbuzz0b",
+    "version": "12.3.2-2",
+    "source": "harfbuzz",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libharfbuzz0b/copyright"
+  },
+  {
+    "package": "libhogweed6t64",
+    "version": "3.10.2-1",
+    "source": "nettle",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libhogweed6t64/copyright"
+  },
+  {
+    "package": "libhwasan0",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libidn2-0",
+    "version": "2.3.8-4build1",
+    "source": "libidn2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libidn2-0/copyright"
+  },
+  {
+    "package": "libimagequant0",
+    "version": "4.4.1-1",
+    "source": "libimagequant",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libimagequant0/copyright"
+  },
+  {
+    "package": "libisl23",
+    "version": "0.27-1build1",
+    "source": "isl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libisl23/copyright"
+  },
+  {
+    "package": "libitm1",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libjansson4",
+    "version": "2.14-2build4",
+    "source": "jansson",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libjansson4/copyright"
+  },
+  {
+    "package": "libjbig0",
+    "version": "2.1-6.1ubuntu3",
+    "source": "jbigkit",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libjbig0/copyright"
+  },
+  {
+    "package": "libjpeg-turbo8",
+    "version": "2.1.5-4ubuntu4",
+    "source": "libjpeg-turbo",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libjpeg-turbo8/copyright"
+  },
+  {
+    "package": "libjpeg8",
+    "version": "8c-2ubuntu12",
+    "source": "libjpeg8-empty",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libjpeg8/copyright"
+  },
+  {
+    "package": "libjsoncpp26",
+    "version": "1.9.6-5",
+    "source": "libjsoncpp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libjsoncpp26/copyright"
+  },
+  {
+    "package": "libk5crypto3",
+    "version": "1.22.1-2ubuntu4.3",
+    "source": "krb5",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libk5crypto3/copyright"
+  },
+  {
+    "package": "libkeyutils1",
+    "version": "1.6.3-6ubuntu3",
+    "source": "keyutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libkeyutils1/copyright"
+  },
+  {
+    "package": "libkrb5-3",
+    "version": "1.22.1-2ubuntu4.3",
+    "source": "krb5",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libkrb5-3/copyright"
+  },
+  {
+    "package": "libkrb5support0",
+    "version": "1.22.1-2ubuntu4.3",
+    "source": "krb5",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libkrb5support0/copyright"
+  },
+  {
+    "package": "liblcms2-2",
+    "version": "2.17-1ubuntu0.2",
+    "source": "lcms2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/liblcms2-2/copyright"
+  },
+  {
+    "package": "libldap-common",
+    "version": "2.6.13+dfsg-0ubuntu0.26.04.1",
+    "source": "openldap",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/libldap-common/copyright"
+  },
+  {
+    "package": "libldap2",
+    "version": "2.6.13+dfsg-0ubuntu0.26.04.1",
+    "source": "openldap",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libldap2/copyright"
+  },
+  {
+    "package": "liblerc4",
+    "version": "4.0.0+ds-5ubuntu2",
+    "source": "lerc",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/liblerc4/copyright"
+  },
+  {
+    "package": "liblsan0",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "liblz4-1",
+    "version": "1.10.0-8",
+    "source": "lz4",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/liblz4-1/copyright"
+  },
+  {
+    "package": "liblzma5",
+    "version": "5.8.3-1ubuntu0.1",
+    "source": "xz-utils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/liblzma5/copyright"
+  },
+  {
+    "package": "libmd0",
+    "version": "1.1.0-2build4",
+    "source": "libmd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libmd0/copyright"
+  },
+  {
+    "package": "libmount1",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libmount1/copyright"
+  },
+  {
+    "package": "libmpc3",
+    "version": "1.3.1-3",
+    "source": "mpclib3",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libmpc3/copyright"
+  },
+  {
+    "package": "libmpfr6",
+    "version": "4.2.2-3",
+    "source": "mpfr4",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libmpfr6/copyright"
+  },
+  {
+    "package": "libncursesw6",
+    "version": "6.6+20251231-1",
+    "source": "ncurses",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libtinfo6/copyright"
+  },
+  {
+    "package": "libnettle8t64",
+    "version": "3.10.2-1",
+    "source": "nettle",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libnettle8t64/copyright"
+  },
+  {
+    "package": "libnghttp2-14",
+    "version": "1.68.0-2ubuntu0.3",
+    "source": "nghttp2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libnghttp2-14/copyright"
+  },
+  {
+    "package": "libopenjp2-7",
+    "version": "2.5.4-1ubuntu0.2",
+    "source": "openjpeg2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libopenjp2-7/copyright"
+  },
+  {
+    "package": "libp11-kit0",
+    "version": "0.26.2-2",
+    "source": "p11-kit",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libp11-kit0/copyright"
+  },
+  {
+    "package": "libpam-modules",
+    "version": "1.7.0-5ubuntu3.1",
+    "source": "pam",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpam-modules/copyright"
+  },
+  {
+    "package": "libpam-modules-bin",
+    "version": "1.7.0-5ubuntu3.1",
+    "source": "pam",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpam-modules-bin/copyright"
+  },
+  {
+    "package": "libpam-runtime",
+    "version": "1.7.0-5ubuntu3.1",
+    "source": "pam",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/libpam-runtime/copyright"
+  },
+  {
+    "package": "libpam0g",
+    "version": "1.7.0-5ubuntu3.1",
+    "source": "pam",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpam0g/copyright"
+  },
+  {
+    "package": "libpcre2-8-0",
+    "version": "10.46-1build1",
+    "source": "pcre2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpcre2-8-0/copyright"
+  },
+  {
+    "package": "libperl5.40",
+    "version": "5.40.1-7ubuntu0.5",
+    "source": "perl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libperl5.40/copyright"
+  },
+  {
+    "package": "libpkgconf7",
+    "version": "2.5.1-4",
+    "source": "pkgconf",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpkgconf7/copyright"
+  },
+  {
+    "package": "libpng16-16t64",
+    "version": "1.6.57-1ubuntu0.1",
+    "source": "libpng1.6",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpng16-16t64/copyright"
+  },
+  {
+    "package": "libproc2-0",
+    "version": "2:4.0.4-9ubuntu1",
+    "source": "procps",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libproc2-0/copyright"
+  },
+  {
+    "package": "libpsl5t64",
+    "version": "0.21.2-1.1build2",
+    "source": "libpsl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpsl5t64/copyright"
+  },
+  {
+    "package": "libpython3-stdlib",
+    "version": "3.14.3-0ubuntu2",
+    "source": "python3-defaults",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpython3-stdlib/copyright"
+  },
+  {
+    "package": "libpython3.14-minimal",
+    "version": "3.14.4-1ubuntu0.2",
+    "source": "python3.14",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpython3.14-minimal/copyright"
+  },
+  {
+    "package": "libpython3.14-stdlib",
+    "version": "3.14.4-1ubuntu0.2",
+    "source": "python3.14",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libpython3.14-minimal/copyright"
+  },
+  {
+    "package": "libquadmath0",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libraqm0",
+    "version": "0.10.4-1",
+    "source": "raqm",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libraqm0/copyright"
+  },
+  {
+    "package": "libreadline8t64",
+    "version": "8.3-4",
+    "source": "readline",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libreadline8t64/copyright"
+  },
+  {
+    "package": "librhash1",
+    "version": "1.4.6-1.1",
+    "source": "rhash",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/librhash1/copyright"
+  },
+  {
+    "package": "librtmp1",
+    "version": "2.4+20151223.gitfa8646d.1-3",
+    "source": "rtmpdump",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/librtmp1/copyright"
+  },
+  {
+    "package": "libsasl2-2",
+    "version": "2.1.28+dfsg1-9ubuntu3.1",
+    "source": "cyrus-sasl2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsasl2-2/copyright"
+  },
+  {
+    "package": "libsasl2-modules-db",
+    "version": "2.1.28+dfsg1-9ubuntu3.1",
+    "source": "cyrus-sasl2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsasl2-modules-db/copyright"
+  },
+  {
+    "package": "libseccomp2",
+    "version": "2.6.0-2ubuntu5",
+    "source": "libseccomp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libseccomp2/copyright"
+  },
+  {
+    "package": "libselinux1",
+    "version": "3.9-4build1",
+    "source": "libselinux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libselinux1/copyright"
+  },
+  {
+    "package": "libsemanage-common",
+    "version": "3.9-1build1",
+    "source": "libsemanage",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/libsemanage-common/copyright"
+  },
+  {
+    "package": "libsemanage2",
+    "version": "3.9-1build1",
+    "source": "libsemanage",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsemanage2/copyright"
+  },
+  {
+    "package": "libsepol2",
+    "version": "3.9-2",
+    "source": "libsepol",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsepol2/copyright"
+  },
+  {
+    "package": "libsframe3",
+    "version": "2.46-3ubuntu2.2",
+    "source": "binutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsframe3/copyright"
+  },
+  {
+    "package": "libsharpyuv0",
+    "version": "1.5.0-0.1build1",
+    "source": "libwebp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsharpyuv0/copyright"
+  },
+  {
+    "package": "libsmartcols1",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsmartcols1/copyright"
+  },
+  {
+    "package": "libsqlite3-0",
+    "version": "3.46.1-9ubuntu0.5",
+    "source": "sqlite3",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsqlite3-0/copyright"
+  },
+  {
+    "package": "libss2",
+    "version": "1.47.2-3ubuntu4",
+    "source": "e2fsprogs",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libss2/copyright"
+  },
+  {
+    "package": "libssh2-1t64",
+    "version": "1.11.1-1ubuntu0.26.04.4",
+    "source": "libssh2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libssh2-1t64/copyright"
+  },
+  {
+    "package": "libssl3t64",
+    "version": "3.5.5-1ubuntu3.8",
+    "source": "openssl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libssl3t64/copyright"
+  },
+  {
+    "package": "libstdc++-15-dev",
+    "version": "15.2.0-16ubuntu1",
+    "source": "gcc-15",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-15-base/copyright"
+  },
+  {
+    "package": "libstdc++6",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libsystemd0",
+    "version": "259.5-0ubuntu3.4",
+    "source": "systemd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libsystemd0/copyright"
+  },
+  {
+    "package": "libtasn1-6",
+    "version": "4.21.0-2",
+    "source": "libtasn1-6",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libtasn1-6/copyright"
+  },
+  {
+    "package": "libtiff6",
+    "version": "4.7.0-3ubuntu5.2",
+    "source": "tiff",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libtiff6/copyright"
+  },
+  {
+    "package": "libtinfo6",
+    "version": "6.6+20251231-1",
+    "source": "ncurses",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libtinfo6/copyright"
+  },
+  {
+    "package": "libtsan2",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libubsan1",
+    "version": "16-20260322-1ubuntu1.1",
+    "source": "gcc-16",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/gcc-16-base/copyright"
+  },
+  {
+    "package": "libudev1",
+    "version": "259.5-0ubuntu3.4",
+    "source": "systemd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libudev1/copyright"
+  },
+  {
+    "package": "libunistring5",
+    "version": "1.3-2build1",
+    "source": "libunistring",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libunistring5/copyright"
+  },
+  {
+    "package": "libuuid1",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libuuid1/copyright"
+  },
+  {
+    "package": "libuv1t64",
+    "version": "1.51.0-2ubuntu1",
+    "source": "libuv1",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libuv1t64/copyright"
+  },
+  {
+    "package": "libwebp7",
+    "version": "1.5.0-0.1build1",
+    "source": "libwebp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libwebp7/copyright"
+  },
+  {
+    "package": "libwebpdemux2",
+    "version": "1.5.0-0.1build1",
+    "source": "libwebp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libwebpdemux2/copyright"
+  },
+  {
+    "package": "libwebpmux3",
+    "version": "1.5.0-0.1build1",
+    "source": "libwebp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libwebpmux3/copyright"
+  },
+  {
+    "package": "libxau6",
+    "version": "1:1.0.11-1build2",
+    "source": "libxau",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libxau6/copyright"
+  },
+  {
+    "package": "libxcb1",
+    "version": "1.17.0-2ubuntu1",
+    "source": "libxcb",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libxcb1/copyright"
+  },
+  {
+    "package": "libxdmcp6",
+    "version": "1:1.1.5-2",
+    "source": "libxdmcp",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libxdmcp6/copyright"
+  },
+  {
+    "package": "libxml2-16",
+    "version": "2.15.2+dfsg-0.1ubuntu0.3",
+    "source": "libxml2",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libxml2-16/copyright"
+  },
+  {
+    "package": "libxxhash0",
+    "version": "0.8.3-2build1",
+    "source": "xxhash",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libxxhash0/copyright"
+  },
+  {
+    "package": "libzstd1",
+    "version": "1.5.7+dfsg-3ubuntu0.1",
+    "source": "libzstd",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/libzstd1/copyright"
+  },
+  {
+    "package": "linux-libc-dev",
+    "version": "7.0.0-48.48",
+    "source": "linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/linux-libc-dev/copyright"
+  },
+  {
+    "package": "login",
+    "version": "1:4.16.0-2+really2.41.3-3ubuntu2",
+    "source": "util-linux (2.41.3-3ubuntu2)",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/login/copyright"
+  },
+  {
+    "package": "login.defs",
+    "version": "1:4.17.4-2ubuntu3",
+    "source": "shadow",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/login.defs/copyright"
+  },
+  {
+    "package": "logsave",
+    "version": "1.47.2-3ubuntu4",
+    "source": "e2fsprogs",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/logsave/copyright"
+  },
+  {
+    "package": "make",
+    "version": "4.4.1-3",
+    "source": "make-dfsg",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/make/copyright"
+  },
+  {
+    "package": "mawk",
+    "version": "1.3.4.20260129-1",
+    "source": "mawk",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/mawk/copyright"
+  },
+  {
+    "package": "media-types",
+    "version": "14.0.0build1",
+    "source": "media-types",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/media-types/copyright"
+  },
+  {
+    "package": "mount",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/mount/copyright"
+  },
+  {
+    "package": "ncurses-base",
+    "version": "6.6+20251231-1",
+    "source": "ncurses",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/ncurses-base/copyright"
+  },
+  {
+    "package": "ncurses-bin",
+    "version": "6.6+20251231-1",
+    "source": "ncurses",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/ncurses-bin/copyright"
+  },
+  {
+    "package": "netbase",
+    "version": "6.5build1",
+    "source": "netbase",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/netbase/copyright"
+  },
+  {
+    "package": "ninja-build",
+    "version": "1.13.2-1",
+    "source": "ninja-build",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/ninja-build/copyright"
+  },
+  {
+    "package": "openssl",
+    "version": "3.5.5-1ubuntu3.8",
+    "source": "openssl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/openssl/copyright"
+  },
+  {
+    "package": "openssl-provider-legacy",
+    "version": "3.5.5-1ubuntu3.8",
+    "source": "openssl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/openssl-provider-legacy/copyright"
+  },
+  {
+    "package": "passwd",
+    "version": "1:4.17.4-2ubuntu3",
+    "source": "shadow",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/passwd/copyright"
+  },
+  {
+    "package": "perl",
+    "version": "5.40.1-7ubuntu0.5",
+    "source": "perl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/perl/copyright"
+  },
+  {
+    "package": "perl-base",
+    "version": "5.40.1-7ubuntu0.5",
+    "source": "perl",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/perl-base/copyright"
+  },
+  {
+    "package": "perl-modules-5.40",
+    "version": "5.40.1-7ubuntu0.5",
+    "source": "perl",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/perl-modules-5.40/copyright"
+  },
+  {
+    "package": "pkg-config",
+    "version": "2.5.1-4",
+    "source": "pkgconf",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/pkg-config/copyright"
+  },
+  {
+    "package": "pkgconf",
+    "version": "2.5.1-4",
+    "source": "pkgconf",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/pkgconf/copyright"
+  },
+  {
+    "package": "pkgconf-bin",
+    "version": "2.5.1-4",
+    "source": "pkgconf",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/pkgconf-bin/copyright"
+  },
+  {
+    "package": "procps",
+    "version": "2:4.0.4-9ubuntu1",
+    "source": "procps",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/procps/copyright"
+  },
+  {
+    "package": "python3",
+    "version": "3.14.3-0ubuntu2",
+    "source": "python3-defaults",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/python3/copyright"
+  },
+  {
+    "package": "python3-minimal",
+    "version": "3.14.3-0ubuntu2",
+    "source": "python3-defaults",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/python3-minimal/copyright"
+  },
+  {
+    "package": "python3-pil",
+    "version": "12.1.1-2ubuntu1.6",
+    "source": "pillow",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/python3-pil/copyright"
+  },
+  {
+    "package": "python3.14",
+    "version": "3.14.4-1ubuntu0.2",
+    "source": "python3.14",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/python3.14/copyright"
+  },
+  {
+    "package": "python3.14-minimal",
+    "version": "3.14.4-1ubuntu0.2",
+    "source": "python3.14",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/python3.14-minimal/copyright"
+  },
+  {
+    "package": "readline-common",
+    "version": "8.3-4",
+    "source": "readline",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/readline-common/copyright"
+  },
+  {
+    "package": "rpcsvc-proto",
+    "version": "1.4.3-1build1",
+    "source": "rpcsvc-proto",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/rpcsvc-proto/copyright"
+  },
+  {
+    "package": "rust-coreutils",
+    "version": "0.8.0-0ubuntu3",
+    "source": "rust-coreutils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/rust-coreutils/copyright"
+  },
+  {
+    "package": "sed",
+    "version": "4.9-2ubuntu1",
+    "source": "sed",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/sed/copyright"
+  },
+  {
+    "package": "sensible-utils",
+    "version": "0.0.26build1",
+    "source": "sensible-utils",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/sensible-utils/copyright"
+  },
+  {
+    "package": "sysvinit-utils",
+    "version": "3.15-5ubuntu1",
+    "source": "sysvinit",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/sysvinit-utils/copyright"
+  },
+  {
+    "package": "tar",
+    "version": "1.35+dfsg-4ubuntu0.4",
+    "source": "tar",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/tar/copyright"
+  },
+  {
+    "package": "tzdata",
+    "version": "2026f-0ubuntu0.26.04.1",
+    "source": "tzdata",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/tzdata/copyright"
+  },
+  {
+    "package": "ubuntu-keyring",
+    "version": "2023.11.28.1build1",
+    "source": "ubuntu-keyring",
+    "architecture": "all",
+    "copyright_path": "usr/share/doc/ubuntu-keyring/copyright"
+  },
+  {
+    "package": "unzip",
+    "version": "6.0-29ubuntu1",
+    "source": "unzip",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/unzip/copyright"
+  },
+  {
+    "package": "util-linux",
+    "version": "2.41.3-3ubuntu2",
+    "source": "util-linux",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/util-linux/copyright"
+  },
+  {
+    "package": "wget",
+    "version": "1.25.0-2ubuntu4.4",
+    "source": "wget",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/wget/copyright"
+  },
+  {
+    "package": "xz-utils",
+    "version": "5.8.3-1ubuntu0.1",
+    "source": "xz-utils",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/xz-utils/copyright"
+  },
+  {
+    "package": "zlib1g",
+    "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2",
+    "source": "zlib",
+    "architecture": "amd64",
+    "copyright_path": "usr/share/doc/zlib1g/copyright"
+  }
+]
