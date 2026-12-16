@@ -197,7 +197,8 @@ Known limitations include script-null warnings, repeated large mappings and inco
 ## RC3 roadmap
 
 - [ ] Detect complete HD installations and selectively import supported resources.
-- [ ] HD menus, fonts and interface sounds; RTTEX/RTFONT support.
+- [ ] HD menus, fonts and interface sounds.
+- [ ] RTTEX and RTFONT support.
 - [ ] Extended HD scripting compatibility.
 - [ ] D-Mod compatibility, discovery, management and independent saves.
 - [ ] Quick-save and quick-load support.
