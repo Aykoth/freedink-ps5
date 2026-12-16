@@ -45,6 +45,8 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdint.h>
+#include <vector>
+#include <limits>
 #include <sys/stat.h>
 static unsigned char save_buffer[400000];
 static size_t save_pos, save_limit;
@@ -109,6 +111,26 @@ static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
 
 /*bool*/int add_time_to_saved_game(int num)
 {
+  if (!ps5_save_scope.is_base()) {
+    // Do not alter the inode behind an isolated save in place when kernel
+    // link-count metadata is unknown. Avoid the shared save_buffer: load_game
+    // may already have read a different slot into it.
+    std::vector<unsigned char> metadata(sizeof(save_buffer));
+    size_t length=0;
+    if (!ps5_save_scope.read_slot(num,metadata.data(),metadata.size(),length) ||
+        length<204 || length>=metadata.size()) return 0;
+    uint32_t minutes=uint32_t(metadata[200])|(uint32_t(metadata[201])<<8)|
+        (uint32_t(metadata[202])<<16)|(uint32_t(metadata[203])<<24);
+    time_t ct;time(&ct);
+    const double elapsed=difftime(ct,time_start)/60;
+    if(elapsed>0) {
+      const double maximum=double(std::numeric_limits<int32_t>::max());
+      const double sum=double(minutes)+elapsed;
+      minutes=static_cast<uint32_t>(sum>maximum?maximum:sum);
+    }
+    for(int i=0;i<4;++i)metadata[200+i]=static_cast<unsigned char>(minutes>>(8*i));
+    return ps5_save_scope.write_slot(num,metadata.data(),length)?1:0;
+  }
   FILE *f = NULL;
 
   f = paths_savegame_fopen(num, "rb");

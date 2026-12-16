@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ps5_save_paths.h"
+#include "ps5_regular_file.h"
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -61,10 +62,10 @@ std::string external_key(const std::string &canonical) {
     return key+"/slots";
 }
 
-bool isolated_file_info(const std::string &path,struct stat &info,bool allow_missing) {
+bool isolated_file_info(const std::string &path,struct stat &info,bool allow_missing,bool allow_unknown) {
     int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
     if (fd<0) return allow_missing && errno==ENOENT;
-    const bool ok=fstat(fd,&info)==0 && S_ISREG(info.st_mode) && info.st_nlink==1;
+    const bool ok=fstat(fd,&info)==0 && ps5_regular_file(info,allow_unknown);
     return close(fd)==0 && ok;
 }
 }
@@ -159,7 +160,7 @@ bool Ps5SaveScope::slot_path(int slot,bool create,std::string &path) const {
     if (path.size()>=path_limit) return false;
     if (base_) return true;
     struct stat info;
-    return isolated_file_info(path,info,create);
+    return isolated_file_info(path,info,create,begins(directory_,root_+"/dmod-saves/installed/"));
 }
 
 FILE *Ps5SaveScope::fopen_slot(int slot,const char *mode) const {
@@ -168,6 +169,11 @@ FILE *Ps5SaveScope::fopen_slot(int slot,const char *mode) const {
     const bool read=!strcmp(mode,"rb"), update=!strcmp(mode,"rb+");
     const bool write=!strcmp(mode,"wb"), append=!strcmp(mode,"ab");
     if (!read && !update && !write && !append) return nullptr;
+#ifdef FREEDINK_PS5
+    // Managed writes (including play-time metadata) use write_slot's
+    // exclusive temp file + atomic rename, never an in-place FILE* update.
+    if (!base_ && !read) return nullptr;
+#endif
     std::string path;
     if (!slot_path(slot,write || append,path)) return nullptr;
     // Preserve the console's established stdio metadata path.
@@ -178,7 +184,7 @@ bool Ps5SaveScope::stat_slot(int slot,struct stat &info) const {
     std::string path;
     if (!slot_path(slot,false,path)) return false;
     return base_ ? (stat(path.c_str(),&info)==0 && S_ISREG(info.st_mode)) :
-        isolated_file_info(path,info,false);
+        isolated_file_info(path,info,false,begins(directory_,root_+"/dmod-saves/installed/"));
 }
 
 bool Ps5SaveScope::read_slot(int slot,void *buffer,size_t capacity,size_t &length) const {
@@ -188,7 +194,7 @@ bool Ps5SaveScope::read_slot(int slot,void *buffer,size_t capacity,size_t &lengt
     int fd=open(path.c_str(),base_?O_RDONLY:(O_RDONLY|O_NOFOLLOW|O_NONBLOCK));
     if (fd<0) return false;
     struct stat st;
-    bool ok=base_ || (fstat(fd,&st)==0 && S_ISREG(st.st_mode) && st.st_nlink==1);
+    bool ok=base_ || (fstat(fd,&st)==0 && ps5_regular_file(st,begins(directory_,root_+"/dmod-saves/installed/")));
     auto *data=static_cast<unsigned char *>(buffer);
     while (ok && length<capacity) {
         ssize_t n=read(fd,data+length,capacity-length);

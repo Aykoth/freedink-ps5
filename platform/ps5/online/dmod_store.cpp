@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "dmod_store.h"
+#include "../engine/ps5_regular_file.h"
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
@@ -73,7 +74,7 @@ bool file_size(const std::string&root,const std::string&relative,std::uint64_t w
     if(fd<0){trace("core open failed",p,errno);return false;}
     struct stat st={};
     int rc=fstat(fd,&st);
-    bool ok=rc==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_size>=0&&
+    bool ok=rc==0&&ps5_regular_file(st,true)&&st.st_size>=0&&
         static_cast<std::uint64_t>(st.st_size)==want;
     if(!ok) {
         char msg[192];
@@ -102,12 +103,13 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
     if(fd<0){trace("manifest open failed",path,errno);return false;}
     struct stat st={};
     int rc=fstat(fd,&st);
-    if(rc!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1||st.st_size<1||st.st_size>12001024){
+    if(rc!=0||!ps5_regular_file(st,true)||st.st_size<1||st.st_size>12001024){
         char msg[192];
         snprintf(msg,sizeof(msg),"manifest fstat rc=%d mode=%o nlink=%llu size=%lld",
             rc,unsigned(st.st_mode),(unsigned long long)st.st_nlink,(long long)st.st_size);
         trace(msg,path,errno);close(fd);return false;
     }
+    trace("manifest read-only metadata accepted",id,static_cast<int>(st.st_nlink));
     std::string data;
     char buffer[4096];bool read_ok=true;
     for(;;) {
