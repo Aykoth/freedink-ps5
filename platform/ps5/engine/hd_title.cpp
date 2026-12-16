@@ -8,6 +8,7 @@
 #include "input.h"
 #include "paths.h"
 #include "SDL_mixer.h"
+#include "hd_settings.h"
 
 void hd_title_click();
 extern bool hd_circle_pressed;
@@ -24,6 +25,7 @@ int selected=0;
 int continue_slot=0;
 bool about_open=false, options_open=false;
 int option_row=0;
+bool settings_saved=true;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
 SDL_Surface *back_arrow=nullptr;
@@ -129,14 +131,17 @@ bool hd_title_input(int cursor) {
     if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;options_open=false;return false;}
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
     if(options_open) {
-        if(sjoy.upd || sjoy.downd) {option_row=1-option_row; hd_title_click();}
-        if(option_row==0 && (sjoy.leftd || sjoy.rightd)) {
-            int volume=Mix_VolumeMusic(-1);
-            Mix_VolumeMusic(SDL_clamp(volume+(sjoy.rightd?16:-16),0,MIX_MAX_VOLUME));
+        if(sjoy.upd || sjoy.downd) {option_row=(option_row+(sjoy.downd?1:2))%3; hd_title_click();}
+        if(option_row<2 && (sjoy.leftd || sjoy.rightd)) {
+            int volume=option_row==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1);
+            int adjusted=SDL_clamp(volume+(sjoy.rightd?16:-16),0,MIX_MAX_VOLUME);
+            if(option_row==0) Mix_VolumeMusic(adjusted);
+            else Mix_MasterVolume(adjusted);
+            settings_saved=hd_audio_settings_save();
             hd_title_click();
         }
         if(hd_circle_pressed || sjoy.button[ACTION_MENU] ||
-           (option_row==1 && sjoy.button[ACTION_ATTACK])) {
+           (option_row==2 && sjoy.button[ACTION_ATTACK])) {
             options_open=false; hd_title_click();
         }
         sjoy.button[ACTION_MENU]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_ATTACK]=0;
@@ -250,21 +255,26 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         int w=about_font.text("Options");
         about_font.text("Options",frame,(640-w)/2,92);
-        if(option_row==0) {
-            SDL_Rect highlight={85,151,470,48};
-            SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
-            SDL_SetSurfaceColorMod(about_font.atlas,255,224,155);
+        for(int i=0;i<2;++i) {
+            int y=131+i*56;
+            if(option_row==i) {
+                SDL_Rect highlight={85,y,470,48};
+                SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
+            }
+            SDL_SetSurfaceColorMod(about_font.atlas,option_row==i?255:40,option_row==i?224:30,option_row==i?155:12);
+            char label[80];
+            SDL_snprintf(label,sizeof(label),"%s     < %d%% >",i==0?"Music volume":"Sound effects",
+                (i==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
+            w=about_font.text(label);
+            about_font.text(label,frame,(640-w)/2,y+14);
         }
-        char label[80];
-        SDL_snprintf(label,sizeof(label),"Music volume     < %d%% >",Mix_VolumeMusic(-1)*100/MIX_MAX_VOLUME);
-        w=about_font.text(label);
-        about_font.text(label,frame,(640-w)/2,165);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         w=about_font.text("Left / Right to adjust");
-        about_font.text("Left / Right to adjust",frame,(640-w)/2,220);
-        w=about_font.text("Settings apply for this session");
-        about_font.text("Settings apply for this session",frame,(640-w)/2,252);
-        draw_back(option_row==1);
+        about_font.text("Left / Right to adjust",frame,(640-w)/2,255);
+        const char *status=settings_saved?"Settings saved automatically":"Could not save settings";
+        w=about_font.text(status);
+        about_font.text(status,frame,(640-w)/2,285);
+        draw_back(option_row==2);
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;

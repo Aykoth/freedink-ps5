@@ -32,6 +32,9 @@
 
 #include "SDL.h"
 #include "SDL_mixer.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_settings.h"
+#endif
 #include "live_sprites_manager.h"
 #include "io_util.h"
 #include "paths.h"
@@ -721,6 +724,9 @@ static int SoundPlayEffectChannel(int sound, int min, int plus, int sound3d, /*b
     audio_log("effect_registration sound=%d channel=%d shift=%d result=%d error=%s",sound,channel,shift,effect,effect?"none":Mix_GetError());
     if(!effect){free(data);Mix_HaltChannel(channel);return 0;}
     Mix_ChannelFinished(CleanupChannel);
+#ifdef FREEDINK_HD_INTERFACE
+  hd_audio_settings_load();
+#endif
     Mix_Resume(channel);
     audio_log("play_started sound=%d channel=%d playing=%d",sound,channel,Mix_Playing(channel));
   }
