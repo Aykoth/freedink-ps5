@@ -1,6 +1,6 @@
 # GNU FreeDink — PS5 Native Port
 
-![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![RC2](https://img.shields.io/badge/RC2-Hardware%20tested-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-555555)
+![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![RC2](https://img.shields.io/badge/RC2-Hardware%20tested-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-8957e5)
 
 Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emulator required. HD-first asset compatibility, DualSense input and ShadowMountPlus folder deployment.
 
