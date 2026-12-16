@@ -13,7 +13,7 @@ fi
     platform/ps5/tests/test_dmod_archive.cpp platform/ps5/online/dmod_archive.cpp platform/ps5/online/dmod_store.cpp \
     $DMOD_ARCHIVE_LIBS -lcrypto -o "$out/test"
 python3 - "$out" <<'PY'
-import io,sys,tarfile
+import io,sys,tarfile,zipfile
 from pathlib import Path
 root=Path(sys.argv[1])
 core={name:b'x' for name in ('dink.dat','dink.ini','map.dat','story/main.c','graphics/inter/save/dir.ff','saves/save1.dat','debug.txt')}
@@ -38,9 +38,16 @@ for i,(name,val) in enumerate([
     create(f'{i}-bad.dmod',{**core,name:val})
 create('30-two-roots.dmod',{'a/'+k:v for k,v in core.items()}|{'b/'+k:v for k,v in core.items()})
 create('31-incomplete.dmod',{'map.dat':b'x'})
+with zipfile.ZipFile(root/'01-valid.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+    for name,val in core.items(): z.writestr('zipdemo/'+name,val)
+    z.writestr('zipdemo/DMOD.DIZ',b'ZIP Adventure v2.06\r\nDescription')
+for filename,name in [('02-traversal.zip','../outside'),('03-duplicate.zip','MAP.DAT')]:
+    with zipfile.ZipFile(root/filename,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for rel,val in core.items(): z.writestr(rel,val)
+        z.writestr(name,b'bad')
 create('32-plain-tar.dmod',core,compression='w')
 (root/'33-truncated.dmod').write_bytes((root/'01-wrapped.dmod').read_bytes()[:40])
 PY
 mkdir "$out/data"
-"$out/test" "$out/data" "$out"/*.dmod
+"$out/test" "$out/data" "$out"/*.dmod "$out"/*.zip
 python3 -B setup_gui/dmod_import.py verify demo --data-root "$out/data"

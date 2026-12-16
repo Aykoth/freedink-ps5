@@ -10,7 +10,20 @@ int main(int argc,char**argv) {
     for(int i=2;i<argc;++i) {
         std::FILE *f=std::fopen(argv[i],"rb");
         assert(f);
+        const auto previous=plan.files.size();
         bool ok=dmod::inspect_archive(f,cancel,plan,error);
+        const std::string path=argv[i];
+        if(path.find("01-valid.zip")!=std::string::npos) {
+            assert(ok&&plan.wrapper=="zipdemo"&&plan.files.size()==6);
+            dmod::Installed installed,discovered;
+            dmod::ArchiveProgress progress;
+            assert(dmod::install_archive(f,argv[1],"archive.zip",cancel,installed,error,&progress,{},true));
+            assert(installed.title=="ZIP Adventure v2.06");
+            assert(progress.phase.load()==dmod::ArchivePhase::Publishing);
+            assert(progress.bytes.load()==progress.total.load()&&progress.total.load()==installed.bytes);
+            assert(dmod::read_installed(argv[1],"zipdemo",discovered)&&discovered.title==installed.title);
+            std::fclose(f);continue;
+        }
         if(i<=3) {
             if(!ok){std::cerr<<argv[i]<<": "<<error<<"\n";return 1;}
             assert(plan.files.size()==5);
@@ -21,7 +34,7 @@ int main(int argc,char**argv) {
             cancel.store(false);
         } else {
             if(ok){std::cerr<<"Unexpected valid archive: "<<argv[i]<<"\n";return 1;}
-            assert(plan.files.size()==5); // previous plan remains intact
+            assert(plan.files.size()==previous); // previous plan remains intact
         }
         if(i==2) {
             dmod::Installed installed;

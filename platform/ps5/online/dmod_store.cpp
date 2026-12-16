@@ -86,6 +86,31 @@ bool file_size(const std::string&root,const std::string&relative,std::uint64_t w
     return close(fd)==0&&ok;
 }
 }
+bool archive_filename(const std::string&name) {
+    const auto s=lower(name);
+    for(const std::string suffix:{".dmod",".tar.bz2",".zip"})
+        if(s.size()>suffix.size()&&s.compare(s.size()-suffix.size(),suffix.size(),suffix)==0)return true;
+    return false;
+}
+std::string metadata_title(const std::string&path) {
+    int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)return {};
+    struct stat st={};
+    if(fstat(fd,&st)!=0||!ps5_regular_file(st,true)||st.st_size<=0){close(fd);return {};}
+    char buffer[4096];ssize_t n=read(fd,buffer,sizeof(buffer));close(fd);
+    if(n<=0)return {};
+    std::string raw(buffer,static_cast<std::size_t>(n)),line;
+    for(unsigned char c:raw) {
+        if(c=='\n'||c=='\r') {
+            if(!line.empty())break;
+        } else if(c>=32&&c<127&&c!='`') {
+            if(c!=' '||(!line.empty()&&line.back()!=' '))line+=static_cast<char>(c);
+        }
+        if(line.size()==100)break;
+    }
+    while(!line.empty()&&line.back()==' ')line.pop_back();
+    return line;
+}
 bool managed_id(const std::string&id) {
     if(id.empty()||id.size()>64||id=="dink")return false;
     for(std::size_t i=0;i<id.size();++i) {
@@ -132,6 +157,7 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
     if(!ok)trace("manifest header invalid",id);
     for(unsigned char c:mod.title)if(c<32||c>=127||c=='`')ok=false;
     std::uint64_t total=0;
+    std::string diz;
     std::set<std::string> names,core;
     for(std::uint64_t i=0;ok&&i<count;++i) {
         if(!line(data,pos,s)||s.size()<68||s[64]!='\t'){ok=false;break;}
@@ -142,6 +168,7 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
         auto rel=s.substr(tab+1), key=lower(rel);
         if(!valid_relative(rel)||!names.insert(key).second||size>mod.bytes-total){ok=false;break;}
         total+=size;
+        if(key=="dmod.diz")diz=rel;
         if(key=="dink.dat"||key=="map.dat"||key=="dink.ini"||
            key=="story/main.c"||key=="story/main.d"||key=="story/start.c"||key=="story/start.d") {
             if(size&&file_size(mod.path,rel,size))core.insert(key);else ok=false;
@@ -153,6 +180,12 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
         trace("manifest validation failed",id,static_cast<int>(core.size()));return false;
     }
     trace("managed installation accepted",id,static_cast<int>(count));
+    // Legacy native imports stored an archive filename as their title.
+    // Resolve metadata at read time without changing their manifest or saves.
+    if(!diz.empty()&&(archive_filename(mod.title)||mod.title==mod.id)) {
+        const auto name=metadata_title(mod.path+"/"+diz);
+        if(!name.empty())mod.title=name;
+    }
     mod.files=static_cast<unsigned>(count);out=std::move(mod);return true;
 }
 bool discover_installed(const std::string&root,std::vector<Installed>&out,std::string&error) {

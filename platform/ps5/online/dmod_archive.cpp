@@ -92,6 +92,12 @@ struct Reader {
     Reader(){archive_trace("archive before read_new\n");a=archive_read_new();archive_trace("archive after read_new\n");}
     ~Reader(){if(a) archive_read_free(a);}
 };
+bool supported_format(archive *a) {
+    const int format=archive_format(a)&ARCHIVE_FORMAT_BASE_MASK;
+    const int filter=archive_filter_code(a,0);
+    return (format==ARCHIVE_FORMAT_TAR&&filter==ARCHIVE_FILTER_BZIP2)||
+           (format==ARCHIVE_FORMAT_ZIP&&filter==ARCHIVE_FILTER_NONE);
+}
 bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
     auto nonempty=[&](const char *name) {
         const auto it=entries.find(lower(prefix+name));
@@ -103,7 +109,8 @@ bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
 }
 }
 bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
-                     ArchivePlan&out,std::string&error) {
+                     ArchivePlan&out,std::string&error,ArchiveProgress *progress) {
+    if(progress){progress->bytes=0;progress->total=0;progress->phase=ArchivePhase::Verifying;}
     archive_trace("archive preflight enter\n");
     if(!source||cancelled.load()||std::fseek(source,0,SEEK_SET)!=0) {
         error="Archive unavailable or cancelled";return false;
@@ -113,12 +120,12 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
     archive_trace("archive before filter\n");
     bool ready=a&&archive_read_support_filter_bzip2(a)==ARCHIVE_OK;
     archive_trace("archive before format\n");
-    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK;
+    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK&&archive_read_support_format_zip(a)==ARCHIVE_OK;
     archive_trace("archive before open\n");
     ready=ready&&archive_read_open_fd(a,fileno(source),32768)==ARCHIVE_OK;
     archive_trace("archive after open\n");
     if(!ready) {
-        error="Cannot open D-Mod tar/bzip2 archive";return false;
+        error="Cannot open D-Mod tar/bzip2 or ZIP archive";return false;
     }
     std::map<std::string,Entry> entries;
     std::size_t count=0;
@@ -130,7 +137,7 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
     while((result=archive_read_next_header(a,&entry))==ARCHIVE_OK) {
         if(count==0)archive_trace("archive first header ready\n");
         if(cancelled.load()) {error="Archive inspection cancelled";return false;}
-        if(++count>max_entries||archive_filter_code(a,0)!=ARCHIVE_FILTER_BZIP2) {
+        if(++count>max_entries||!supported_format(a)) {
             error="Unsupported archive compression or entry count";return false;
         }
         const auto type=archive_entry_filetype(entry);
@@ -169,6 +176,7 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
         while((n=archive_read_data(a,buffer,sizeof(buffer)))>0) {
             if(cancelled.load()) {error="Archive inspection cancelled";return false;}
             read+=static_cast<std::uint64_t>(n);
+            if(progress)progress->bytes.fetch_add(static_cast<std::uint64_t>(n));
             if(read>static_cast<std::uint64_t>(size)) {
                 error="Archive entry size mismatch";return false;
             }
@@ -279,9 +287,11 @@ bool write_all(int fd,const void*data,std::size_t len) {
 }
 }
 bool install_archive(std::FILE*source,const std::string&data_root,const std::string&title,
-                     const std::atomic<bool>&cancelled,Installed&out,std::string&error) {
+                     const std::atomic<bool>&cancelled,Installed&out,std::string&error,ArchiveProgress *progress,
+                     const std::string&version,bool local) {
     ArchivePlan plan;
-    if(!inspect_archive(source,cancelled,plan,error))return false;
+    if(!inspect_archive(source,cancelled,plan,error,progress))return false;
+    if(progress){progress->bytes=0;progress->total=plan.bytes;progress->phase=ArchivePhase::Extracting;}
     archive_trace("archive preflight passed\n");
     auto id=slug(plan.wrapper.empty()?title:plan.wrapper);
     if(!managed_id(id)||reserved(id)){error="Invalid D-Mod installation name";return false;}
@@ -307,6 +317,7 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
     Reader reader;auto*a=reader.a;
     if(!a||std::fseek(source,0,SEEK_SET)!=0||
        archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||archive_read_support_format_tar(a)!=ARCHIVE_OK||
+       archive_read_support_format_zip(a)!=ARCHIVE_OK||
        archive_read_open_fd(a,fileno(source),32768)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
     const std::string prefix=plan.wrapper.empty()?"":plan.wrapper+"/";
     archive_entry*entry=nullptr;int result;std::size_t count=0;
@@ -315,7 +326,7 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
         if(cancelled.load()){error="Installation cancelled";return false;}
         const bool dir=archive_entry_filetype(entry)==AE_IFDIR;
         std::vector<std::string> parts;
-        if(++count>max_entries||archive_filter_code(a,0)!=ARCHIVE_FILTER_BZIP2||
+        if(++count>max_entries||!supported_format(a)||
            (!dir&&archive_entry_filetype(entry)!=AE_IFREG)||archive_entry_symlink(entry)||
            archive_entry_hardlink(entry)||archive_entry_sparse_count(entry)>0||
            !path_parts(archive_entry_pathname(entry),dir,parts)){
@@ -344,6 +355,7 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
             if(cancelled.load()||read>item->second.bytes||
                !write_all(fd,buffer,static_cast<std::size_t>(n))||
                !hash.update(buffer,static_cast<std::size_t>(n)))ok=false;
+            if(ok&&progress)progress->bytes.fetch_add(static_cast<std::uint64_t>(n));
         }
         std::string digest=ok?hash.finish():std::string();
         if(close(fd)!=0)ok=false;
@@ -356,7 +368,20 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
        records.size()!=plan.files.size()||cancelled.load()) {
         error="Incomplete or cancelled D-Mod extraction";return false;
     }
-    const std::string name=display_title(title,id);
+    if(progress)progress->phase=ArchivePhase::Publishing;
+    std::string name=display_title(title,id);
+    if(local) {
+        for(const auto&f:plan.files)if(lower(f.path)=="dmod.diz") {
+            const auto metadata=metadata_title(stage.root+"/"+f.path);
+            if(!metadata.empty())name=metadata;
+            break;
+        }
+    }
+    const auto v=display_title(version,"");
+    if(!v.empty()&&lower(v)!="unknown"&&lower(name).find(lower(v))==std::string::npos) {
+        const std::string suffix=(v[0]=='v'||v[0]=='V'?" ":" v")+v;
+        if(suffix.size()<100)name=name.substr(0,100-suffix.size())+suffix;
+    }
     const auto marker=stage.root+"/freedink-dmod-v1.txt";
     int fd=open(marker.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
     if(fd<0){error="Cannot create D-Mod manifest";return false;}
