@@ -14,14 +14,11 @@ int main(int argc,char**argv) {
         bool ok=dmod::inspect_archive(f,cancel,plan,error);
         const std::string path=argv[i];
         if(path.find("01-valid.zip")!=std::string::npos) {
-            assert(ok&&plan.wrapper=="zipdemo"&&plan.files.size()==6);
+            assert(!ok);
             dmod::Installed installed,discovered;
-            dmod::ArchiveProgress progress;
-            assert(dmod::install_archive(f,argv[1],"archive.zip",cancel,installed,error,&progress,{},true));
-            assert(installed.title=="ZIP Adventure v2.06");
-            assert(progress.phase.load()==dmod::ArchivePhase::Publishing);
-            assert(progress.bytes.load()==progress.total.load()&&progress.total.load()==installed.bytes);
-            assert(dmod::read_installed(argv[1],"zipdemo",discovered)&&discovered.title==installed.title);
+            assert(!dmod::install_archive(f,argv[1],"archive.zip",cancel,installed,error,nullptr,{},true));
+            assert(error=="ZIP must contain one .dmod or .tar.bz2 archive");
+            assert(!dmod::read_installed(argv[1],"zipdemo",discovered));
             std::fclose(f);continue;
         }
         if(path.find("04-wrapped.zip")!=std::string::npos) {
@@ -30,6 +27,8 @@ int main(int argc,char**argv) {
             dmod::ArchiveProgress progress;
             assert(dmod::install_archive(f,argv[1],"wrapped.zip",cancel,installed,error,&progress,{},true));
             assert(installed.id=="wrapdemo"&&installed.title=="Wrapped Adventure v1.0");
+            assert(progress.phase.load()==dmod::ArchivePhase::Publishing);
+            assert(progress.bytes.load()==progress.total.load()&&progress.total.load()==installed.bytes);
             assert(dmod::read_installed(argv[1],"wrapdemo",discovered));
             assert(!dmod::install_archive(f,argv[1],"wrapped.zip",cancel,installed,error,&progress,{},true));
             std::fclose(f);continue;

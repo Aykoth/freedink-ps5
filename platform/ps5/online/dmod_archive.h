@@ -26,6 +26,7 @@ struct ArchivePlan {
 // The caller retains ownership of the archive stream, positioned at start.
 bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
                      ArchivePlan &out,std::string &error,ArchiveProgress *progress=nullptr);
+// Install a traditional D-Mod archive (optionally wrapped in a single-entry ZIP).
 // Extract the verified stream into an exclusive private directory and publish
 // only after complete extraction and a compatible SHA-256 manifest.
 bool install_archive(std::FILE *source,const std::string &data_root,

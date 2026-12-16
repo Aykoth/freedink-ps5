@@ -95,8 +95,7 @@ struct Reader {
 bool supported_format(archive *a) {
     const int format=archive_format(a)&ARCHIVE_FORMAT_BASE_MASK;
     const int filter=archive_filter_code(a,0);
-    return (format==ARCHIVE_FORMAT_TAR&&filter==ARCHIVE_FILTER_BZIP2)||
-           (format==ARCHIVE_FORMAT_ZIP&&filter==ARCHIVE_FILTER_NONE);
+    return format==ARCHIVE_FORMAT_TAR&&filter==ARCHIVE_FILTER_BZIP2;
 }
 bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
     auto nonempty=[&](const char *name) {
@@ -120,12 +119,12 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
     archive_trace("archive before filter\n");
     bool ready=a&&archive_read_support_filter_bzip2(a)==ARCHIVE_OK;
     archive_trace("archive before format\n");
-    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK&&archive_read_support_format_zip(a)==ARCHIVE_OK;
+    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK;
     archive_trace("archive before open\n");
     ready=ready&&archive_read_open_fd(a,fileno(source),32768)==ARCHIVE_OK;
     archive_trace("archive after open\n");
     if(!ready) {
-        error="Cannot open D-Mod tar/bzip2 or ZIP archive";return false;
+        error="Cannot open D-Mod tar/bzip2 archive";return false;
     }
     std::map<std::string,Entry> entries;
     std::size_t count=0;
@@ -317,7 +316,6 @@ static bool install_direct(std::FILE*source,const std::string&data_root,const st
     Reader reader;auto*a=reader.a;
     if(!a||std::fseek(source,0,SEEK_SET)!=0||
        archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||archive_read_support_format_tar(a)!=ARCHIVE_OK||
-       archive_read_support_format_zip(a)!=ARCHIVE_OK||
        archive_read_open_fd(a,fileno(source),32768)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
     const std::string prefix=plan.wrapper.empty()?"":plan.wrapper+"/";
     archive_entry*entry=nullptr;int result;std::size_t count=0;
@@ -423,7 +421,7 @@ bool unwrap_zip(std::FILE*source,const std::string&root,const std::atomic<bool>&
        !archive_entry_size_is_set(entry)||size<=0||static_cast<std::uint64_t>(size)>max_file||
        !path_parts(archive_entry_pathname(entry),false,parts)||parts.size()!=1||
        !(ends(lower(parts[0]),".dmod")||ends(lower(parts[0]),".tar.bz2"))) {
-        error="ZIP must contain a complete D-Mod or one .dmod archive";return false;
+        error="ZIP must contain one .dmod or .tar.bz2 archive";return false;
     }
     inner.name=parts[0];
     if(root.empty()||root.front()!='/'||!dir_ok(root,false)){error="Cannot open D-Mod data directory";return false;}
@@ -449,7 +447,7 @@ bool unwrap_zip(std::FILE*source,const std::string&root,const std::atomic<bool>&
     }
     if(n<0||read!=static_cast<std::uint64_t>(size)||
        archive_read_next_header(a,&entry)!=ARCHIVE_EOF||archive_read_close(a)!=ARCHIVE_OK) {
-        error="ZIP must contain exactly one valid .dmod archive";return false;
+        error="ZIP must contain exactly one valid D-Mod archive";return false;
     }
     if(cancelled.load()||std::fseek(inner.stream,0,SEEK_SET)!=0){error="ZIP unpacking cancelled or failed";return false;}
     return true;
@@ -458,11 +456,21 @@ bool unwrap_zip(std::FILE*source,const std::string&root,const std::atomic<bool>&
 bool install_archive(std::FILE*source,const std::string&data_root,const std::string&title,
                      const std::atomic<bool>&cancelled,Installed&out,std::string&error,
                      ArchiveProgress*progress,const std::string&version,bool local) {
-    if(install_direct(source,data_root,title,cancelled,out,error,progress,version,local))return true;
-    if(cancelled.load()||error!="Expected exactly one complete D-Mod")return false;
+    if(!source||cancelled.load()||std::fseek(source,0,SEEK_SET)!=0){error="Archive unavailable or cancelled";return false;}
+    // Identify a ZIP by its content, not an extension or a failed tar read.
+    // The only supported ZIP use is a single traditional D-Mod container.
+    const int fd=fileno(source);
+    unsigned char magic[4]={};
+    const auto n=read(fd,magic,sizeof(magic));
+    if(lseek(fd,0,SEEK_SET)<0){error="Cannot rewind D-Mod archive";return false;}
+    if(n<0){error="Cannot read D-Mod archive";return false;}
+    const bool zip=n==4&&magic[0]=='P'&&magic[1]=='K'&&
+        ((magic[2]==3&&magic[3]==4)||(magic[2]==5&&magic[3]==6)||(magic[2]==7&&magic[3]==8));
+    if(!zip)return install_direct(source,data_root,title,cancelled,out,error,progress,version,local);
     WrappedArchive inner;
+    error="ZIP must contain one .dmod or .tar.bz2 archive";
     if(!unwrap_zip(source,data_root,cancelled,inner,error,progress))return false;
-    // No recursion: the inner file must itself be a complete supported archive.
+    // No recursion: only a bzip2-compressed tar can be the inner archive.
     return install_direct(inner.stream,data_root,local?inner.name:title,cancelled,out,error,progress,version,local);
 }
 }
