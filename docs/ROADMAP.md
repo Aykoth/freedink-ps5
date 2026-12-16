@@ -28,9 +28,9 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
    - The user-approved offline archive deletion confirmation passed all seven
      hardware checks on the corrected native build. Only the original archive
      is removed; the installed mod and its independent saves remain intact.
-   - Installed D-Mod management is implemented; Lyna reinstallation succeeded
-     on PS5. Host tests confirmed uninstall/reinstall save preservation and
-     safe file handling. Hardware save recovery and final wording checks remain.
+   - Installed D-Mod management validated on PS5, including Lyna
+     reinstallation, consistent D-Mod wording, cancellation and save retention.
+     Host tests confirmed safe file handling and save preservation.
    - Catalog search/sort is explicitly out of scope for RC3 (controller input
      usability); broad D-Mod compatibility (including True Color and custom
      key bindings) is deferred to RC4.
@@ -46,7 +46,7 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 - [x] Online/offline installation and ZIP container policy; successful install UI,
   safe archive deletion, and Play Now (7/7 hardware checks).
 - [x] Pinned public CA bundle and live HTTPS catalog host tests.
-- [ ] Safe installed D-Mod management preserving saves.
+- [x] Safe installed D-Mod management preserving saves; hardware checks passed.
 - Catalog search and sorting excluded from RC3 at the player's request.
 - [ ] Setup and native executable support for selected internal, USB and extended
   storage; verify real mounts and no silent fallback.
@@ -56,7 +56,9 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 
 The archive-cleanup hardware milestone uses executable built from c4af9bf,
 SHA-256 e6abacfeff78c255a8a951a1ddf6cb27b98a182c3b8a02df152a0923a5844641.
-The launch and deletion workflow is validated on the current PS5; remaining
+The D-Mod management milestone uses executable built from 77a458d,
+SHA-256 7b1f93da4866c5b391244eaabd730a2a8cd5a4455341f034d1a32eee787c4f93.
+The launch, deletion and management workflows are validated on the current PS5; remaining
 distribution paths and broad D-Mod compatibility are not yet validated.
 
 Suggested implementation order is provisional; validate each feature against the frozen RC2 baseline. Keep original 1.08 support and do not distribute proprietary assets or personal artwork. Use a separate RC3 branch; preserve the validated RC2 tag and release preparation branch.
