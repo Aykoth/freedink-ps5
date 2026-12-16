@@ -1,11 +1,25 @@
-# FreeDink PS5 Setup prototype
+# FreeDink PS5 Setup — RC2
 
-Linux development prototype; requires Python 3 and PyQt6, a prepared PS5 SDK, patched reference tooling and authorized artwork. Run `python3 setup_gui/gui.py` from the source tree. The backend can also run directly with `python3 setup_gui/backend.py --help`.
+Setup builds a native PS5 application using your own Dink Smallwood data and artwork. HD is recommended; classic 1.08 is retained as a compatibility target. No campaign or personal artwork is supplied.
 
-The worker compiles and packages in a temporary directory beneath the selected output, and refuses existing PPSA89215 output. Original campaign assets are supplied separately. No console deployment, dependency downloads, Windows WSL import or FFPKG generation is implemented yet.
+## Host requirements
 
-Validation: offscreen GUI initialization passed; direct worker built and packaged RC1 on the prepared Ubuntu host in 37.41 seconds, with byte-identical eboot.bin. Interactive GUI workflow, fresh-host bootstrap, Windows Setup and AppImage packaging remain untested.
+- Windows x86-64: use the EXE; WSL 2 must be available and enabled. The tested installer includes a builder root filesystem and imports it when needed.
+- Linux x86-64: use the AppImage on a compatible Linux system with Python 3.14. Qt and Pillow are bundled; the Python interpreter is not. Run `chmod +x FreeDink-PS5-Setup*.AppImage` before launching. If FUSE is unavailable, use `--appimage-extract-and-run`.
+- Internet access for dependency provisioning where required, sufficient free disk space, and a PS5 already configured for native homebrew with ShadowMountPlus.
 
-## Linux AppImage prototype
+## Build and deploy
 
-Run `bash setup_gui/make_appimage.sh` with appimagetool available at build/appimage-tools/appimagetool (or set APPIMAGETOOL). The packager exports committed source only. Like the reference launcher, this initial AppImage uses host Python 3 and PyQt6; it does not bundle a Python runtime, SDK, native reference tools or game assets. On Ubuntu install python3 and python3-pyqt6. Select prepared SDK, reference and artwork paths in the GUI. Use --appimage-extract-and-run if FUSE is unavailable. This is not yet a standalone dependency installer.
+1. Select the campaign `dink` directory containing `dink.ini`, graphics, story and map data. Do not mix editions.
+2. Select your own icon and background images (PNG, JPEG or WebP). Setup converts these to PS5 artwork formats.
+3. Select a dedicated local output directory and build. The default compressed asset archive is extracted by the game on first launch.
+4. Close FreeDink on the PS5 and back up saves. Start ftpsrv, enter the console address and port, and connect using Setup. Internal SSD deployment is supported; external storage is not validated.
+5. Transfer the generated package using Setup or follow the manual console installation guide. Mount the application with ShadowMountPlus and launch it.
+
+The output contains `homebrew/PPSA89215` and `freedink`, with verification references kept locally. The console uses `/data/homebrew/PPSA89215` and `/data/freedink`; saves remain under `/data/freedink/dink/saves`. Do not overwrite an existing campaign with a different asset edition. Setup rejects conflicting managed asset sets; back up saves before arranging a clean edition change.
+
+## Validation and limitations
+
+Both installer workers completed end-to-end HD builds and produced identical native executables. The final executable passed nine console regression tests. Extended HD gameplay reached the purple Bonkas dungeon without reported gameplay or audio breakage. Fresh-host coverage, full campaign completion and D-Mod compatibility are not certified.
+
+For Linux development, run `python3 setup_gui/gui.py` with PyQt6 and Pillow installed. See `make_appimage.sh` for the committed-source packaging process. The Windows packaging source is being integrated separately before publication.
