@@ -36,5 +36,10 @@ extern void check_midi();
 extern void bgm_init(void);
 extern void bgm_quit(void);
 extern void loopmidi(int loop_midi);
+#ifdef FREEDINK_HD_INTERFACE
+// The D-Mod's Dink.ini title track is held until its first visible menu.
+extern void ps5_dmod_ini_music(char *name);
+extern void ps5_dmod_ini_music_tick();
+#endif
 
 #endif

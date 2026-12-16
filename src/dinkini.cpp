@@ -152,7 +152,11 @@ void pre_figure_out(char* line, bool playmidi)
     {
       char* midi_filename = ev[1];
       if (playmidi)
+#ifdef FREEDINK_HD_INTERFACE
+        ps5_dmod_ini_music(midi_filename);
+#else
 	PlayMidi(midi_filename);
+#endif
     }
 
   // LOAD_SEQUENCE_NOW  path  seq  BLACK

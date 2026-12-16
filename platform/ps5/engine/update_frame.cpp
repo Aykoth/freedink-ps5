@@ -60,6 +60,8 @@
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_title.h"
 #include "hd_controller.h"
+#include "ps5_menu_pointer.h"
+#include "brain.h"
 #include "paths.h"
 #include "dinkc.h"
 static void hd_pause_audio_tick() {
@@ -397,11 +399,30 @@ void updateFrame() {
 		if (spr[h].brain == 13) {
 #ifdef FREEDINK_HD_INTERFACE
             if (!hd_title_input(h)) {
-                if (h==1 && mode==1 && hd_base_campaign() && !game_choice.active) {
-                    sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
-                    hd_cross_pressed=false;
-                }
-                mouse_brain(h);
+                if (h==1 && mode==1 && !game_choice.active) {
+                    // A D-Mod retains its custom scripted title and cursor.
+                    // Unlike player walking, free menu motion must not depend
+                    // on previous direction/mx/my or gameplay hardness.
+                    if (!hd_base_campaign() && !spr[h].move_active) {
+                        const auto next=ps5_menu_pointer_step(spr[h].x,spr[h].y,spr[h].speed,
+                            sjoy.left,sjoy.right,sjoy.up,sjoy.down);
+                        if(next.direction)changedir(next.direction,h,spr[h].base_walk);
+                        spr[h].x=next.x;spr[h].y=next.y;
+                        spr[h].moveman=0;
+                        // Reuse the original DinkC click callback path without
+                        // running legacy walking movement a second time.
+                        const auto left=sjoy.left,right=sjoy.right,up=sjoy.up,down=sjoy.down;
+                        sjoy.left=sjoy.right=sjoy.up=sjoy.down=0;
+                        sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
+                        hd_cross_pressed=false;
+                        mouse_brain(h);
+                        sjoy.left=left;sjoy.right=right;sjoy.up=up;sjoy.down=down;
+                    } else {
+                        sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
+                        hd_cross_pressed=false;
+                        mouse_brain(h);
+                    }
+                } else mouse_brain(h);
             }
 #else
             mouse_brain(h);
@@ -443,6 +464,9 @@ void updateFrame() {
 	} /* for 0->max_s */
 	
 	apply_mode();
+#ifdef FREEDINK_HD_INTERFACE
+    ps5_dmod_ini_music_tick();
+#endif
 
 	/* Screen transition? */
 	if (spr[1].active && spr[1].brain == 1) {
