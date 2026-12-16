@@ -32,11 +32,6 @@
 #include "gfx_fonts.h"
 #include "input.h"
 #include "sfx.h"
-#ifdef FREEDINK_HD_INTERFACE
-#include "paths.h"
-#include "dinkc.h"
-extern bool hd_circle_pressed;
-#endif
 
 struct game_choice_struct game_choice;
 
@@ -73,32 +68,6 @@ void game_choice_logic() {
 	if (!game_choice.active)
 		return;
 
-#ifdef FREEDINK_HD_INTERFACE
-    // Only known base-campaign choices; preserve arbitrary D-Mod scripts.
-    if(hd_circle_pressed && paths_getdmoddir() &&
-       !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
-       game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
-       rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
-       !game_choice.buffer[0]) {
-        const char *name=rinfo[game_choice.script]->name;
-        int cancel=0;
-        if((!SDL_strcasecmp(name,"start-2") || !SDL_strcasecmp(name,"escape")) &&
-           game_choice.last==11 && !SDL_strcasecmp(game_choice.line[11],"Nevermind") &&
-           game_choice.line_return[11]==11) cancel=11;
-        else if(!SDL_strcasecmp(name,"escape") && game_choice.last==6 &&
-                !SDL_strcasecmp(game_choice.line[5],"Continue") &&
-                game_choice.line_return[5]==5) cancel=5;
-        if(cancel) {
-            hd_circle_pressed=false;
-            int script=game_choice.script;
-            game_choice_stop();
-            *presult=game_choice.line_return[cancel];
-            SoundPlayEffect(17,22050,0,0,0);
-            run_script(script);
-            return;
-        }
-    }
-#endif
 	int talk_hold = game_choice.cur;
 	if (sjoy.rightd)
 		game_choice.cur++;

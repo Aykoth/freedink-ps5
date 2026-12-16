@@ -11,6 +11,7 @@
 
 void hd_title_click();
 extern bool hd_circle_pressed;
+extern bool hd_any_button_pressed;
 int hd_latest_save();
 
 namespace {
@@ -142,8 +143,12 @@ bool hd_title_input(int cursor) {
         return true;
     }
     if(about_open) {
-        if(hd_circle_pressed || sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_MENU]) {
-            sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
+        bool pressed=hd_any_button_pressed || sjoy.upd || sjoy.downd || sjoy.leftd || sjoy.rightd;
+        for(int a=ACTION_FIRST;a<ACTION_LAST;++a) pressed=pressed || sjoy.button[a];
+        if(pressed) {
+            for(int a=ACTION_FIRST;a<ACTION_LAST;++a) sjoy.button[a]=0;
+            hd_circle_pressed=false; hd_any_button_pressed=false;
+            sjoy.upd=sjoy.downd=sjoy.leftd=sjoy.rightd=0;
             about_open=false; hd_title_click();
         }
         return true;
@@ -234,7 +239,9 @@ bool hd_title_render(SDL_Surface *target) {
             int w=about_font.text(lines[i]);
             if(w>0 && w<510) about_font.text(lines[i],frame,(640-w)/2,92+i*32);
         }
-        draw_back(true);
+        const char *hint="Press any button to close";
+        int w=about_font.text(hint);
+        about_font.text(hint,frame,(640-w)/2,355);
 
     }
     if(options_open && about_panel) {
