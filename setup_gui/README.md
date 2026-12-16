@@ -6,11 +6,11 @@ Setup builds a native PS5 application using your own Dink Smallwood data and art
 
 This feature is available in the development sources. The published RC2 installers still expect the `dink` directory.
 
-Select the installation folder containing `dink`, `interface` and `audio`. Setup uses the campaign under `dink` and offers **Include HD interface files** when it recognizes the HD campaign and finds supported files. The option starts unchecked and resets on source changes. Select `dink` directly for a campaign-only build. Setup never scans the parent of a selected campaign.
+Select the installation folder containing `dink`, `interface` and `audio`. Setup uses the campaign under `dink` and offers **Include HD interface files** when it recognizes the HD campaign and finds supported files. The option is selected automatically when compatible HD resources are detected; you can disable it for a campaign-only build. Select `dink` directly for a campaign-only build. Setup never scans the parent of a selected campaign.
 
-The optional import accepts up to 18 named files from the [resource list](hd_resources.py). It checks the packed texture and font containers and WAV audio, then stages the original files under `freedink/hd`. Missing optional files are skipped. Invalid selected files stop the build. Advertising, installers, D-Mod folders and personal files outside the campaign are excluded. The campaign ZIP, asset identity and save directory stay separate.
+The optional import accepts up to 22 named files from the [resource list](hd_resources.py). It checks the packed texture and font containers and WAV audio, then stages the original files under `freedink/hd`. Missing optional files are skipped. Invalid selected files stop the build. Advertising, installers, D-Mod folders and personal files outside the campaign are excluded. The campaign ZIP, asset identity and save directory stay separate.
 
-This step prepares resources for future rendering and playback. The in-game UI is unchanged. To test locally without building a PS5 executable or contacting a console, run this from the repository root with a new output directory.
+This enables the HD interface, campaign selector and online D-Mod features. To test locally without building a PS5 executable or contacting a console, run this from the repository root with a new output directory.
 
 ```sh
 python3 setup_gui/assets.py "/path/to/DinkSmallwoodHD" "/path/to/output/freedink" --hd-interface
@@ -18,18 +18,18 @@ python3 setup_gui/assets.py "/path/to/DinkSmallwoodHD" "/path/to/output/freedink
 
 The same option is available in `setup_gui/workflow.py`. The RC2 packaging scripts remain pinned to their released sources.
 
-## RC2 host requirements
+## RC3 host requirements
 
 - Windows x86-64: use the EXE; WSL 2 must be available and enabled. The [online installer](windows/README.md) requires the x64 Visual C++ runtime and downloads a verified builder image on the first build.
 - Linux x86-64: use the AppImage on a compatible Linux system with Python 3.14. Qt and Pillow are bundled; the Python interpreter is not. Run `chmod +x FreeDink-PS5-Setup*.AppImage` before launching. If FUSE is unavailable, use `--appimage-extract-and-run`.
 - Internet access for dependency provisioning where required, sufficient free disk space, and a PS5 already configured for native homebrew with ShadowMountPlus.
 
-## Build and deploy with RC2
+## Build and deploy with RC3
 
 1. Select the campaign `dink` directory containing `dink.ini`, graphics, story and map data. Do not mix editions.
 2. Select your own icon and background images (PNG, JPEG or WebP). Setup converts these to PS5 artwork formats.
 3. Select a dedicated local output directory and build. The default compressed asset archive is extracted by the game on first launch.
-4. Close FreeDink on the PS5 and back up saves. Start ftpsrv, enter the console address and port, and connect using Setup. Internal SSD deployment is supported; external storage is not validated.
+4. Close FreeDink on the PS5 and back up saves. Start ftpsrv, enter the console address and port, and connect using Setup. Internal SSD, M.2 and USB0 deployment have passed hardware tests; USB1–7 are implemented but not individually tested.
 5. Transfer the generated package using Setup or follow the manual console installation guide. Mount the application with ShadowMountPlus and launch it.
 
 The output contains `homebrew/PPSA89215` and `freedink`, with verification references kept locally. The console uses `/data/homebrew/PPSA89215` and `/data/freedink`; saves remain under `/data/freedink/dink/saves`. Do not overwrite an existing campaign with a different asset edition. Setup rejects conflicting managed asset sets; back up saves before arranging a clean edition change.
@@ -100,3 +100,7 @@ manifest. Existing installs are never overwritten, save files and runtime
 state are excluded, and unsupported archives are rejected. This is a
 host development tool, not yet a replacement for the in-game browser.
 No D-Mod assets or personal artwork are included.
+
+## Application format
+
+Select Directory (default) or FFPKG independently of the storage selector. FFPKG places `PPSA89215.ffpkg` at the selected mount root, with game data in the same `freedink` directory used by directory installs. Setup bundles UFS2Tool and provisions .NET 10 from Microsoft when needed, verifying the download and caching the private runtime. Windows provisioning includes ICU. The CLI accepts `--format directory` or `--format ffpkg`.

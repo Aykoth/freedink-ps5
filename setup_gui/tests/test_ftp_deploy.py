@@ -70,6 +70,39 @@ def build_fixture(root, tag=b"original", compress=False):
     return output,result
 
 class DeployTests(unittest.TestCase):
+    def test_ffpkg_storage_and_retry(self):
+        for target in ("/data", "/mnt/ext1", "/mnt/usb0", "/mnt/usb7"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
+                output, _ = build_fixture(tmp)
+                for name in d.APP_FILES:
+                    p = output / d.APP / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(b"application")
+                (output / "PPSA89215.ffpkg").write_bytes(b"fixture image")
+                verification = output / ".verification"
+                verification.mkdir()
+                (verification / "storage.txt").write_text(target + "\n")
+                (verification / "eboot.elf").write_bytes(("FreeDink data root: " + target + "/freedink\n").encode())
+                plan = d.plan(output)
+                self.assertEqual(plan[-1][1], "PPSA89215.ffpkg")
+                self.assertFalse(any(r.startswith(d.APP + "/") for _, r, _ in plan))
+                ftp = FakeFTP(True)
+                ftp.files[target + "/freedink/dink/save1.dat"] = b"external save"
+                ftp.files[target + "/freedink/dink/map.dat"] = b"original"
+                old = dict(ftp.files)
+                with patch.object(d, "FTP", return_value=ftp):
+                    with self.assertRaises(OSError):
+                        d.deploy(output, "fixture", storage=target)
+                    self.assertEqual(ftp.files, old)
+                    ftp.fail = False
+                    d.deploy(output, "fixture", storage=target)
+                    d.deploy(output, "fixture", storage=target)
+                self.assertEqual(ftp.files[target + "/PPSA89215.ffpkg"], b"fixture image")
+                self.assertEqual(ftp.files[target + "/freedink/dink/new.dat"], b"new")
+                self.assertFalse(any(p.startswith(target + "/homebrew/") for p in ftp.files))
+                for path, data in old.items():
+                    self.assertEqual(ftp.files[path], data)
+
     def test_preserve_and_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             output,plan=build_fixture(tmp)

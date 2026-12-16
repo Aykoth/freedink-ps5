@@ -67,7 +67,7 @@ class Setup(QWidget):
             group.addLayout(row)
             group.addWidget(QLabel(helper))
             if key == "assets":
-                self.hd_interface = QCheckBox("Include HD interface files (experimental)")
+                self.hd_interface = QCheckBox("Enable HD interface and D-Mod features (recommended)")
                 self.hd_interface.setEnabled(False)
                 self.hd_status = QLabel("Optional files are staged for RC3. The in-game interface is unchanged.")
                 self.hd_status.setWordWrap(True)
@@ -129,6 +129,10 @@ class Setup(QWidget):
         self.ftp_test.clicked.connect(self.test_ftp)
         storage.addWidget(self.ftp_test, 1)
         ftp_form.addRow(storage)
+        self.app_format = QComboBox()
+        self.app_format.addItem("Directory installation", "directory")
+        self.app_format.addItem("FFPKG installation", "ffpkg")
+        ftp_form.addRow("Application format", self.app_format)
         ftp_form.addRow(self.auto_ftp)
         note = QLabel("Build and transfer use the selected storage. Connect the device and close FreeDink before deploying. Existing saves are not migrated.")
         note.setWordWrap(True)
@@ -205,9 +209,10 @@ class Setup(QWidget):
             return
         self.hd_interface.setEnabled(bool(found))
         if found:
+            self.hd_interface.setChecked(True)
             self.hd_status.setText(
                 f"Found {len(found)} of {len(hd_resources.FILES)} HD interface files. "
-                "Staging these files does not change the in-game interface yet.")
+                "HD interface and D-Mod features are available.")
         else:
             self.hd_interface.setChecked(False)
             self.hd_status.setText("Campaign only. No supported HD interface files detected.")
@@ -222,7 +227,7 @@ class Setup(QWidget):
             label.show()
             label.setPixmap(pix.scaled(220, 76, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     def busy(self, value):
-        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
+        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.app_format, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
         self.auto_ftp.setEnabled(not value)
         if value:
@@ -244,7 +249,7 @@ class Setup(QWidget):
             return
         if warnings and QMessageBox.question(self, "Missing sound data assets", "\n".join(warnings)+"\nBuild anyway?") != QMessageBox.StandardButton.Yes:
             return
-        args = ["-u", str(Path(__file__).with_name("workflow.py")), "--storage", self.storage.currentData()]
+        args = ["-u", str(Path(__file__).with_name("workflow.py")), "--storage", self.storage.currentData(), "--format", self.app_format.currentData()]
         for key, field in self.fields.items():
             args += ["--"+key, field.text()]
         if self.hd_interface.isChecked():

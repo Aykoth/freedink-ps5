@@ -34,6 +34,8 @@ def plan(output):
             raise ValueError("Protected or invalid path: " + rel)
         if rel.startswith(APP+"/") and rel[len(APP)+1:] in APP_FILES:
             result.append((p,rel,False))
+        elif rel == "PPSA89215.ffpkg":
+            result.append((p,rel,False))
         elif rel.startswith("freedink/"):
             name = rel[len("freedink/"):]
             if name in {"freedink-assets.zip","LiberationSans-Regular.ttf","ca-certificates.crt",NAME} or name.startswith(("timidity/","licenses/","dink/")):
@@ -49,6 +51,9 @@ def plan(output):
         raise ValueError("Incomplete application")
     # Publish the identity before campaign files, so interrupted publishing is
     # bound to the same asset set. eboot.bin remains last.
+    if any(r == "PPSA89215.ffpkg" for _,r,_ in result):
+        result = [(p,r,k) for p,r,k in result if not r.startswith(APP+"/")]
+        return sorted(result, key=lambda x: (x[1] != "freedink/"+NAME, x[1] == "PPSA89215.ffpkg", x[1]))
     return sorted(result,key=lambda x: (x[1] != "freedink/"+NAME,
                                         x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
 
@@ -247,6 +252,8 @@ def matches(ftp, remote, local, reference=None):
     if reference is not None:
         received=io.BytesIO()
         ftp.retrbinary("RETR "+remote,received.write)
+        if hashlib.sha256(received.getvalue()).digest() == hashlib.sha256(local.read_bytes()).digest():
+            return True
         try:
             verify(received.getvalue(),reference.read_bytes())
         except (ValueError, IOError):
@@ -279,6 +286,8 @@ def deploy(output,host,port=2121,storage=DEFAULT):
         ftp.connect(host,port,timeout=30)
         ftp.login()
         check_mount(ftp, storage)
+        total = sum(local.stat().st_size for local, _, _ in files)
+        print(f"Storage capacity cannot be verified via FTP; ensure {total / (1024**2):.1f} MiB of free space for staged files on {storage}, plus extraction space.", flush=True)
         guard_campaign(ftp, output, files, storage)
         try:
             for local,rel,preserve in files:
