@@ -2,6 +2,7 @@
 // Reader for the single-level RGBA textures and bitmap fonts staged by Setup.
 #include "hd_resources.h"
 #include <zlib.h>
+#include "SDL_image.h"
 
 namespace hd {
 namespace {
@@ -79,9 +80,55 @@ SDL_Surface *rgba(const Uint8 *p, unsigned n) {
 }
 }
 
+// JPEG-backed title background. Restrict dimensions before invoking the decoder.
+static SDL_Surface *jpeg(const Uint8 *p, unsigned n) {
+    if (n < 128 || SDL_memcmp(p, "RTTXTR\0", 8) ||
+        u32(p+16) != 20000000 || u32(p+32) != 1 ||
+        u32(p+108) != n-124 || u32(p+112) != 0) return nullptr;
+    unsigned h=u32(p+8), w=u32(p+12), oh=u32(p+20), ow=u32(p+24);
+    if (!ow || !oh || ow>w || oh>h || w>2048 || h>2048 ||
+        u32(p+100)!=h || u32(p+104)!=w) return nullptr;
+    // Read baseline JPEG frame dimensions without allocating decoded pixels.
+    unsigned i=126;
+    bool frame=false;
+    if (p[124]!=255 || p[125]!=216) return nullptr;
+    while (i+4<=n && p[i]==255) {
+        while (i<n && p[i]==255) ++i;
+        if (i>=n) return nullptr;
+        unsigned marker=p[i++];
+        if (marker==218 || marker==217 || i+2>n) break;
+        unsigned len=(unsigned(p[i])<<8)|p[i+1];
+        if (len<2 || len>n-i) return nullptr;
+        if (marker==192 || marker==194) {
+            if (len<8 || ((unsigned(p[i+3])<<8)|p[i+4])!=h ||
+                ((unsigned(p[i+5])<<8)|p[i+6])!=w) return nullptr;
+            frame=true; break;
+        }
+        i+=len;
+    }
+    if (!frame) return nullptr;
+    SDL_RWops *rw=SDL_RWFromConstMem(p+124,n-124);
+    if (!rw) return nullptr;
+    SDL_Surface *decoded=IMG_LoadJPG_RW(rw);
+    SDL_RWclose(rw);
+    if (!decoded) return nullptr;
+    SDL_Surface *out=nullptr;
+    if (decoded->w==int(w) && decoded->h==int(h)) {
+        out=SDL_CreateRGBSurfaceWithFormat(0,ow,oh,32,SDL_PIXELFORMAT_RGBA32);
+        SDL_Rect crop={0,0,int(ow),int(oh)};
+        if (out && SDL_BlitSurface(decoded,&crop,out,nullptr)<0) {
+            SDL_FreeSurface(out); out=nullptr;
+        }
+    }
+    SDL_FreeSurface(decoded);
+    return out;
+}
+
 SDL_Surface *texture(const char *path) {
     Pack pack;
-    return pack.load(path) ? rgba(pack.bytes, pack.size) : nullptr;
+    if (!pack.load(path)) return nullptr;
+    return pack.size>=124 && u32(pack.bytes+16)==20000000
+        ? jpeg(pack.bytes,pack.size) : rgba(pack.bytes,pack.size);
 }
 
 bool font(const char *path, Font &out) {
