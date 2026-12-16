@@ -14,6 +14,7 @@ list(FILTER ALL_SRC EXCLUDE REGEX "[^/]*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_
 
 option(FREEDINK_NATIVE_PS5 "Build native PS5 application" OFF)
 option(FREEDINK_HD_INTERFACE "Enable experimental HD pause interface" OFF)
+option(FREEDINK_DMOD_SELECTOR "Enable experimental D-Mod startup selector" OFF)
 option(FREEDINK_HEART_TRACE "Enable bounded PS5 heart rendering diagnostics" OFF)
 if(FREEDINK_HEART_TRACE AND NOT FREEDINK_NATIVE_PS5)
     message(FATAL_ERROR "FREEDINK_HEART_TRACE requires FREEDINK_NATIVE_PS5")
@@ -38,6 +39,14 @@ endif()
 if(FREEDINK_HEART_TRACE)
     target_compile_definitions(freedink PRIVATE FREEDINK_HEART_TRACE=1)
 endif()
+if(FREEDINK_DMOD_SELECTOR)
+    if(NOT FREEDINK_NATIVE_PS5 OR NOT FREEDINK_HD_INTERFACE)
+        message(FATAL_ERROR "D-Mod selector requires native PS5 HD interface")
+    endif()
+    target_sources(freedink PRIVATE platform/ps5/online/dmod_store.cpp platform/ps5/online/dmod_selector.cpp)
+    target_compile_definitions(freedink PRIVATE FREEDINK_DMOD_SELECTOR=1)
+endif()
+
 
 target_include_directories(freedink PRIVATE
     ${CMAKE_SOURCE_DIR}

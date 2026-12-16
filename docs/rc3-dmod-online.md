@@ -82,3 +82,26 @@ Game assets, personal artwork and D-Mod packages remain user-provided or
 downloaded directly by the user from the original host. The catalog
 availability, mod compatibility and network behavior remain unvalidated
 on physical PS5.
+
+## First physical D-Mod test build (2026-12-16)
+
+Enable `FREEDINK_DMOD_SELECTOR=ON FREEDINK_HD_INTERFACE=ON` for the
+experimental native build. It discovers managed D-Mod manifests using the
+native directory enumeration API and validates nonempty core game files.
+When an installed D-Mod is present, the launch-time selector offers the
+original campaign and installed D-Mods before game-specific data and
+scripts are initialized. Existing remapped gameplay buttons are unaffected;
+physical Cross confirms and Circle returns to the original campaign.
+No full engine restart or online transfer is linked into this build.
+
+Mystery Island v1.01 was staged from the player's existing local 1.08
+installation and verified on their console (178 game files plus manifest).
+The original base campaign and saves were not replaced; the managed save
+scope is dmod-saves/installed/island. The build signed and the console's
+decrypted ELF was verified against the converted executable; hardware
+launch, gameplay and save isolation are pending user confirmation.
+
+The launch selector is deliberately a preliminary test path: to choose a
+different campaign, close and relaunch FreeDink. Native online browsing,
+transactional package extraction and a return-to-selector lifecycle still
+require implementation and hardware verification.

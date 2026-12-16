@@ -382,10 +382,20 @@ int App::main(int argc, char *argv[]) {
 							 log_getLastLog(), NULL);
 	return EXIT_FAILURE;
   }
+#ifdef FREEDINK_DMOD_SELECTOR
+  // Select before D-Mod-specific data, scripts or sounds are initialized.
+  // Explicit command-line --game still launches directly.
+  input_init();
+  if (!dinkgl && !SDL_strcmp(paths_getdmoddir(),BUILD_DATA_DIR "/dink")) {
+    extern void ps5_campaign_selector();
+    ps5_campaign_selector();
+  }
   g_dmod.load(paths_getdmoddir());
-  
+#else
+  g_dmod.load(paths_getdmoddir());
   /* Joystick */
   input_init();
+#endif
 
   /* SFX & BGM */
   sfx_init();

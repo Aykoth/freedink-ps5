@@ -90,6 +90,19 @@ bool Ps5SaveScope::configure(const char *data_root,const char *game_directory) {
         return true;
     }
 
+    // For the exact managed tree every component is opened NOFOLLOW.
+    // This also avoids relying on the PS5 libc realpath/lstat path for a
+    // layout whose identity is already fixed by its validated stable ID.
+    const std::string managed_prefix=root+"/dmods/";
+    if (begins(game,managed_prefix)) {
+        const std::string id=game.substr(managed_prefix.size());
+        if (managed_id(id)) {
+            const std::string dir=root+"/dmod-saves/installed/"+id;
+            if (!regular_directory(root,false) || !regular_directory(root+"/dmods",false) ||
+                !regular_directory(game,false) || dir.size()+80>=path_limit) return false;
+            root_=root;directory_=dir;return true;
+        }
+    }
     std::string canonical_root,canonical_game,canonical_base;
     if (!regular_directory(root,false) ||
         !real_directory(root.c_str(),canonical_root) ||

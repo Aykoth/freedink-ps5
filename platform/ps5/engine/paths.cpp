@@ -471,6 +471,23 @@ FILE *paths_savegame_fopen(int num, const char *mode)
   return fp;
 }
 
+#ifdef FREEDINK_DMOD_SELECTOR
+#include "../online/dmod_store.h"
+// Called before game-specific resources or scripts have been loaded.
+bool paths_select_managed_dmod(const std::string &id) {
+  dmod::Installed mod;
+  if (!dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
+  Ps5SaveScope scope;
+  if (!scope.configure(BUILD_DATA_DIR,mod.path.c_str())) return false;
+  char *dir=strdup(mod.path.c_str()), *name=strdup(id.c_str());
+  if (!dir || !name) {free(dir);free(name);return false;}
+  free(dmoddir);free(dmodname);dmoddir=dir;dmodname=name;
+  ps5_save_scope=scope;
+  log_info("Selected D-Mod directory '%s'; save scope '%s'",dmoddir,scope.directory().c_str());
+  return true;
+}
+#endif
+
 void paths_quit(void)
 {
   ps5_save_scope.clear();
