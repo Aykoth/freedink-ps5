@@ -89,7 +89,8 @@ bool hd_cross_pressed=false;
 bool hd_circle_pressed=false;
 bool hd_options_pressed=false;
 bool hd_any_button_pressed=false;
-static Uint32 hd_raw_held=0;
+uint32_t hd_physical_held=0;
+uint32_t hd_physical_pressed=0;
 static bool hd_keyboard_confirm_held=false;
 #endif
 void check_joystick()
@@ -159,14 +160,15 @@ void check_joystick()
     }
   
 #ifdef FREEDINK_HD_INTERFACE
-  const Uint32 pressed=raw & ~hd_raw_held;
+  const Uint32 pressed=raw & ~hd_physical_held;
+  hd_physical_pressed=pressed;
   const bool keyboard_confirm=input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL);
   hd_cross_pressed=(pressed & 1u) || (keyboard_confirm && !hd_keyboard_confirm_held);
   hd_circle_pressed=(pressed & (1u<<1))!=0;
   hd_options_pressed=(pressed & (1u<<6))!=0;
   hd_any_button_pressed=pressed!=0;
   hd_keyboard_confirm_held=keyboard_confirm;
-  hd_raw_held=raw;
+  hd_physical_held=raw;
 #endif
   if (input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL)) sjoy.joybit[ACTION_ATTACK] = 1;
   if (input_getscancodestate(SDL_SCANCODE_SPACE)) sjoy.joybit[ACTION_TALK] = 1;

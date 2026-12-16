@@ -25,6 +25,8 @@ int continue_slot=0;
 bool about_open=false, options_open=false, controller_open=false;
 int option_row=0, controller_row=0;
 bool controller_saved=true;
+HdGamepadCapture controller_capture;
+bool controller_rejected=false;
 const char *controller_actions[]={"Attack","Magic","Talk","Inventory","Map","Pause"};
 const char *controller_buttons[]={"Cross","Circle","Square","Triangle","Touchpad"};
 
@@ -114,31 +116,36 @@ bool prepare() {
     }
     return ready;
 }
-void draw_back(bool active) {
+void draw_back(bool active, int y=332, int h=48) {
     if(active) {
-        SDL_Rect highlight={85,332,470,48};
+        SDL_Rect highlight={100,y,440,h};
         SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
     }
+    const int labelw=about_font.text("Back");
+    int labelx=(640-labelw)/2;
     if(back_arrow) {
-        SDL_Rect arrow=SDL_Rect{273,335,42,42};
+        const int size=h-6;
+        const int x=(640-size-8-labelw)/2;
+        SDL_Rect arrow=SDL_Rect{x,y+3,size,size};
         SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
+        labelx=x+size+8;
     }
     SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
-    about_font.text("Back",frame,321,345);
+    about_font.text("Back",frame,labelx,y+(h-about_font.line)/2);
     SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
 }
 void draw_setting_row(int y, int h, bool active, const char *label, const char *value=nullptr) {
     if(active) {
-        SDL_Rect highlight={85,y,470,h};
+        SDL_Rect highlight={100,y,440,h};
         SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
     }
     SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
     int baseline=y+(h-about_font.line)/2;
     int w=about_font.text(label);
     if(value) {
-        about_font.text(label,frame,101,baseline);
+        about_font.text(label,frame,115,baseline);
         int vw=about_font.text(value);
-        about_font.text(value,frame,539-vw,baseline);
+        about_font.text(value,frame,525-vw,baseline);
     } else {
         about_font.text(label,frame,(640-w)/2,baseline);
     }
@@ -151,6 +158,7 @@ bool menu_back() {
 void consume_menu_edges() {
     for(int a=ACTION_FIRST;a<ACTION_LAST;++a) sjoy.button[a]=0;
     hd_cross_pressed=hd_circle_pressed=hd_options_pressed=hd_any_button_pressed=false;
+    hd_physical_pressed=0;
 }
 bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
@@ -161,23 +169,34 @@ bool hd_title_input(int cursor) {
     if(cursor!=1) return false;
     if(!title_bindings(actions) || !prepare()) {
         entered=false;about_open=false;options_open=false;controller_open=false;
+        controller_capture.cancel();
         volume_direction=0;return false;
     }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
     if(controller_open) {
+        if(controller_capture.active()) {
+            const auto result=controller_capture.update(hd_physical_held,hd_physical_pressed,
+                input_getscancodejustpressed(SDL_SCANCODE_ESCAPE));
+            if(result==HdCaptureResult::Rejected) controller_rejected=true;
+            if(result==HdCaptureResult::Assigned || result==HdCaptureResult::SaveFailed) {
+                controller_saved=result==HdCaptureResult::Assigned;
+                hd_title_click();
+            } else if(result==HdCaptureResult::Cancelled) hd_title_click();
+            // Capture owns all input: Circle is a valid binding, not Back.
+            consume_menu_edges();
+            return true;
+        }
         if(sjoy.upd || sjoy.downd) {
             do {controller_row=(controller_row+(sjoy.downd?1:7))%8;}
-            while(controller_row==5); // Pause is reserved, not an editable row.
+            while(controller_row==5);
             hd_title_click();
         }
         if(menu_back() || (controller_row==7 && hd_cross_pressed)) {
             controller_open=false;option_row=2;hd_title_click();
-        } else if(controller_row<HD_CONTROLLER_ROWS) {
-            int direction=int(bool(sjoy.rightd))-int(bool(sjoy.leftd));
-            if(direction) {
-                controller_saved=hd_controller_change(controller_row,direction);
-                hd_title_click();
-            }
+        } else if(controller_row<HD_CONTROLLER_ROWS && hd_cross_pressed) {
+            controller_capture.begin(controller_row);
+            controller_rejected=false;
+            hd_title_click();
         } else if(controller_row==6 && hd_cross_pressed) {
             controller_saved=hd_controller_restore();
             hd_title_click();
@@ -217,6 +236,7 @@ bool hd_title_input(int cursor) {
             options_open=false; volume_direction=0; hd_title_click();
         } else if(option_row==2 && hd_cross_pressed) {
             controller_open=true;controller_row=0;controller_saved=true;
+            controller_capture.cancel();controller_rejected=false;
             volume_direction=0;hd_title_click();
         }
         consume_menu_edges();
@@ -327,19 +347,33 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
-        int w=about_font.text("Controller Settings");
-        about_font.text("Controller Settings",frame,(640-w)/2,84);
+        int w=about_font.text("Gamepad options");
+        about_font.text("Gamepad options",frame,(640-w)/2,84);
         for(int i=0;i<HD_CONTROLLER_ROWS;++i) {
-            char label[48];
-            SDL_snprintf(label,sizeof(label),"< %s >",controller_buttons[hd_controller_button(i)]);
-            draw_setting_row(112+i*30,28,controller_row==i,controller_actions[i],label);
+            const char *label=controller_capture.row==i?"Press a button...":
+                controller_buttons[hd_controller_button(i)];
+            draw_setting_row(109+i*27,26,controller_row==i,controller_actions[i],label);
         }
-        draw_setting_row(262,28,false,controller_actions[5],"Options (reserved)");
-        draw_setting_row(297,31,controller_row==6,"Restore Defaults");
-        draw_back(controller_row==7);
-        const char *hint=controller_saved?"Left / Right to swap":"Could not save settings";
+        draw_setting_row(244,26,false,controller_actions[5],"Options (reserved)");
+        draw_setting_row(274,29,controller_row==6,"Restore Defaults");
+        draw_back(controller_row==7,305,36);
+        char prompt[80];
+        const char *hint=controller_saved?"Cross to change - Circle to go back":"Could not save settings";
+        if(controller_capture.active()) {
+            if(controller_rejected) hint="Use Cross, Circle, Square, Triangle or Touchpad";
+            else if(controller_capture.waiting_release) hint="Release button, then press a new one";
+            else {
+                SDL_snprintf(prompt,sizeof(prompt),"Press a button for %s",controller_actions[controller_capture.row]);
+                hint=prompt;
+            }
+        }
         w=about_font.text(hint);
-        about_font.text(hint,frame,(640-w)/2,389);
+        about_font.text(hint,frame,(640-w)/2,347);
+        if(controller_capture.active()) {
+            hint="Options to cancel";
+            w=about_font.text(hint);
+            about_font.text(hint,frame,(640-w)/2,370);
+        }
     } else if(options_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
@@ -352,8 +386,8 @@ bool hd_title_render(SDL_Surface *target) {
                 (i==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
             draw_setting_row(126+i*51,46,option_row==i,label);
         }
-        draw_setting_row(228,46,option_row==2,"Controller");
-        draw_back(option_row==3);
+        draw_setting_row(228,46,option_row==2,"Gamepad options");
+        draw_back(option_row==3,323,44);
         const char *status=settings_saved?
             (option_row<2?"Left / Right to adjust":""): "Could not save settings";
         w=about_font.text(status);

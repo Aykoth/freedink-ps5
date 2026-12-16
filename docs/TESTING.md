@@ -94,7 +94,7 @@ RC2 source and the existing campaign save format.
 Host regression:
 `platform/ps5/tests/run-controller-settings.sh` uses an SDL virtual joystick
 and the native PS5 input, controller-profile and choice implementations.
-It covers collision-free swaps in both directions, wrapping, reserved controls,
+It covers direct physical button capture, collision-free swaps, reserved controls,
 the legacy pause mapper, write-error rollback, invalid profiles, restarting,
 old save bindings, D-pad/analog movement, physical Cross/Circle edges, native
 choice cancellation and D-Mod script mapping behavior. Run the existing
@@ -102,10 +102,17 @@ choice cancellation and D-Mod script mapping behavior. Run the existing
 
 Hardware checklist (pending):
 
-- In title Options, open Controller. Check the parchment, full-row selection
-  highlight, Back, Circle navigation and movement of the selection.
-- Swap Attack from Cross to Circle with Right; Magic should become Cross.
-  Swap Talk, Inventory, and Map, including the physical touchpad.
+- In title Options, open Gamepad options. Check the parchment, full-row
+  selection highlight, Back, Circle navigation and movement of the selection.
+- Restore Defaults, select Map and press Cross to open the prompt. Release
+  Cross and press Cross again. Map must become Cross and Attack must become
+  Touchpad, without duplicate assignments.
+- Select each other action with Cross and press a new physical button;
+  verify Circle can be assigned while capture is active. Left/Right must not
+  cycle assignments. Holding the opening Cross must not trigger a capture.
+- During capture, test unsupported buttons and simultaneous button presses
+  (no change), and Options to cancel (no change). Circle goes back when
+  capture is inactive.
 - Start or load a game. Confirm the selected gameplay mappings, reserved
   Options and both movement inputs work. Verify inventory uses physical Cross
   for selection and Circle to close, even if gameplay actions are swapped.

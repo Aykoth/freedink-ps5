@@ -120,11 +120,54 @@ bool hd_controller_assign(int raw, int action, const char *path) {
     return commit(next,path);
 }
 
-bool hd_controller_change(int row, int direction, const char *path) {
-    if (row<0 || row>=HD_CONTROLLER_ROWS || (direction!=1 && direction!=-1))
+bool hd_controller_assign_row(int row, int raw, const char *path) {
+    if (row<0 || row>=HD_CONTROLLER_ROWS || raw<0 || raw>=HD_CONTROLLER_ROWS)
         return false;
-    return hd_controller_assign((profile.button[row]+direction+HD_CONTROLLER_ROWS)%HD_CONTROLLER_ROWS,
-                                actions[row],path);
+    // The title UI is showing the profile, so swap the displayed assignments.
+    Profile next=profile;
+    const int old=next.button[row];
+    for (int i=0;i<HD_CONTROLLER_ROWS;++i)
+        if (next.button[i]==raw) {next.button[i]=old;break;}
+    next.button[row]=raw;
+    return commit(next,path);
+}
+
+void HdGamepadCapture::begin(int action_row) {
+    row=(action_row>=0 && action_row<HD_CONTROLLER_ROWS)?action_row:-1;
+    waiting_release=active();
+}
+
+void HdGamepadCapture::cancel() {
+    row=-1;
+    waiting_release=false;
+}
+
+HdCaptureResult HdGamepadCapture::update(uint32_t held, uint32_t pressed,
+                                        bool keyboard_cancel, const char *path) {
+    if (!active()) return HdCaptureResult::Waiting;
+    if (keyboard_cancel || (pressed & (1u<<6))) {
+        cancel();
+        return HdCaptureResult::Cancelled;
+    }
+    if (waiting_release) {
+        if (!held) waiting_release=false;
+        return HdCaptureResult::Waiting;
+    }
+    if (!pressed) return HdCaptureResult::Waiting;
+    // Accept exactly one new supported physical button. A chord, shoulder,
+    // or directional button is not a binding; wait until it is released.
+    const uint32_t allowed=(1u<<HD_CONTROLLER_ROWS)-1;
+    if ((held & ~allowed) || (pressed & ~allowed) ||
+        (held & (held-1)) || (pressed & (pressed-1))) {
+        waiting_release=true;
+        return HdCaptureResult::Rejected;
+    }
+    int raw=0;
+    while(raw<HD_CONTROLLER_ROWS && !(pressed & (1u<<raw))) ++raw;
+    if(raw==HD_CONTROLLER_ROWS) return HdCaptureResult::Rejected;
+    const bool ok=hd_controller_assign_row(row,raw,path);
+    cancel();
+    return ok?HdCaptureResult::Assigned:HdCaptureResult::SaveFailed;
 }
 
 bool hd_controller_restore(const char *path) {
