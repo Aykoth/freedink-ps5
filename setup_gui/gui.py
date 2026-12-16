@@ -93,7 +93,7 @@ class Setup(QWidget):
         self.auto_ftp.setToolTip("Internal SSD deployment only; close the game before transferring.")
         self.auto_ftp.setEnabled(True)
         self.ftp_host = QLineEdit()
-        self.ftp_host.setPlaceholderText("192.168.1.100")
+        self.ftp_host.setPlaceholderText("192.0.2.10")
         self.ftp_port = QSpinBox()
         self.ftp_port.setRange(1, 65535)
         self.ftp_port.setValue(2121)
