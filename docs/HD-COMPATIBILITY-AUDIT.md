@@ -181,3 +181,10 @@ The tester subsequently confirmed on PS5 that the restored save machine
 is displayed properly. Saving/loading behavior remains a separate gameplay
 validation item. All seven existing save files were hash-verified unchanged
 during the targeted repair.
+
+## RC2 hardware follow-up
+
+The tester confirmed that heart healing works and the DualSense touchpad
+map works as intended on PS5. These hardware validation items are closed
+for the tested HD build. Save-machine graphics are also confirmed; explicit
+save/load functional validation remains separate.
