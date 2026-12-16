@@ -20,7 +20,7 @@ def preflight(sdk, reference, artwork):
         if not path.is_file() or not path.stat().st_size:
             raise RuntimeError(f"Missing required file: {path}")
 
-def build(sdk, reference, artwork, output, jobs, build_env=None, verification=None, heart_trace=False):
+def build(sdk, reference, artwork, output, jobs, build_env=None, verification=None, heart_trace=False, hd_interface=False):
     sdk, reference, artwork, output = (Path(p).expanduser().resolve() for p in (sdk, reference, artwork, output))
     preflight(sdk, reference, artwork)
     if not 1 <= jobs <= 64:
@@ -35,7 +35,8 @@ def build(sdk, reference, artwork, output, jobs, build_env=None, verification=No
                    FREEDINK_BUILD_DIR=str(work / "build"), JOBS=str(jobs),
                    FREEDINK_ARTWORK=str(artwork), FREEDINK_EBOOT=str(work / "build/eboot.bin"),
                    FREEDINK_DIST_DIR=str(work / "dist"),
-                   FREEDINK_HEART_TRACE="ON" if heart_trace else "OFF")
+                   FREEDINK_HEART_TRACE="ON" if heart_trace else "OFF",
+                   FREEDINK_HD_INTERFACE="ON" if hd_interface else "OFF")
         print("STAGE 1/3: Compile, convert and sign", flush=True)
         subprocess.run(["bash", str(ROOT / "packaging/ps5/build-native.sh")], env=env, check=True)
         print("STAGE 2/3: Validate and package", flush=True)

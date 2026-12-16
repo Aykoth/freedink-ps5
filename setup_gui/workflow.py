@@ -37,7 +37,7 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         env = provision_llvm()
         build(provision_sdk(), provision_native(env, jobs),
               work / "artwork", result / "homebrew", jobs, build_env=env,
-              verification=result / ".verification", heart_trace=heart_trace)
+              verification=result / ".verification", heart_trace=heart_trace, hd_interface=hd_interface)
         if output.exists():
             if not owned():
                 raise FileExistsError(output)
