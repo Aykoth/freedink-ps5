@@ -10,6 +10,13 @@
 #include "SDL_mixer.h"
 #include "hd_settings.h"
 #include "hd_controller.h"
+#ifdef FREEDINK_DMOD_SELECTOR
+#include "../online/dmod_store.h"
+static std::vector<dmod::Installed> installed_mods;
+static std::string mod_status;
+static int mod_row=0, mod_top=0;
+extern bool ps5_request_campaign(const std::string &);
+#endif
 
 void hd_title_click();
 int hd_latest_save();
@@ -17,7 +24,8 @@ int hd_latest_save();
 namespace {
 const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about","main_but_options"};
-SDL_Surface *images[8]={};
+SDL_Surface *images[9]={};
+bool dmods_open=false;
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
@@ -36,8 +44,8 @@ Uint32 volume_repeat_at=0;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
 SDL_Surface *back_arrow=nullptr;
-SDL_Surface *glows[6]={};
-float scales[6]={1.15f,1.f,1.f,1.f,1.f,1.f};
+SDL_Surface *glows[7]={};
+float scales[7]={1.15f,1.f,1.f,1.f,1.f,1.f,1.f};
 Uint32 last_frame=0;
 
 // Cache a soft alpha-mask halo, rather than a rectangular highlight.
@@ -76,6 +84,34 @@ bool title_bindings(int *out) {
     }
     return out[0] && out[1] && out[2];
 }
+// Reflow the original HD lettering at its transparent inter-word gap.
+static SDL_Surface *stack_addon_label(SDL_Surface *src) {
+    if(!src || src->format->BytesPerPixel!=4 || SDL_LockSurface(src)<0) return nullptr;
+    int left=src->w,right=-1,top=src->h,bottom=-1;
+    std::vector<int> ink(src->w,0);
+    for(int y=0;y<src->h;++y) for(int x=0;x<src->w;++x) {
+        Uint8 r,g,b,a; SDL_GetRGBA(*(Uint32*)((Uint8*)src->pixels+y*src->pitch+x*4),src->format,&r,&g,&b,&a);
+        if(a>24) {++ink[x];left=SDL_min(left,x);right=SDL_max(right,x);top=SDL_min(top,y);bottom=SDL_max(bottom,y);}
+    }
+    SDL_UnlockSurface(src);
+    if(right<=left || bottom<=top) return nullptr;
+    int split=-1,best=0;
+    for(int x=left+(right-left)*35/100;x<left+(right-left)*70/100;) {
+        if(ink[x]) {++x;continue;} int start=x;while(x<right && !ink[x]) ++x;
+        if(x-start>best) {best=x-start;split=(start+x)/2;}
+    }
+    if(split<0) return nullptr;
+    SDL_Rect a={left,top,split-left,bottom-top+1},b={split,top,right-split+1,bottom-top+1};
+    while(a.w>1 && !ink[a.x+a.w-1]) --a.w;
+    while(b.w>1 && !ink[b.x]) {++b.x;--b.w;}
+    int w=SDL_max(a.w,b.w),gap=SDL_max(2,a.h/8);
+    SDL_Surface *out=SDL_CreateRGBSurfaceWithFormat(0,w,a.h+b.h+gap,32,SDL_PIXELFORMAT_RGBA32);
+    if(!out) return nullptr;
+    SDL_FillRect(out,nullptr,0);SDL_SetSurfaceBlendMode(src,SDL_BLENDMODE_NONE);
+    SDL_Rect da={(w-a.w)/2,0,a.w,a.h},db={(w-b.w)/2,a.h+gap,b.w,b.h};
+    SDL_BlitSurface(src,&a,out,&da);SDL_BlitSurface(src,&b,out,&db);
+    SDL_SetSurfaceBlendMode(src,SDL_BLENDMODE_BLEND);SDL_SetSurfaceBlendMode(out,SDL_BLENDMODE_BLEND);return out;
+}
 bool prepare() {
     if(attempted) return ready;
     attempted=true;
@@ -97,7 +133,13 @@ bool prepare() {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
         }
     }
-    if(ready) for(int i=0;i<6;++i) glows[i]=make_glow(images[i+2]);
+    if(ready) {
+        #ifdef FREEDINK_DMOD_SELECTOR
+        images[8]=hd::texture("/data/freedink/hd/interface/ipad/main_but_addon10.rttex");
+        if(auto *stacked=stack_addon_label(images[8])) {SDL_FreeSurface(images[8]);images[8]=stacked;}
+        #endif
+        for(int i=0;i<7;++i) if(images[i+2]) glows[i]=make_glow(images[i+2]);
+    }
     if(ready) {
         SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
         if(fire && fire->w==1024 && fire->h==1024) {
@@ -168,11 +210,23 @@ bool hd_title_input(int cursor) {
     int actions[3];
     if(cursor!=1) return false;
     if(!title_bindings(actions) || !prepare()) {
-        entered=false;about_open=false;options_open=false;controller_open=false;
+        entered=false;dmods_open=false;about_open=false;options_open=false;controller_open=false;
         controller_capture.cancel();
         volume_direction=0;return false;
     }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(dmods_open) {
+#ifdef FREEDINK_DMOD_SELECTOR
+        const int count=static_cast<int>(installed_mods.size())+1;
+        if(sjoy.upd || sjoy.downd) {mod_row=(mod_row+(sjoy.downd?1:count-1))%count;hd_title_click();}
+        if(mod_row<mod_top) mod_top=mod_row;
+        if(mod_row>=mod_top+5) mod_top=mod_row-4;
+        if(menu_back() || (hd_cross_pressed && mod_row==count-1)) {dmods_open=false;hd_title_click();}
+        else if(hd_cross_pressed) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch campaign";}
+#endif
+        consume_menu_edges();
+        return true;
+    }
     if(controller_open) {
         if(controller_capture.active()) {
             const auto result=controller_capture.update(hd_physical_held,hd_physical_pressed,
@@ -254,14 +308,15 @@ bool hd_title_input(int cursor) {
     }
     int previous=selected;
     // Follow visual order, not the legacy script/action indices.
-    static const int next[]={1,3,0,4,5,2};
-    static const int previous_button[]={2,0,5,1,3,4};
-    if(sjoy.leftd) { do {selected=previous_button[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)); }
-    if(sjoy.rightd) { do {selected=next[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)); }
+    static const int next[]={1,3,0,4,5,6,2};
+    static const int previous_button[]={2,0,6,1,3,4,5};
+    if(sjoy.leftd) { do {selected=previous_button[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)||(selected==6 && (!images[8] || !about_panel))); }
+    if(sjoy.rightd) { do {selected=next[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)||(selected==6 && (!images[8] || !about_panel))); }
     if(sjoy.upd || sjoy.downd) {
         if(selected==0) selected=about_panel?4:2;
         else if(selected==1) selected=about_panel?5:2;
-        else if(selected==3) selected=2;
+        else if(selected==3) selected=(images[8] && about_panel)?6:2;
+        else if(selected==6) selected=continue_slot?3:1;
         else if(selected==4) selected=0;
         else if(selected==5) selected=1;
         else selected=continue_slot?3:1;
@@ -270,7 +325,13 @@ bool hd_title_input(int cursor) {
     if(hd_cross_pressed) {
         hd_title_click();
         consume_menu_edges();
-        if(selected==5) {options_open=about_panel!=nullptr;controller_open=false;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
+        if(selected==6) {
+#ifdef FREEDINK_DMOD_SELECTOR
+            installed_mods.clear();mod_status.clear();mod_row=mod_top=0;
+            dmod::discover_installed("/data/freedink",installed_mods,mod_status);
+            dmods_open=true;
+#endif
+        } else if(selected==5) {options_open=about_panel!=nullptr;controller_open=false;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
             continue_slot=hd_latest_save();
             if(continue_slot && locate(actions[1],"CLICK")) {
                 run_script(actions[1]);
@@ -304,12 +365,21 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_BlitScaled(fire,nullptr,frame,&dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
-    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{456,390,81,40},{416,300,160,50},{64,385,139,50},{240,385,160,50}};
+    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{519,390,81,40},{416,300,160,50},{35,385,130,50},{188,385,130,50},{341,385,130,50}};
     Uint32 now=SDL_GetTicks();
     float delta=last_frame?SDL_min(now-last_frame,120u)/120.f:1.f;
     last_frame=now;
-    for(int i=0;i<6;++i) {
+    for(int i=0;i<7;++i) {
+        if(!images[i+2]) continue;
         SDL_Rect r=buttons[i];
+        if(!images[8]) {if(i==2) r={456,390,81,40}; if(i==5) r={240,385,160,50};}
+        if(images[8] && i>=2 && i!=3) {
+            const int center=r.x+r.w/2, cy=386;
+            const float ratio=float(images[i+2]->w)/images[i+2]->h;
+            r.h=SDL_min(i==6?64:42,int(130/ratio));r.w=int(r.h*ratio);
+            r.x=center-r.w/2;r.y=cy-r.h/2;
+        }
+        if(!(images[8] && i>=2 && i!=3)) r.y-=24;
         float goal=(!loading && i==selected)?1.15f:1.f;
         float change=0.15f*delta;
         scales[i]=scales[i]<goal?SDL_min(goal,scales[i]+change):SDL_max(goal,scales[i]-change);
@@ -325,6 +395,24 @@ bool hd_title_render(SDL_Surface *target) {
         bool ok=draw(i+2,r);
         SDL_SetSurfaceColorMod(images[i+2],255,255,255);
         if(!ok) return false;
+    }
+    if(dmods_open && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        draw_setting_row(85,40,false,"D-Mods");
+#ifdef FREEDINK_DMOD_SELECTOR
+        const int count=static_cast<int>(installed_mods.size())+1;
+        for(int i=mod_top;i<count && i<mod_top+5;++i) {
+            const int y=130+(i-mod_top)*40;
+            if(i==count-1) draw_back(i==mod_row,y,36);
+            else {
+                std::string label=installed_mods[i].title;
+                while(!label.empty() && about_font.text(label.c_str())>420) label.pop_back();
+                draw_setting_row(y,36,i==mod_row,label.c_str());
+            }
+        }
+        if(!mod_status.empty()) draw_setting_row(350,36,false,"Unable to load campaign");
+#endif
     }
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};

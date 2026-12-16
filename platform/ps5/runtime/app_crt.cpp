@@ -21,6 +21,7 @@ extern "C"
     void _init_env(void *process_parameters);
     int atexit(Destructor callback);
     [[noreturn]] void exit(int status);
+    int sceSystemServiceLoadExec(const char *path, const char **arguments);
     int application_main(int argc, char **argv, char **envp) __asm__("main");
 
     extern Initializer __preinit_array_start[] __attribute__((weak));
@@ -89,5 +90,11 @@ _start(void *process_parameters, Destructor loader_teardown)
     const int status = application_main(argc, argv, nullptr);
     fd_checkpoint("06 main returned\n");
     catchReturnFromMain(status);
-    exit(status);
+    // Native titles must ask the shell to close them after application cleanup.
+    fd_checkpoint("07 requesting native shell exit\n");
+    (void)sceSystemServiceLoadExec("exit", nullptr);
+    // A successful request may return before the shell finishes closing us.
+    // Do not enter the known-faulting libc exit path.
+    fd_checkpoint("08 shell exit request returned; waiting for closure\n");
+    for (;;) sleep(1);
 }

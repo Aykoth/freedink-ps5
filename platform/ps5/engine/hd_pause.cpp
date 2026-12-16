@@ -9,7 +9,7 @@ bool hd_pause_render(SDL_Surface *target) {
     // Only the initial, untitled escape menu. Other DinkC choices remain classic.
     const auto &c = game_choice;
     if (!target || target->w != 640 || target->h != 480 ||
-        !paths_getdmoddir() || SDL_strcmp(paths_getdmoddir(), "/data/freedink/dink") || !c.active || c.script <= 0 || c.script >= MAX_SCRIPTS ||
+        !paths_getdmoddir() || !c.active || c.script <= 0 || c.script >= MAX_SCRIPTS ||
         !rinfo[c.script] || !rinfo[c.script]->name ||
         SDL_strcasecmp(rinfo[c.script]->name, "escape") ||
         c.buffer[0] || c.newy != -5000 || c.last != 6 ||

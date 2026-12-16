@@ -47,6 +47,21 @@ extern "C" void fd_checkpoint(const char *);
 #include "input.h"
 #include "paths.h"
 #include "log.h"
+#ifdef FREEDINK_DMOD_SELECTOR
+#include "bgm.h"
+#include "game_engine.h"
+#include "gfx_sprites.h"
+#include "game_choice.h"
+#include "../online/dmod_store.h"
+static bool campaign_pending=false;
+static std::string campaign_id;
+bool ps5_request_campaign(const std::string &id) {
+    dmod::Installed mod;
+    if (!id.empty() && !dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
+    campaign_id=id;campaign_pending=true;return true;
+}
+extern bool paths_select_managed_dmod(const std::string &);
+#endif
 
 #ifdef __ANDROID__
 #include <string.h> /* strerror */
@@ -352,6 +367,39 @@ bool App::check_arg(int argc, char *argv[]) {
 
 /* freedink and freedinkedit's common init procedure. This procedure
    will also initialize each subsystem as needed (eg InitSound) */
+static void load_campaign_data(int opt_version,bool dinkini_playmidi) {
+  // D-Mod loading
+  // TODO: move to a separate D-Mod object
+  {
+	  /** localization (l10n) for this D-Mod's .mo (after options are parsed) */
+	  char* dmod_localedir = paths_dmodfile("l10n");
+	  log_info("localedir: %s", LOCALEDIR);
+	  log_info("localedir for dmod: %s", dmod_localedir);
+	  bindtextdomain(paths_getdmodname(), dmod_localedir);
+	  bind_textdomain_codeset(paths_getdmodname(), "UTF-8");
+	  free(dmod_localedir);
+
+	  int nb_idata = (opt_version >= 108) ? 1000 : 600;
+	  dinkini_init(nb_idata);
+
+	  live_screen_init();
+
+	  //dinks normal walk
+	  log_info("Loading batch...");
+	  load_batch(dinkini_playmidi);
+	  log_info(" done!");
+
+	  log_info("Loading hard...");
+	  load_hard();
+	  log_info(" done!");
+
+	  log_info("World data....");
+	  g_dmod.map.load();
+	  log_info(" done!");
+  }
+
+}
+
 int App::main(int argc, char *argv[]) {
   if (!check_arg(argc, argv))
     return EXIT_FAILURE;
@@ -383,14 +431,8 @@ int App::main(int argc, char *argv[]) {
 	return EXIT_FAILURE;
   }
 #ifdef FREEDINK_DMOD_SELECTOR
-  // Select before D-Mod-specific data, scripts or sounds are initialized.
-  // Explicit command-line --game still launches directly.
+  // Boot directly into the requested campaign; HD Add-on Quests handles switching.
   input_init();
-  { char msg[600]; snprintf(msg,sizeof(msg),"dmod: startup path=%s dinkgl=%d\n",paths_getdmoddir(),int(dinkgl)); fd_checkpoint(msg); }
-  if (!dinkgl && !SDL_strcmp(paths_getdmoddir(),BUILD_DATA_DIR "/dink")) {
-    extern void ps5_campaign_selector();
-    ps5_campaign_selector();
-  }
   g_dmod.load(paths_getdmoddir());
 #else
   g_dmod.load(paths_getdmoddir());
@@ -401,35 +443,7 @@ int App::main(int argc, char *argv[]) {
   /* SFX & BGM */
   sfx_init();
 
-  // D-Mod loading
-  // TODO: move to a separate D-Mod object
-  {
-	  /** localization (l10n) for this D-Mod's .mo (after options are parsed) */
-	  char* dmod_localedir = paths_dmodfile("l10n");
-	  log_info("localedir: %s", LOCALEDIR);
-	  log_info("localedir for dmod: %s", dmod_localedir);
-	  bindtextdomain(paths_getdmodname(), dmod_localedir);
-	  bind_textdomain_codeset(paths_getdmodname(), "UTF-8");
-	  free(dmod_localedir);
-
-	  int nb_idata = (opt_version >= 108) ? 1000 : 600;
-	  dinkini_init(nb_idata);
-	  
-	  live_screen_init();
-	  
-	  //dinks normal walk
-	  log_info("Loading batch...");
-	  load_batch(dinkini_playmidi);
-	  log_info(" done!");
-	  
-	  log_info("Loading hard...");
-	  load_hard();
-	  log_info(" done!");
-	  
-	  log_info("World data....");
-	  g_dmod.map.load();
-	  log_info(" done!");
-  }
+  load_campaign_data(opt_version,dinkini_playmidi);
 
   init();
 
@@ -466,6 +480,22 @@ void App::loop() {
 		   SDL_mixer but since we're using effects tricks to
 		   stream&resample sounds, we need to do this manually. */
 		sfx_cleanup_finished_channels();
+#ifdef FREEDINK_DMOD_SELECTOR
+        if(run && campaign_pending) {
+            campaign_pending=false;
+            fd_checkpoint("dmod: transition cleanup\n");
+            StopMidi();bgm_quit();game_choice_clear();game_quit();
+            sfx_quit();sprites_unload();
+            SDL_memset(seq,0,sizeof(seq));SDL_memset(GFX_k,0,sizeof(GFX_k));
+            dinkini_quit();g_dmod.unload();
+            if(!paths_select_managed_dmod(campaign_id)) {
+                log_error("Campaign selection failed; reloading current campaign");
+            }
+            g_dmod.load(paths_getdmoddir());sfx_init();
+            load_campaign_data(opt_version,dinkini_playmidi);init();
+            fd_checkpoint("dmod: transition initialized\n");
+        }
+#endif
     }
 }
 

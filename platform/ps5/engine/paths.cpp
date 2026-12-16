@@ -476,10 +476,11 @@ FILE *paths_savegame_fopen(int num, const char *mode)
 // Called before game-specific resources or scripts have been loaded.
 bool paths_select_managed_dmod(const std::string &id) {
   dmod::Installed mod;
-  if (!dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
+  if (id.empty()) {mod.path=BUILD_DATA_DIR "/dink";}
+  else if (!dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
   Ps5SaveScope scope;
   if (!scope.configure(BUILD_DATA_DIR,mod.path.c_str())) return false;
-  char *dir=strdup(mod.path.c_str()), *name=strdup(id.c_str());
+  char *dir=strdup(mod.path.c_str()), *name=strdup(id.empty()?"dink":id.c_str());
   if (!dir || !name) {free(dir);free(name);return false;}
   free(dmoddir);free(dmodname);dmoddir=dir;dmodname=name;
   ps5_save_scope=scope;

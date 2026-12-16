@@ -1032,6 +1032,10 @@ void dc_kill_all_sounds(int script, int* yield, int* preturnint)
 
 void dc_kill_game(int script, int* yield, int* preturnint)
 {
+#ifdef FREEDINK_DMOD_SELECTOR
+  extern bool ps5_request_campaign(const std::string &);
+  if ((mode != 1 || strcmp(paths_getdmoddir(), BUILD_DATA_DIR "/dink") != 0) && ps5_request_campaign("")) { *yield=1;return; }
+#endif
   log_info("Was told to kill game, so doing it like a good boy.");
   /* Send QUIT event to the main game loop,
      which will cleanly exit */
