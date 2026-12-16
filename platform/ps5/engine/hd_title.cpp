@@ -89,8 +89,10 @@ static int online_job(void*) {
         fd_checkpoint(f?"dmod local stream ready\n":"dmod local stream failed\n");
         online_ok=f&&dmod::install_archive(f,"/data/freedink",name,online_progress.cancelled,completed_mod,online_error,&archive_progress,{},true);
         if(f) {
+            if(online_ok)fd_checkpoint("dmod local installation published; preparing archive ticket\n");
             if(online_ok&&!completed_archive.remember("/data/freedink",name,fd,st))
                 online_error="Installation file retained (not verified)";
+            fd_checkpoint("dmod local closing archive stream\n");
             fclose(f);
         } else online_error="Cannot open archive";
     } else {

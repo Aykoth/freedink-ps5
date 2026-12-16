@@ -104,38 +104,61 @@ bool same_source(const struct stat&a,const struct stat&b) {
         a.st_mtim.tv_sec==b.st_mtim.tv_sec&&a.st_mtim.tv_nsec==b.st_mtim.tv_nsec&&
         a.st_ctim.tv_sec==b.st_ctim.tv_sec&&a.st_ctim.tv_nsec==b.st_ctim.tv_nsec;
 }
-bool verify_source(int parent,const std::string&name,const struct stat&original) {
-    int f=openat(parent,name.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+bool verify_source(const std::string&path,const struct stat&original) {
+    trace("archive ticket checking path",path);
+    int f=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
     if(f<0)return false;
     struct stat now={};
     const bool match=fstat(f,&now)==0&&same_source(original,now);
     return close(f)==0&&match;
 }
+bool same_directory(int held,const std::string&path) {
+    struct stat previous={},current={};
+    if(held<0||fstat(held,&previous)!=0||!S_ISDIR(previous.st_mode))return false;
+    int fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd<0)return false;
+    const bool match=fstat(fd,&current)==0&&S_ISDIR(current.st_mode)&&
+        previous.st_dev==current.st_dev&&previous.st_ino==current.st_ino&&
+        (previous.st_ino!=0||
+            (previous.st_ctim.tv_sec==current.st_ctim.tv_sec&&previous.st_ctim.tv_nsec==current.st_ctim.tv_nsec));
+    return close(fd)==0&&match;
+}
 }
 void IncomingArchiveTicket::reset() {
     if(directory_fd_>=0)close(directory_fd_);
-    directory_fd_=-1;name_.clear();original_={};
+    directory_fd_=-1;root_.clear();name_.clear();original_={};
 }
 bool IncomingArchiveTicket::remember(const std::string&root,const std::string&name,int source_fd,const struct stat&before) {
     reset();
+    trace("archive ticket capture",name);
     struct stat after={};
     if(!safe_incoming_name(name)||source_fd<0||fstat(source_fd,&after)!=0||!same_source(before,after)||
-       !directory(root))return false;
-    int fd=open((root+"/incoming").c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
-    if(fd<0)return false;
-    if(!verify_source(fd,name,before)){close(fd);return false;}
-    directory_fd_=fd;name_=name;original_=before;return true;
+       !directory(root)){trace("archive ticket source rejected",name);return false;}
+    const std::string incoming=root+"/incoming";
+    int fd=open(incoming.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd<0){trace("archive ticket directory rejected",incoming,errno);return false;}
+    if(!verify_source(incoming+"/"+name,before)||!same_directory(fd,incoming)){
+        close(fd);trace("archive ticket identity rejected",name);return false;
+    }
+    directory_fd_=fd;root_=root;name_=name;original_=before;
+    trace("archive ticket ready",name);return true;
 }
 bool IncomingArchiveTicket::erase(std::string&error) {
-    if(!available()||!verify_source(directory_fd_,name_,original_)) {
+    const std::string incoming=root_+"/incoming",path=incoming+"/"+name_;
+    if(!available()||!safe_incoming_name(name_)||!directory(root_)||
+       !same_directory(directory_fd_,incoming)||!verify_source(path,original_)||
+       !same_directory(directory_fd_,incoming)) {
         error="Installation file changed or unavailable";
         reset();return false;
     }
-    // unlinkat removes only the selected directory entry; it never follows
-    // a symlink or touches the installed D-Mod or its separate save directory.
-    if(unlinkat(directory_fd_,name_.c_str(),0)!=0) {
+    // The PS5 runtime has validated open/unlink but not the *at syscalls.
+    // Remove only the validated archive pathname, never the installed quest.
+    trace("archive ticket deleting",path);
+    if(unlink(path.c_str())!=0) {
+        trace("archive ticket unlink failed",path,errno);
         error="Unable to delete installation file";return false;
     }
+    trace("archive ticket deleted",path);
     reset();error.clear();return true;
 }
 std::string metadata_title(const std::string&path) {

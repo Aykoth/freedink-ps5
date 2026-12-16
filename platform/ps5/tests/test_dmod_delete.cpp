@@ -50,5 +50,12 @@ int main(int argc,char**argv) {
     struct stat before={};assert(fstat(fd,&before)==0);
     assert(!ticket.remember(root,"../save.dat",fd,before));
     assert(close(fd)==0&&access(save.c_str(),F_OK)==0);
-    std::cout<<"D-Mod deletion ticket tests passed (delete, cancel, replacement, links, modification, traversal)\n";
+    // Replacing the incoming directory must not redirect the delete.
+    assert(capture(ticket,root,"quest.dmod"));
+    assert(rename((root+"/incoming").c_str(),(root+"/incoming-old").c_str())==0);
+    assert(mkdir((root+"/incoming").c_str(),0700)==0);
+    create(file);
+    assert(!ticket.erase(error)&&access(file.c_str(),F_OK)==0);
+    assert(access((root+"/incoming-old/quest.dmod").c_str(),F_OK)==0);
+    std::cout<<"D-Mod deletion ticket tests passed (delete, cancel, replacement, links, modification, traversal, directory replacement)\n";
 }

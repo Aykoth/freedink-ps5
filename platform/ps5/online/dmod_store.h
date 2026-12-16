@@ -17,7 +17,7 @@ bool archive_filename(const std::string &name);
 // successfully installed. Keeps the incoming directory descriptor open.
 class IncomingArchiveTicket {
     int directory_fd_=-1;
-    std::string name_;
+    std::string root_,name_;
     struct stat original_={};
 public:
     IncomingArchiveTicket()=default;
