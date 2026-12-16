@@ -188,3 +188,6 @@ The tester confirmed that heart healing works and the DualSense touchpad
 map works as intended on PS5. These hardware validation items are closed
 for the tested HD build. Save-machine graphics are also confirmed; explicit
 save/load functional validation remains separate.
+
+The tester also confirmed successful saving and loading on PS5. The
+save-machine functional validation is therefore closed for this HD build.
