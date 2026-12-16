@@ -10,11 +10,25 @@
 #include <set>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef FREEDINK_PS5
+extern "C" void fd_checkpoint(const char *);
+#endif
 namespace dmod {
 namespace {
+void trace(const char *op,const std::string &name,int code=0) {
+#ifdef FREEDINK_PS5
+    char msg[768];
+    snprintf(msg,sizeof(msg),"dmod: %s %s (code=%d)\n",op,name.c_str(),code);
+    fd_checkpoint(msg);
+#else
+    (void)op;(void)name;(void)code;
+#endif
+}
+
 bool directory(const std::string &p) {
     int fd=open(p.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
-    return fd>=0&&close(fd)==0;
+    if(fd<0){trace("directory open failed",p,errno);return false;}
+    return close(fd)==0;
 }
 bool number(const std::string&s,std::uint64_t max,std::uint64_t&out) {
     if(s.empty()||s.size()>20) return false;
@@ -25,12 +39,13 @@ bool number(const std::string&s,std::uint64_t max,std::uint64_t&out) {
     }
     out=n;return true;
 }
-bool line(FILE*f,std::string&out) {
-    char buffer[1024];
-    if(!fgets(buffer,sizeof(buffer),f))return false;
-    const auto n=strlen(buffer);
-    if(!n||buffer[n-1]!='\n')return false;
-    out.assign(buffer,n-1);return true;
+// Use native descriptor read, as in the asset extractor and save reader.
+// Avoid passing a kernel descriptor into the custom PS5 stdio runtime.
+bool line(const std::string&data,std::size_t&pos,std::string&out) {
+    if(pos>=data.size())return false;
+    auto end=data.find('\n',pos);
+    if(end==std::string::npos||end-pos>1023)return false;
+    out=data.substr(pos,end-pos);pos=end+1;return true;
 }
 std::string lower(std::string s) {
     for(char&c:s) if(c>='A'&&c<='Z')c+='a'-'A';
@@ -55,10 +70,18 @@ bool file_size(const std::string&root,const std::string&relative,std::uint64_t w
         if(!directory(root+"/"+relative.substr(0,pos)))return false;
     const auto p=root+"/"+relative;
     const int fd=open(p.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
-    if(fd<0)return false;
-    struct stat st;
-    bool ok=fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_size>=0&&
+    if(fd<0){trace("core open failed",p,errno);return false;}
+    struct stat st={};
+    int rc=fstat(fd,&st);
+    bool ok=rc==0&&S_ISREG(st.st_mode)&&st.st_nlink==1&&st.st_size>=0&&
         static_cast<std::uint64_t>(st.st_size)==want;
+    if(!ok) {
+        char msg[192];
+        snprintf(msg,sizeof(msg),"core fstat rc=%d mode=%o nlink=%llu size=%lld want=%llu",
+            rc,unsigned(st.st_mode),(unsigned long long)st.st_nlink,
+            (long long)st.st_size,(unsigned long long)want);
+        trace(msg,p,errno);
+    }
     return close(fd)==0&&ok;
 }
 }
@@ -76,22 +99,40 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
     mod.id=id;mod.path=root+"/dmods/"+id;
     const auto path=mod.path+"/freedink-dmod-v1.txt";
     int fd=open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
-    if(fd<0)return false;
-    struct stat st;
-    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1||st.st_size<1||st.st_size>12001024){close(fd);return false;}
-    FILE*f=fdopen(fd,"rb");
-    if(!f){close(fd);return false;}
+    if(fd<0){trace("manifest open failed",path,errno);return false;}
+    struct stat st={};
+    int rc=fstat(fd,&st);
+    if(rc!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1||st.st_size<1||st.st_size>12001024){
+        char msg[192];
+        snprintf(msg,sizeof(msg),"manifest fstat rc=%d mode=%o nlink=%llu size=%lld",
+            rc,unsigned(st.st_mode),(unsigned long long)st.st_nlink,(long long)st.st_size);
+        trace(msg,path,errno);close(fd);return false;
+    }
+    std::string data;
+    char buffer[4096];bool read_ok=true;
+    for(;;) {
+        ssize_t n=read(fd,buffer,sizeof(buffer));
+        if(n<0&&errno==EINTR)continue;
+        if(n<0||data.size()+static_cast<std::size_t>(n)>static_cast<std::size_t>(st.st_size)){read_ok=false;break;}
+        if(n==0)break;
+        data.append(buffer,static_cast<std::size_t>(n));
+    }
+    if(close(fd)!=0||!read_ok||data.size()!=static_cast<std::size_t>(st.st_size)||data.find('\0')!=std::string::npos){
+        trace("manifest native read failed",path,errno);return false;
+    }
     std::string s,engine;
+    std::size_t pos=0;
     std::uint64_t count=0;
-    bool ok=line(f,s)&&s=="FDD1"&&line(f,s)&&s==id&&line(f,mod.title)&&
-        !mod.title.empty()&&mod.title.size()<=100&&line(f,engine)&&
-        (engine=="unknown"||engine=="classic"||engine=="hd")&&line(f,s)&&
-        number(s,20000,count)&&count>0&&line(f,s)&&number(s,4ULL*1024*1024*1024,mod.bytes)&&mod.bytes>0;
+    bool ok=line(data,pos,s)&&s=="FDD1"&&line(data,pos,s)&&s==id&&line(data,pos,mod.title)&&
+        !mod.title.empty()&&mod.title.size()<=100&&line(data,pos,engine)&&
+        (engine=="unknown"||engine=="classic"||engine=="hd")&&line(data,pos,s)&&
+        number(s,20000,count)&&count>0&&line(data,pos,s)&&number(s,4ULL*1024*1024*1024,mod.bytes)&&mod.bytes>0;
+    if(!ok)trace("manifest header invalid",id);
     for(unsigned char c:mod.title)if(c<32||c>=127||c=='`')ok=false;
     std::uint64_t total=0;
     std::set<std::string> names,core;
     for(std::uint64_t i=0;ok&&i<count;++i) {
-        if(!line(f,s)||s.size()<68||s[64]!='\t'){ok=false;break;}
+        if(!line(data,pos,s)||s.size()<68||s[64]!='\t'){ok=false;break;}
         for(std::size_t k=0;k<64;++k)if(!((s[k]>='0'&&s[k]<='9')||(s[k]>='a'&&s[k]<='f')))ok=false;
         auto tab=s.find('\t',65);
         std::uint64_t size=0;
@@ -104,10 +145,12 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
             if(size&&file_size(mod.path,rel,size))core.insert(key);else ok=false;
         }
     }
-    if(ok&&fgetc(f)!=EOF)ok=false;
-    if(fclose(f)!=0)ok=false;
+    if(ok&&pos!=data.size())ok=false;
     if(!ok||total!=mod.bytes||!core.count("dink.dat")||!core.count("map.dat")||!core.count("dink.ini")||
-       !(core.count("story/main.c")||core.count("story/main.d")||core.count("story/start.c")||core.count("story/start.d")))return false;
+       !(core.count("story/main.c")||core.count("story/main.d")||core.count("story/start.c")||core.count("story/start.d"))) {
+        trace("manifest validation failed",id,static_cast<int>(core.size()));return false;
+    }
+    trace("managed installation accepted",id,static_cast<int>(count));
     mod.files=static_cast<unsigned>(count);out=std::move(mod);return true;
 }
 bool discover_installed(const std::string&root,std::vector<Installed>&out,std::string&error) {
@@ -115,6 +158,7 @@ bool discover_installed(const std::string&root,std::vector<Installed>&out,std::s
     const auto mods=root+"/dmods";
     int fd=open(mods.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
     if(fd<0){
+        trace("catalog directory open failed",mods,errno);
         if(errno==ENOENT){out.clear();error.clear();return true;}
         error="Cannot open D-Mods directory";return false;
     }
@@ -126,6 +170,7 @@ bool discover_installed(const std::string&root,std::vector<Installed>&out,std::s
     bool valid=true;
     for(;;) {
         int n=getdirentries(fd,buffer,sizeof(buffer),&base);
+        trace("getdirentries",mods,n<0?-errno:n);
         if(n==0)break;
         if(n<0||n>static_cast<int>(sizeof(buffer))){valid=false;break;}
         std::size_t pos=0;
@@ -152,7 +197,9 @@ bool discover_installed(const std::string&root,std::vector<Installed>&out,std::s
     }
     closedir(dir);
 #endif
-    for(const auto&id:ids){Installed m;if(read_installed(root,id,m))result.push_back(m);}
+    trace("candidate count",mods,static_cast<int>(ids.size()));
+    for(const auto&id:ids){trace("candidate",id);Installed m;if(read_installed(root,id,m))result.push_back(m);}
+    trace("accepted count",mods,static_cast<int>(result.size()));
     std::sort(result.begin(),result.end(),[](const Installed&a,const Installed&b){
         return lower(a.title)<lower(b.title)||(lower(a.title)==lower(b.title)&&a.id<b.id);
     });

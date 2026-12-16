@@ -386,6 +386,7 @@ int App::main(int argc, char *argv[]) {
   // Select before D-Mod-specific data, scripts or sounds are initialized.
   // Explicit command-line --game still launches directly.
   input_init();
+  { char msg[600]; snprintf(msg,sizeof(msg),"dmod: startup path=%s dinkgl=%d\n",paths_getdmoddir(),int(dinkgl)); fd_checkpoint(msg); }
   if (!dinkgl && !SDL_strcmp(paths_getdmoddir(),BUILD_DATA_DIR "/dink")) {
     extern void ps5_campaign_selector();
     ps5_campaign_selector();

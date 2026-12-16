@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+extern "C" void fd_checkpoint(const char *);
 extern void check_joystick();
 extern bool paths_select_managed_dmod(const std::string &id);
 
@@ -80,15 +81,19 @@ void consume() {
 }
 }
 void ps5_campaign_selector() {
+    fd_checkpoint("dmod: selector entered\n");
     std::vector<dmod::Installed> mods;
     std::string status;
     if(!dmod::discover_installed("/data/freedink",mods,status))
         log_error("D-Mod discovery: %s",status.c_str());
-    // Only show the development selector when an installed mod is present.
-    // Native online browsing will be connected here after link/runtime testing.
-    if(mods.empty())return;
+    // Keep the development selector visible even when discovery failed.
+    // A useful status is preferable to silently starting the campaign.
+    if(mods.empty()&&status.empty())status="No valid D-Mod installation found";
     Menu menu;
-    if(!menu.ready()){log_error("D-Mod selector resources unavailable");return;}
+    if(!menu.ready()){
+        fd_checkpoint("dmod: selector resources unavailable\n");log_error("D-Mod selector resources unavailable");return;
+    }
+    fd_checkpoint("dmod: selector ready\n");
     int selected=0,top=0;
     constexpr int rows=7;
     const int count=static_cast<int>(mods.size())+1;
