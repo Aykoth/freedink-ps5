@@ -205,14 +205,14 @@ bool hd_title_render(SDL_Surface *target) {
         }
         // The only selectable control in About; preserve the title selection.
         if(back_arrow) {
-            SDL_Rect arrow={270,352,48,48};
+            SDL_Rect arrow={273,340,42,42};
             if(back_glow) {
-                SDL_Rect halo={267,349,54,54};
+                SDL_Rect halo={270,337,48,48};
                 SDL_BlitScaled(back_glow,nullptr,frame,&halo);
             }
             SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
         }
-        about_font.text("Back",frame,324,365);
+        about_font.text("Back",frame,321,350);
 
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
