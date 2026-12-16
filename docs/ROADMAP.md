@@ -28,7 +28,7 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
    - The user-approved offline archive deletion confirmation passed all seven
      hardware checks on the corrected native build. Only the original archive
      is removed; the installed mod and its independent saves remain intact.
-   - Catalog search/sort and installed quest management remain to be completed;
+   - Catalog search/sort is explicitly out of scope for RC3 (controller input usability); installed quest management remains to be completed;
      broad D-Mod compatibility (including True Color and custom key bindings)
      is deferred to RC4.
 4. Quick-save and quick-load.
@@ -43,7 +43,8 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 - [x] Online/offline installation and ZIP container policy; successful install UI,
   safe archive deletion, and Play Now (7/7 hardware checks).
 - [x] Pinned public CA bundle and live HTTPS catalog host tests.
-- [ ] Catalog search/sorting and safe installed D-Mod management preserving saves.
+- [ ] Safe installed D-Mod management preserving saves.
+- Catalog search and sorting excluded from RC3 at the player's request.
 - [ ] Setup and native executable support for selected internal, USB and extended
   storage; verify real mounts and no silent fallback.
 - [ ] Automatic CA provisioning in the final Linux AppImage and Windows Setup.

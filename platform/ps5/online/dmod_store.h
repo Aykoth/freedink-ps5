@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <cstdint>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <sys/stat.h>
@@ -33,4 +34,12 @@ public:
 bool managed_id(const std::string &id);
 bool discover_installed(const std::string &data_root,std::vector<Installed>&out,std::string&error);
 bool read_installed(const std::string &data_root,const std::string &id,Installed&out);
+struct UninstallProgress {
+    std::atomic<unsigned> processed{0},total{0};
+};
+// Atomically retire a verified managed quest, then remove its recorded game
+// files only. Unrecognized/changed files remain in a private retired folder.
+// The independent dmod-saves namespace is never accessed.
+bool uninstall_managed(const std::string&data_root,const std::string&id,
+                       UninstallProgress&progress,std::string&retained,std::string&error);
 }

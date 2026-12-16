@@ -132,6 +132,24 @@ static void online_start(bool install) {
 static std::vector<dmod::Installed> installed_mods;
 static std::string mod_status;
 static int mod_row=0, mod_top=0;
+static bool management_open=false, management_ok=false;
+static dmod::Installed management_target;
+static DmodInstallSelection management_selection;
+static dmod::UninstallProgress management_progress;
+static std::string management_error,management_retained;
+static std::atomic<bool> management_done{false};
+static SDL_Thread *management_worker=nullptr;
+static int management_job(void*) {
+    management_ok=dmod::uninstall_managed("/data/freedink",management_target.id,
+        management_progress,management_retained,management_error);
+    management_done.store(true);return 0;
+}
+static void management_start() {
+    management_done=false;management_ok=false;management_error.clear();management_retained.clear();
+    management_progress.processed=0;management_progress.total=0;
+    management_worker=SDL_CreateThreadWithStackSize(management_job,"dmod-uninstall",1024*1024,nullptr);
+    if(!management_worker){management_error="Cannot start uninstall";management_selection.reset();}
+}
 extern bool ps5_request_campaign(const std::string &);
 #endif
 
@@ -360,6 +378,48 @@ bool hd_title_input(int cursor) {
     if(!dmods_open)dmod_scroll_direction=0;
     if(dmods_open) {
         const int scroll=dmod_scroll_step();
+#ifdef FREEDINK_DMOD_SELECTOR
+        if(management_open) {
+            if(management_worker&&management_done.load()) {
+                SDL_WaitThread(management_worker,nullptr);management_worker=nullptr;
+                management_selection.reset();
+                if(management_ok) {
+                    management_open=false;
+                    dmod::discover_installed("/data/freedink",installed_mods,mod_status);
+                    mod_row=mod_top=0;
+                    if(mod_status.empty())mod_status=management_retained.empty()?"Quest uninstalled; saves kept":"Quest uninstalled; extra files kept";
+                }
+                consume_menu_edges();return true;
+            }
+            if(!management_worker) {
+                if(menu_back()) {
+                    hd_title_click();
+                    if(management_selection.confirmation)management_selection.reset();
+                    else management_open=false;
+                } else {
+                    if(scroll){management_selection.move(scroll,true);hd_title_click();}
+                    if(hd_cross_pressed) {
+                        hd_title_click();
+                        switch(management_selection.action(true)) {
+                        case DmodInstallAction::Play:
+                            if(ps5_request_campaign(management_target.id)){management_open=false;dmods_open=false;entered=false;}
+                            else management_error="Unable to launch campaign";
+                            break;
+                        case DmodInstallAction::Delete:
+                            management_selection.ask_delete();break;
+                        case DmodInstallAction::Back:
+                            management_open=false;break;
+                        case DmodInstallAction::Keep:
+                            management_selection.reset();break;
+                        case DmodInstallAction::ConfirmDelete:
+                            management_start();break;
+                        }
+                    }
+                }
+            }
+            consume_menu_edges();return true;
+        }
+#endif
 #ifdef FREEDINK_DMOD_ONLINE
         if(online_open) {
             if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {install_complete=true;completion_selection.reset();dmod::discover_installed("/data/freedink",installed_mods,mod_status);}}
@@ -422,7 +482,7 @@ bool hd_title_input(int cursor) {
         +2
 #endif
         ;
-        if(scroll) {mod_row=(mod_row+scroll+count)%count;hd_title_click();}
+        if(scroll) {mod_row=(mod_row+scroll+count)%count;mod_status.clear();hd_title_click();}
         if(mod_row<mod_top) mod_top=mod_row;
         if(mod_row>=mod_top+5) mod_top=mod_row-4;
         if(menu_back() || (hd_cross_pressed && mod_row==count-1)) {dmods_open=false;hd_title_click();}
@@ -434,6 +494,10 @@ bool hd_title_input(int cursor) {
             else online_start(false);
         }
 #endif
+        else if((hd_physical_pressed&(1u<<2))&&mod_row<static_cast<int>(installed_mods.size())) {
+            management_target=installed_mods[mod_row];management_selection.reset();
+            management_error.clear();management_retained.clear();management_open=true;hd_title_click();
+        }
         else if(hd_cross_pressed && mod_row<static_cast<int>(installed_mods.size())) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch campaign";}
 #endif
         consume_menu_edges();
@@ -539,7 +603,7 @@ bool hd_title_input(int cursor) {
         consume_menu_edges();
         if(selected==6) {
 #ifdef FREEDINK_DMOD_SELECTOR
-            installed_mods.clear();mod_status.clear();mod_row=mod_top=0;
+            installed_mods.clear();mod_status.clear();mod_row=mod_top=0;management_open=false;
             dmod::discover_installed("/data/freedink",installed_mods,mod_status);
             dmods_open=true;
 #endif
@@ -614,6 +678,9 @@ bool hd_title_render(SDL_Surface *target) {
 #ifdef FREEDINK_DMOD_ONLINE
         if(!online_open)
 #endif
+#ifdef FREEDINK_DMOD_SELECTOR
+        if(!management_open)
+#endif
         draw_setting_row(85,40,false,"D-Mods");
 #ifdef FREEDINK_DMOD_SELECTOR
         const int count=static_cast<int>(installed_mods.size())+1
@@ -676,7 +743,30 @@ bool hd_title_render(SDL_Surface *target) {
             }
         } else
 #endif
-        {
+        if(management_open) {
+            draw_setting_row(85,40,false,"Manage Quest");
+            std::string name=management_target.title;
+            while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
+            draw_setting_row(130,36,false,name.c_str());
+            if(management_worker) {
+                const auto total=management_progress.total.load(),done=management_progress.processed.load();
+                draw_setting_row(180,36,false,"Uninstalling quest...");
+                const auto status=total?std::to_string(done)+" / "+std::to_string(total)+" files":"Preparing...";
+                draw_setting_row(225,36,false,status.c_str());
+            } else if(management_selection.confirmation) {
+                draw_setting_row(177,36,false,"Uninstall this quest?");
+                draw_setting_row(215,36,false,"Saved games will be kept.");
+                draw_setting_row(258,36,management_selection.row==0,"Keep Quest");
+                draw_setting_row(301,36,management_selection.row==1,"Uninstall");
+            } else {
+                draw_setting_row(185,36,management_selection.row==0,"Play Now");
+                draw_setting_row(237,36,management_selection.row==1,"Uninstall");
+                draw_back(management_selection.row==2,289,36);
+                std::string status=management_error;
+                while(!status.empty()&&about_font.text(status.c_str())>420)status.pop_back();
+                if(!status.empty())draw_setting_row(350,36,false,status.c_str());
+            }
+        } else {
         for(int i=mod_top;i<count && i<mod_top+5;++i) {
             const int y=130+(i-mod_top)*40;
             if(i==count-1) draw_back(i==mod_row,y,36);
@@ -691,7 +781,10 @@ bool hd_title_render(SDL_Surface *target) {
             }
         }
         draw_dmod_scrollbar(count,mod_top);
-        if(!mod_status.empty()) draw_setting_row(350,36,false,"Unable to load campaign");
+        std::string status=mod_status;
+        if(status.empty()&&mod_row<static_cast<int>(installed_mods.size()))status="Cross: Play / Square: Manage";
+        while(!status.empty()&&about_font.text(status.c_str())>420)status.pop_back();
+        if(!status.empty())draw_setting_row(350,36,false,status.c_str());
         }
 #endif
     }

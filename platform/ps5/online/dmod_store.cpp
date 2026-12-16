@@ -188,7 +188,9 @@ bool managed_id(const std::string&id) {
     }
     return true;
 }
-bool read_installed(const std::string&root,const std::string&id,Installed&out) {
+namespace {
+struct ManagedFile {std::string path;std::uint64_t bytes;};
+bool read_installed_impl(const std::string&root,const std::string&id,Installed&out,std::vector<ManagedFile>*files) {
     if(!managed_id(id)||!directory(root)||!directory(root+"/dmods")||!directory(root+"/dmods/"+id))return false;
     Installed mod;
     mod.id=id;mod.path=root+"/dmods/"+id;
@@ -237,6 +239,7 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
         auto rel=s.substr(tab+1), key=lower(rel);
         if(!valid_relative(rel)||!names.insert(key).second||size>mod.bytes-total){ok=false;break;}
         total+=size;
+        if(files)files->push_back({rel,size});
         if(key=="dmod.diz")diz=rel;
         if(key=="dink.dat"||key=="map.dat"||key=="dink.ini"||
            key=="story/main.c"||key=="story/main.d"||key=="story/start.c"||key=="story/start.d") {
@@ -256,6 +259,87 @@ bool read_installed(const std::string&root,const std::string&id,Installed&out) {
         if(!name.empty())mod.title=name;
     }
     mod.files=static_cast<unsigned>(count);out=std::move(mod);return true;
+}
+bool protected_removal(const std::string&path) {
+    const auto name=lower(path);
+    std::size_t pos=0;
+    while(pos<name.size()) {
+        auto end=name.find('/',pos);
+        const auto part=name.substr(pos,end==std::string::npos?end:end-pos);
+        const bool save_asset=part=="save"&&name.substr(0,pos)=="graphics/inter/";
+        if(!save_asset&&(part=="save"||part=="saves"||part=="dmod-saves"||part=="dmods"||
+            part=="debug.txt"||part=="freedink-dmod-v1.txt"||
+            (part.size()>=8&&part.compare(0,4,"save")==0&&part.compare(part.size()-4,4,".dat")==0)))return true;
+        if(end==std::string::npos)break;
+        pos=end+1;
+    }
+    return false;
+}
+bool safe_parents(const std::string&root,const std::string&relative) {
+    if(!valid_relative(relative))return false;
+    for(auto p=relative.find('/');p!=std::string::npos;p=relative.find('/',p+1))
+        if(!directory(root+"/"+relative.substr(0,p)))return false;
+    return true;
+}
+}
+bool read_installed(const std::string&root,const std::string&id,Installed&out) {
+    return read_installed_impl(root,id,out,nullptr);
+}
+bool uninstall_managed(const std::string&root,const std::string&id,
+                       UninstallProgress&progress,std::string&retained,std::string&error) {
+    progress.processed=0;progress.total=0;retained.clear();error.clear();
+    Installed mod;std::vector<ManagedFile> files;
+    if(!read_installed_impl(root,id,mod,&files)) {
+        error="Installed quest could not be verified";return false;
+    }
+    // Atomically remove the selected ID from discovery before deleting any
+    // content. A private exclusive directory avoids replacement collisions.
+    const auto mods=root+"/dmods";
+    std::string retired;
+    static unsigned serial=0;
+    for(unsigned attempt=0;attempt<64;++attempt) {
+        const auto candidate=mods+"/.uninstall-"+id+"-"+std::to_string(getpid())+"-"+std::to_string(++serial);
+        if(mkdir(candidate.c_str(),0700)==0){retired=candidate;break;}
+        if(errno!=EEXIST)break;
+    }
+    if(retired.empty()){error="Cannot create private uninstall directory";return false;}
+    const auto quest=retired+"/quest";
+    if(rename(mod.path.c_str(),quest.c_str())!=0) {
+        rmdir(retired.c_str());error="Cannot retire installed quest";return false;
+    }
+    trace("quest retired",id);
+    // Keep anything not described in the trusted managed manifest, including
+    // extra files written by a script or files changed since installation.
+    // Use only PS5-tested native open/fstat/unlink/rmdir/rename operations.
+    if(!directory(quest)){retained=retired;return true;}
+    progress.total=static_cast<unsigned>(files.size());
+    std::set<std::string> folders;
+    for(const auto&file:files) {
+        if(!protected_removal(file.path)) {
+            for(auto p=file.path.find('/');p!=std::string::npos;p=file.path.find('/',p+1))
+                folders.insert(file.path.substr(0,p));
+            if(file_size(quest,file.path,file.bytes)) {
+                if(unlink((quest+"/"+file.path).c_str())!=0)trace("uninstall file retained",file.path,errno);
+            }
+        }
+        progress.processed.fetch_add(1);
+    }
+    // Reverse lexical order removes children before parents; rmdir never
+    // traverses links or removes nonempty directories.
+    for(auto it=folders.rbegin();it!=folders.rend();++it) {
+        if(safe_parents(quest,*it))rmdir((quest+"/"+*it).c_str());
+    }
+    const auto marker=quest+"/freedink-dmod-v1.txt";
+    const int fd=open(marker.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd>=0) {
+        struct stat st={};const bool valid=fstat(fd,&st)==0&&ps5_regular_file(st,true);
+        if(close(fd)==0&&valid)unlink(marker.c_str());
+    }
+    if(rmdir(quest.c_str())!=0||rmdir(retired.c_str())!=0) {
+        retained=retired;trace("uninstall residual files retained",retired,errno);
+    }
+    trace("uninstall completed",id);
+    return true;
 }
 bool discover_installed(const std::string&root,std::vector<Installed>&out,std::string&error) {
     std::vector<Installed> result;
