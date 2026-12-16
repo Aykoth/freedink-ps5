@@ -1,16 +1,38 @@
-# GNU FreeDink — Native PS5 Port
+# GNU FreeDink — PS5 Native Port
 
-![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![Status](https://img.shields.io/badge/Status-v0.1.0--RC2-orange) ![Engine](https://img.shields.io/badge/FreeDink-109.6-blue) ![Assets](https://img.shields.io/badge/Game%20data-BYOA-green)
+![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![RC2](https://img.shields.io/badge/RC2-Hardware%20tested-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange)
 
-Unofficial native PlayStation 5 port of GNU FreeDink, the free software engine for Dink Smallwood. Built for x86-64 PS5 homebrew using SDL2, a native application startup runtime, a custom memory allocation fallback and ShadowMountPlus folder deployment. No emulator is required.
+Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emulator required. HD-first asset compatibility, DualSense input and ShadowMountPlus folder deployment.
 
-**Bring your own assets (BYOA):** this repository distributes engine source and build tooling, not the original Dink Smallwood campaign, commercial game files or third-party promotional artwork.
+**[Quick start](#quick-start) · [Compatibility](#rc2-hardware-validation) · [Architecture](#native-port-architecture) · [Build from source](#step-by-step-build-guide) · [RC3 roadmap](#rc3-roadmap) · [Contribute](#contributing)**
 
-This project is developed extensively with AI assistance, under human direction, review and real-hardware testing.
+> Bring your own game assets and artwork. No original campaign data, personal artwork, firmware or console keys are distributed. This is an independent, unofficial native engine port, not a static recompilation.
 
-[Hardware status](#verified-hardware-status--performance) · [Game assets](#required-game-assets) · [Build guide](#step-by-step-build-guide) · [Installation](#installation-on-ps5) · [Controls](#dualsense-controls) · [Roadmap](#roadmap)
+## Quick start
 
----
+| Host | RC2 Setup | Requirements |
+| --- | --- | --- |
+| Windows x86-64 | EXE — release pending | WSL 2 enabled |
+| Linux x86-64 | AppImage — release pending | Python 3.14 and compatible runtime |
+
+1. Obtain your own Dink Smallwood HD or classic campaign files.
+2. Select the campaign folder, your own icon and background, and an output directory in Setup.
+3. Build the application, then connect to your PS5 using ftpsrv.
+4. Close any running FreeDink instance, preserve saves, deploy and launch through ShadowMountPlus.
+
+See the [Setup guide](setup_gui/README.md) and [console installation guide](docs/INSTALLATION.md). Installer downloads will appear under Releases after redistribution review.
+
+## Features and compatibility
+
+| Feature | RC2 status |
+| --- | --- |
+| Native PS5 execution | Hardware tested |
+| Dink Smallwood HD campaign | Extended gameplay tested |
+| Classic 1.08 assets | Compatibility retained; limited coverage |
+| DualSense, touchpad map, audio and saves | Hardware tested |
+| Windows and Linux Setup | End-to-end build tested |
+| Automatic artwork conversion and FTP deployment | Implemented |
+| HD interface, extended D-Mod support, FFPKG | Planned for RC3 |
 
 ## RC2 hardware validation
 
@@ -70,7 +92,7 @@ The console data layout is:
 
 Directory names above are illustrative; preserve original asset names and case. Copy the contents of the original `dink` folder directly into `/data/freedink/dink`, without another nested `dink` directory. The font is an upstream engine resource. MIDI playback requires a separately obtained compatible patch set (tested with FreePats) and a configuration referencing its console paths.
 
-See [game asset preparation](docs/GAME_ASSETS.md). A complete automated asset/configuration setup is not yet provided.
+See [game asset preparation](docs/GAME_ASSETS.md). Setup automates supported asset preparation and configuration; full HD interface resource import is planned for RC3.
 
 ---
 
@@ -220,6 +242,8 @@ The root `README` is the original upstream documentation, retained because legac
 | [Changelog](CHANGELOG.md) | Version history |
 
 ## Credits, attribution & license
+
+This project is developed with AI assistance under human direction, review and real-hardware testing.
 
 - **Aykoth** — PS5 port maintainer, project direction and console testing.
 - **ChatGPT (OpenAI)** — AI-assisted engineering, debugging, build tooling and technical documentation.
