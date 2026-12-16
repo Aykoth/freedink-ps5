@@ -4,7 +4,7 @@ Setup builds a native PS5 application using your own Dink Smallwood data and art
 
 ## Host requirements
 
-- Windows x86-64: use the EXE; WSL 2 must be available and enabled. The tested installer includes a builder root filesystem and imports it when needed.
+- Windows x86-64: use the EXE; WSL 2 must be available and enabled. The [online candidate](windows/README.md) requires the x64 Visual C++ runtime and downloads a verified builder image on the first build.
 - Linux x86-64: use the AppImage on a compatible Linux system with Python 3.14. Qt and Pillow are bundled; the Python interpreter is not. Run `chmod +x FreeDink-PS5-Setup*.AppImage` before launching. If FUSE is unavailable, use `--appimage-extract-and-run`.
 - Internet access for dependency provisioning where required, sufficient free disk space, and a PS5 already configured for native homebrew with ShadowMountPlus.
 
@@ -22,4 +22,4 @@ The output contains `homebrew/PPSA89215` and `freedink`, with verification refer
 
 Both installer workers completed end-to-end HD builds and produced identical native executables. The final executable passed nine console regression tests. Extended HD gameplay reached the purple Bonkas dungeon without reported gameplay or audio breakage. Fresh-host coverage, full campaign completion and D-Mod compatibility are not certified.
 
-For Linux development, run `python3 setup_gui/gui.py` with PyQt6 and Pillow installed. See `make_appimage.sh` for the committed-source packaging process. The Windows packaging source is being integrated separately before publication.
+For Linux development, run `python3 setup_gui/gui.py` with PyQt6 and Pillow installed. See `make_appimage.sh` for the committed-source packaging process. See [rebuild instructions](../docs/QT-REBUILD.md) for both candidates.

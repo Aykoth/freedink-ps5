@@ -1,38 +1,43 @@
-# RC2 redistribution checklist
+# RC2 installer distribution review
 
-Publication remains pending. This inventory is an engineering audit, not legal clearance.
+The public RC2 tag is a source release. This document records engineering evidence for two local installer candidates. The original test installers remain separate.
 
-## Tested artifacts
+## Candidate files
 
-- Windows EXE SHA-256: `372e333c1d9f3a99d8e49419d75d3caa4bd90aff09673b83886926684b28afda`.
-- Linux AppImage SHA-256: `fadb828ab50765453053638bf877809ca739137199642954aad22c9e4ebe7b1c`.
-- Both embed engine source snapshot `e4cb88b` and generate the same hardware-tested native executable.
-- Windows rootfs SHA-256: `b108e952b18d11364d44ba9d6c5f6dded2878ea2dc295abbf7c0e0e464407e14`.
+| File | SHA-256 |
+| --- | --- |
+| FreeDink-PS5-Setup-RC2-Online.exe | `04d49931978702819dc68d7cf80a04ffd95cfab25e1b20fa02dfa58164a0f36d` |
+| FreeDink-PS5-Setup-RC2-x86_64.AppImage | `ebbdda0d63af4502f41ca4156b2575b377d82c326d968b615f8ed0598155e1a4` |
+| Frozen PS5 executable generated locally | `c633ba4b0a10411a9afd8194068b1fec82082c3d42ce4888a8b9945d727bbafd` |
+
+The installer source tree is exported from `e4cb88b` with the example FTP address and host reference sanitized. Windows includes the launcher from `12ceb67` and a dedicated online worker. The two hosts have different local campaign inputs. Compare each output with its own baseline before comparing the generated native executables across hosts.
+
+## Candidate validation
+
+- On Windows with WSL 2 already enabled, the online EXE downloaded the verified base image and imported a separate distribution. The first FreePats request timed out after provisioning. Rerunning Build reused the builder and completed the HD workflow. A subsequent cached run reported no downloads. Both successful runs matched all 1,341 baseline output files, including members of the campaign archive. The ZIP also matched byte for byte.
+- A same-size copy of the downloaded Ubuntu Base archive with one changed bit failed SHA-256 verification before import. The original cache remained intact. This test used the staged worker with WSL calls mocked.
+- On Linux, the original and repackaged AppImages matched across 1,343 output files with the same local input. The final AppImage passed the 20 embedded Setup tests and the offscreen Qt startup and replacement checks. Every Qt and ICU dependency referenced by the included Qt modules and plugins was present.
+- Both platforms produced the frozen PS5 executable digest above. The repository suite passed 29 tests, including nine offline cases for the Windows worker. Testing did not cover a fresh Windows installation without WSL, every Linux desktop, or console deployment.
 
 ## Components
 
-| Component | Windows | Linux | Action |
-| --- | --- | --- | --- |
-| PyQt6 | 6.12.1 | 6.10.2 | GPL-3.0-only; provide exact corresponding source and notices |
-| Qt6 | 6.12.1 | 6.10.2 | Review actual module licenses, third-party notices and LGPL replacement/relinking requirements |
-| SIP runtime | 13.13.1 | 13.13.1 | Preserve BSD notice |
-| Pillow | 13.0.0 | 12.1.1 | Preserve license and bundled codec notices |
-| Python | 3.15 | Host-provided 3.14 | Preserve applicable Python and bundled component notices |
-| PyInstaller | 6.22.3 | Not used | Preserve bootloader license and exception |
-| Microsoft runtime | Bundled DLLs | Not used | Verify redistribution terms and provenance |
-| Ubuntu rootfs | 217 package records | Not bundled | Preserve copyright files and arrange exact corresponding source for applicable packages |
+| Component | Windows online | Linux AppImage |
+| --- | --- | --- |
+| PyQt6 and Qt | 6.12.1 | 6.10.2 |
+| SIP runtime | 13.13.1 | 13.13.1 |
+| Python | Embedded 3.15.2 | Host 3.14 |
+| Pillow | Installed in WSL via APT | 12.1.1 with wheel codecs |
+| Bundle format | PyInstaller 6.22.3 | Type 2 runtime revision `fedfad5` |
+| Additional runtime components | OpenSSL 3.5.9, Mesa 11.2.2, LLVM 3.6.2 | ICU 73.2, libfuse 3.15.0, SquashFUSE 0.5.2 |
 
-All 217 rootfs package copyright paths are accounted for, including chained binutils documentation symlinks. The Windows EXE has no separately named top-level license files; add an accessible notice package. Linux staging includes four Python package license files; verify final artifact and Qt third-party coverage.
+The Windows build uses the system Visual C++ runtime and downloads Ubuntu Base at first use. No Ubuntu filesystem, MSVCP140 or VCRUNTIME140 binaries are in the online EXE. The AppImage packages selected Qt libraries and plugins from pinned wheels. It excludes pip installation paths, cached bytecode, PDF and multimedia modules. See the [Qt rebuild guide](QT-REBUILD.md) and the [Windows setup guide](../setup_gui/windows/README.md).
 
-Native dependencies are pinned in `setup_gui/dependencies.py`: PacBrew 0.41.1, LLVM 21.1.8, Syobon revision 9469362 and FreePats 20060219-4build1. Review generated binary obligations separately from download-only tooling.
+The separate notices archive includes upstream licenses and attribution records. The Qt source archive contains both upstream Qt versions, both PyQt6 versions and SIP. The historical Ubuntu archive covers only the older bundled builder. Current online installs use APT and may have different versions.
 
-## Release gates
+## Publication review
 
-- [ ] Integrate exact Windows build source and rootfs creation recipe.
-- [ ] Collect complete notices and exact corresponding source or compliant source distribution arrangements.
-- [ ] Review Qt replacement mechanism and Microsoft runtime terms.
-- [ ] Replace private-network example placeholder and review history.
-- [ ] Rebuild installers if needed, audit contents and repeat native executable hash comparison.
-- [ ] Approve release manifest and repository visibility change.
+- Confirm coverage of wheel-specific build changes, bundled third-party components and applicable source and relinking materials before publishing binaries. Review the [Qt licensing guidance](https://www.qt.io/development/open-source-lgpl-obligations) and [PyQt terms](https://riverbankcomputing.com/software/pyqt/).
+- Keep each installer alongside its notices, sources, build scripts and checksums. Verify the uploaded bytes against the local manifest.
+- Exclude user assets, generated applications, console data, WSL disks and caches, credentials and logs. Generated packages have their own distribution considerations.
 
-No original campaign files, personal artwork, saves or credentials may be distributed.
+The nine hardware checks apply to the frozen executable. A matching digest verifies that executable only. No new console test is implied.

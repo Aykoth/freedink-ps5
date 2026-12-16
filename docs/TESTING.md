@@ -52,7 +52,7 @@ validation. Restore the standard executable after diagnosis.
 
 ### Consolidated local validation (source d502a64)
 
-On ubuntups5 with the provisioned PacBrew v0.41.1 SDK and LLVM 21.1.8,
+On Linux with the provisioned PacBrew v0.41.1 SDK and LLVM 21.1.8,
 the committed source and rebuilt Linux AppImage passed:
 
 - Host touchpad action regression; classic and HD heart-sequence tests

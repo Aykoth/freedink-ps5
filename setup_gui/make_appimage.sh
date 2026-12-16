@@ -10,12 +10,20 @@ trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/AppDir"
 SRC="$APP/usr/share/freedink"
 mkdir -p "$SRC"
-# Export only committed source, never local assets, logs or credentials.
-git archive HEAD | tar -x -C "$SRC"
-PYDEPS="$ROOT/build/portable-stage/pydeps"
-test -d "$PYDEPS/PyQt6"
-test -d "$PYDEPS/PIL"
-cp -a "$PYDEPS" "$APP/usr/share/freedink/_pydeps"
+if [[ "${2:-}" == "--rc2" ]]; then
+    test "$#" -eq 3 || { echo "Expected output path, --rc2, and wheel directory" >&2; exit 2; }
+    test ! -e "$OUT" || { echo "Output already exists" >&2; exit 1; }
+    python3 setup_gui/release/stage_rc2.py "$ROOT" "$STAGE/source"
+    tar -xzf "$STAGE/source/rc2-e4cb88b.tar.gz" --no-same-owner -C "$SRC"
+    python3 setup_gui/release/stage_linux.py "$3" "$SRC/_pydeps"
+else
+    # A development build uses the current commit and local packaging dependencies.
+    git archive HEAD | tar -x -C "$SRC"
+    PYDEPS="$ROOT/build/portable-stage/pydeps"
+    test -d "$PYDEPS/PyQt6"
+    test -d "$PYDEPS/PIL"
+    cp -a "$PYDEPS" "$SRC/_pydeps"
+fi
 cp "$SRC/share/pixmaps/freedink.png" "$APP/freedink-setup.png"
 cat > "$APP/freedink-setup.desktop" <<'DESKTOP'
 [Desktop Entry]
@@ -53,4 +61,4 @@ exec python3 "$ROOT/setup_gui/gui.py" "$@"
 RUN
 chmod +x "$APP/AppRun"
 ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APP" "$OUT"
-sha256sum "$OUT" > "$OUT.sha256"
+(cd "$(dirname "$OUT")" && sha256sum -- "$(basename "$OUT")") > "$OUT.sha256"

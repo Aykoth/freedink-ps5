@@ -1,4 +1,4 @@
-# RC2 builder rootfs provenance
+# Historical RC2 bundled builder
 
 Recovered from the tested rootfs APT history, not a newly tested reproduction.
 
@@ -16,6 +16,6 @@ The final package inventory contains 217 records. Recreating the image requires 
 
 ## Historical source index audit
 
-The signed Ubuntu snapshot source indexes for `20261215T220000Z` (release, updates and security) contain 126 of the 129 exact source/version pairs. See `rootfs-source-index-audit.json`. Index membership does not establish that every source archive is downloadable. Three older versions (base-files 14ubuntu6.2, libgcrypt20 1.12.0-2ubuntu1, pam 1.7.0-5ubuntu3.1) require an earlier snapshot or alternative archive. Binary publication remains pending.
+The online candidate obtains Ubuntu Base from Canonical at first use. This record concerns the earlier bundled filesystem.
 
-Follow-up: all three missing exact versions have been located via their `.dsc` descriptors in the `20260901T120000Z` snapshot. The audit JSON now records the applicable snapshot per package. All 129 versions are identified; complete archive download and checksum verification remain outstanding. Ubuntu documents an intended snapshot retention of at least two years (https://snapshot.ubuntu.com/); long-term source availability must therefore be addressed separately.
+The signed source indexes for snapshot `20261215T220000Z` cover 126 source/version pairs. The signed indexes for `20260901T120000Z` cover the three older versions of base-files, libgcrypt20 and pam. The audit checked all 129 descriptors and 285 referenced archives against the signed index hashes, sizes and descriptor records. A local source TAR uses canonical filenames and contains 414 regular files. Its SHA-256 is `32419b99138082db4b4b4a1f0409320b80a94f7f22164781a1935e829c372556`.
