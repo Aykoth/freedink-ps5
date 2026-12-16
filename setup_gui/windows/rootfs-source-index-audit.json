@@ -3,774 +3,906 @@
     "source": "acl",
     "version": "2.3.2-2",
     "indexed": true,
-    "directory": "pool/main/a/acl"
+    "directory": "pool/main/a/acl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "apt",
     "version": "3.2.0",
     "indexed": true,
-    "directory": "pool/main/a/apt"
+    "directory": "pool/main/a/apt",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "attr",
     "version": "1:2.5.2-4",
     "indexed": true,
-    "directory": "pool/main/a/attr"
+    "directory": "pool/main/a/attr",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "audit",
     "version": "1:4.1.2-1build1",
     "indexed": true,
-    "directory": "pool/main/a/audit"
+    "directory": "pool/main/a/audit",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "base-files",
     "version": "14ubuntu6.2",
     "indexed": false,
-    "directory": null
+    "directory": "pool/main/b/base-files",
+    "snapshot": "20260901T120000Z",
+    "descriptor_recovered": true
   },
   {
     "source": "base-passwd",
     "version": "3.6.8",
     "indexed": true,
-    "directory": "pool/main/b/base-passwd"
+    "directory": "pool/main/b/base-passwd",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "bash",
     "version": "5.3-2ubuntu1",
     "indexed": true,
-    "directory": "pool/main/b/bash"
+    "directory": "pool/main/b/bash",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "binutils",
     "version": "2.46-3ubuntu2.2",
     "indexed": true,
-    "directory": "pool/main/b/binutils"
+    "directory": "pool/main/b/binutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "brotli",
     "version": "1.2.0-3ubuntu0.1",
     "indexed": true,
-    "directory": "pool/main/b/brotli"
+    "directory": "pool/main/b/brotli",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "bzip2",
     "version": "1.0.8-6build2",
     "indexed": true,
-    "directory": "pool/main/b/bzip2"
+    "directory": "pool/main/b/bzip2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "ca-certificates",
     "version": "20261130ubuntu0.26.04.1",
     "indexed": true,
-    "directory": "pool/main/c/ca-certificates"
+    "directory": "pool/main/c/ca-certificates",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "cdebconf",
     "version": "0.280ubuntu1",
     "indexed": true,
-    "directory": "pool/main/c/cdebconf"
+    "directory": "pool/main/c/cdebconf",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "cmake",
     "version": "4.2.3-2ubuntu2",
     "indexed": true,
-    "directory": "pool/main/c/cmake"
+    "directory": "pool/main/c/cmake",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "coreutils",
     "version": "9.7-3ubuntu2",
     "indexed": true,
-    "directory": "pool/main/c/coreutils"
+    "directory": "pool/main/c/coreutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "coreutils-from",
     "version": "0.0.0~ubuntu25",
     "indexed": true,
-    "directory": "pool/main/c/coreutils-from"
+    "directory": "pool/main/c/coreutils-from",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "curl",
     "version": "8.18.0-1ubuntu2.8",
     "indexed": true,
-    "directory": "pool/main/c/curl"
+    "directory": "pool/main/c/curl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "cyrus-sasl2",
     "version": "2.1.28+dfsg1-9ubuntu3.1",
     "indexed": true,
-    "directory": "pool/main/c/cyrus-sasl2"
+    "directory": "pool/main/c/cyrus-sasl2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "dash",
     "version": "0.5.12-12ubuntu3",
     "indexed": true,
-    "directory": "pool/main/d/dash"
+    "directory": "pool/main/d/dash",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "db5.3",
     "version": "5.3.28+dfsg2-10ubuntu1",
     "indexed": true,
-    "directory": "pool/main/d/db5.3"
+    "directory": "pool/main/d/db5.3",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "debconf",
     "version": "1.5.92",
     "indexed": true,
-    "directory": "pool/main/d/debconf"
+    "directory": "pool/main/d/debconf",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "debianutils",
     "version": "5.23.2build1",
     "indexed": true,
-    "directory": "pool/main/d/debianutils"
+    "directory": "pool/main/d/debianutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "diffutils",
     "version": "1:3.12-1",
     "indexed": true,
-    "directory": "pool/main/d/diffutils"
+    "directory": "pool/main/d/diffutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "dpkg",
     "version": "1.23.7ubuntu1",
     "indexed": true,
-    "directory": "pool/main/d/dpkg"
+    "directory": "pool/main/d/dpkg",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "e2fsprogs",
     "version": "1.47.2-3ubuntu4",
     "indexed": true,
-    "directory": "pool/main/e/e2fsprogs"
+    "directory": "pool/main/e/e2fsprogs",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "expat",
     "version": "2.7.4-1ubuntu0.5",
     "indexed": true,
-    "directory": "pool/main/e/expat"
+    "directory": "pool/main/e/expat",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "findutils",
     "version": "4.10.0-3build2",
     "indexed": true,
-    "directory": "pool/main/f/findutils"
+    "directory": "pool/main/f/findutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "freetype",
     "version": "2.14.2+dfsg-1ubuntu0.2",
     "indexed": true,
-    "directory": "pool/main/f/freetype"
+    "directory": "pool/main/f/freetype",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "fribidi",
     "version": "1.0.16-5",
     "indexed": true,
-    "directory": "pool/main/f/fribidi"
+    "directory": "pool/main/f/fribidi",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gcc-15",
     "version": "15.2.0-16ubuntu1",
     "indexed": true,
-    "directory": "pool/main/g/gcc-15"
+    "directory": "pool/main/g/gcc-15",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gcc-16",
     "version": "16-20260322-1ubuntu1.1",
     "indexed": true,
-    "directory": "pool/main/g/gcc-16"
+    "directory": "pool/main/g/gcc-16",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gcc-defaults",
     "version": "1.230ubuntu1",
     "indexed": true,
-    "directory": "pool/main/g/gcc-defaults"
+    "directory": "pool/main/g/gcc-defaults",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gdbm",
     "version": "1.26-1build1",
     "indexed": true,
-    "directory": "pool/main/g/gdbm"
+    "directory": "pool/main/g/gdbm",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "git",
     "version": "1:2.53.0-1ubuntu1.2",
     "indexed": true,
-    "directory": "pool/main/g/git"
+    "directory": "pool/main/g/git",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "glib2.0",
     "version": "2.88.0-1ubuntu0.1",
     "indexed": true,
-    "directory": "pool/main/g/glib2.0"
+    "directory": "pool/main/g/glib2.0",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "glibc",
     "version": "2.43-2ubuntu2.8",
     "indexed": true,
-    "directory": "pool/main/g/glibc"
+    "directory": "pool/main/g/glibc",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gmp",
     "version": "2:6.3.0+dfsg-5ubuntu2",
     "indexed": true,
-    "directory": "pool/main/g/gmp"
+    "directory": "pool/main/g/gmp",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gnupg2",
     "version": "2.4.8-4ubuntu3",
     "indexed": true,
-    "directory": "pool/main/g/gnupg2"
+    "directory": "pool/main/g/gnupg2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gnutls28",
     "version": "3.8.12-2ubuntu1.1",
     "indexed": true,
-    "directory": "pool/main/g/gnutls28"
+    "directory": "pool/main/g/gnutls28",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "graphite2",
     "version": "1.3.14-11ubuntu1.1",
     "indexed": true,
-    "directory": "pool/main/g/graphite2"
+    "directory": "pool/main/g/graphite2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "grep",
     "version": "3.12-1",
     "indexed": true,
-    "directory": "pool/main/g/grep"
+    "directory": "pool/main/g/grep",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "gzip",
     "version": "1.14-1~exp2ubuntu1.1",
     "indexed": true,
-    "directory": "pool/main/g/gzip"
+    "directory": "pool/main/g/gzip",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "harfbuzz",
     "version": "12.3.2-2",
     "indexed": true,
-    "directory": "pool/main/h/harfbuzz"
+    "directory": "pool/main/h/harfbuzz",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "hostname",
     "version": "3.25build1",
     "indexed": true,
-    "directory": "pool/main/h/hostname"
+    "directory": "pool/main/h/hostname",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "init-system-helpers",
     "version": "1.69",
     "indexed": true,
-    "directory": "pool/main/i/init-system-helpers"
+    "directory": "pool/main/i/init-system-helpers",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "isl",
     "version": "0.27-1build1",
     "indexed": true,
-    "directory": "pool/main/i/isl"
+    "directory": "pool/main/i/isl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "jansson",
     "version": "2.14-2build4",
     "indexed": true,
-    "directory": "pool/main/j/jansson"
+    "directory": "pool/main/j/jansson",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "jbigkit",
     "version": "2.1-6.1ubuntu3",
     "indexed": true,
-    "directory": "pool/main/j/jbigkit"
+    "directory": "pool/main/j/jbigkit",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "keyutils",
     "version": "1.6.3-6ubuntu3",
     "indexed": true,
-    "directory": "pool/main/k/keyutils"
+    "directory": "pool/main/k/keyutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "krb5",
     "version": "1.22.1-2ubuntu4.3",
     "indexed": true,
-    "directory": "pool/main/k/krb5"
+    "directory": "pool/main/k/krb5",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "lcms2",
     "version": "2.17-1ubuntu0.2",
     "indexed": true,
-    "directory": "pool/main/l/lcms2"
+    "directory": "pool/main/l/lcms2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "lerc",
     "version": "4.0.0+ds-5ubuntu2",
     "indexed": true,
-    "directory": "pool/main/l/lerc"
+    "directory": "pool/main/l/lerc",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libarchive",
     "version": "3.8.5-1ubuntu2.4",
     "indexed": true,
-    "directory": "pool/main/liba/libarchive"
+    "directory": "pool/main/liba/libarchive",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libbsd",
     "version": "0.12.2-2build2",
     "indexed": true,
-    "directory": "pool/main/libb/libbsd"
+    "directory": "pool/main/libb/libbsd",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libcap-ng",
     "version": "0.8.5-4build5",
     "indexed": true,
-    "directory": "pool/main/libc/libcap-ng"
+    "directory": "pool/main/libc/libcap-ng",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libdeflate",
     "version": "1.23-2ubuntu1",
     "indexed": true,
-    "directory": "pool/main/libd/libdeflate"
+    "directory": "pool/main/libd/libdeflate",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libedit",
     "version": "3.1-20251016-1",
     "indexed": true,
-    "directory": "pool/main/libe/libedit"
+    "directory": "pool/main/libe/libedit",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "liberror-perl",
     "version": "0.17030-1",
     "indexed": true,
-    "directory": "pool/main/libe/liberror-perl"
+    "directory": "pool/main/libe/liberror-perl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libffi",
     "version": "3.5.2-4",
     "indexed": true,
-    "directory": "pool/main/libf/libffi"
+    "directory": "pool/main/libf/libffi",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libgcrypt20",
     "version": "1.12.0-2ubuntu1",
     "indexed": false,
-    "directory": null
+    "directory": "pool/main/libg/libgcrypt20",
+    "snapshot": "20260901T120000Z",
+    "descriptor_recovered": true
   },
   {
     "source": "libgpg-error",
     "version": "1.58-2",
     "indexed": true,
-    "directory": "pool/main/libg/libgpg-error"
+    "directory": "pool/main/libg/libgpg-error",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libidn2",
     "version": "2.3.8-4build1",
     "indexed": true,
-    "directory": "pool/main/libi/libidn2"
+    "directory": "pool/main/libi/libidn2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libimagequant",
     "version": "4.4.1-1",
     "indexed": true,
-    "directory": "pool/main/libi/libimagequant"
+    "directory": "pool/main/libi/libimagequant",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libjpeg-turbo",
     "version": "2.1.5-4ubuntu4",
     "indexed": true,
-    "directory": "pool/main/libj/libjpeg-turbo"
+    "directory": "pool/main/libj/libjpeg-turbo",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libjpeg8-empty",
     "version": "8c-2ubuntu12",
     "indexed": true,
-    "directory": "pool/main/libj/libjpeg8-empty"
+    "directory": "pool/main/libj/libjpeg8-empty",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libjsoncpp",
     "version": "1.9.6-5",
     "indexed": true,
-    "directory": "pool/main/libj/libjsoncpp"
+    "directory": "pool/main/libj/libjsoncpp",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libmd",
     "version": "1.1.0-2build4",
     "indexed": true,
-    "directory": "pool/main/libm/libmd"
+    "directory": "pool/main/libm/libmd",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libpng1.6",
     "version": "1.6.57-1ubuntu0.1",
     "indexed": true,
-    "directory": "pool/main/libp/libpng1.6"
+    "directory": "pool/main/libp/libpng1.6",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libpsl",
     "version": "0.21.2-1.1build2",
     "indexed": true,
-    "directory": "pool/main/libp/libpsl"
+    "directory": "pool/main/libp/libpsl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libseccomp",
     "version": "2.6.0-2ubuntu5",
     "indexed": true,
-    "directory": "pool/main/libs/libseccomp"
+    "directory": "pool/main/libs/libseccomp",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libselinux",
     "version": "3.9-4build1",
     "indexed": true,
-    "directory": "pool/main/libs/libselinux"
+    "directory": "pool/main/libs/libselinux",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libsemanage",
     "version": "3.9-1build1",
     "indexed": true,
-    "directory": "pool/main/libs/libsemanage"
+    "directory": "pool/main/libs/libsemanage",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libsepol",
     "version": "3.9-2",
     "indexed": true,
-    "directory": "pool/main/libs/libsepol"
+    "directory": "pool/main/libs/libsepol",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libssh2",
     "version": "1.11.1-1ubuntu0.26.04.4",
     "indexed": true,
-    "directory": "pool/main/libs/libssh2"
+    "directory": "pool/main/libs/libssh2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libtasn1-6",
     "version": "4.21.0-2",
     "indexed": true,
-    "directory": "pool/main/libt/libtasn1-6"
+    "directory": "pool/main/libt/libtasn1-6",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libunistring",
     "version": "1.3-2build1",
     "indexed": true,
-    "directory": "pool/main/libu/libunistring"
+    "directory": "pool/main/libu/libunistring",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libuv1",
     "version": "1.51.0-2ubuntu1",
     "indexed": true,
-    "directory": "pool/main/libu/libuv1"
+    "directory": "pool/main/libu/libuv1",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libwebp",
     "version": "1.5.0-0.1build1",
     "indexed": true,
-    "directory": "pool/main/libw/libwebp"
+    "directory": "pool/main/libw/libwebp",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libxau",
     "version": "1:1.0.11-1build2",
     "indexed": true,
-    "directory": "pool/main/libx/libxau"
+    "directory": "pool/main/libx/libxau",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libxcb",
     "version": "1.17.0-2ubuntu1",
     "indexed": true,
-    "directory": "pool/main/libx/libxcb"
+    "directory": "pool/main/libx/libxcb",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libxcrypt",
     "version": "1:4.5.1-1",
     "indexed": true,
-    "directory": "pool/main/libx/libxcrypt"
+    "directory": "pool/main/libx/libxcrypt",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libxdmcp",
     "version": "1:1.1.5-2",
     "indexed": true,
-    "directory": "pool/main/libx/libxdmcp"
+    "directory": "pool/main/libx/libxdmcp",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libxml2",
     "version": "2.15.2+dfsg-0.1ubuntu0.3",
     "indexed": true,
-    "directory": "pool/main/libx/libxml2"
+    "directory": "pool/main/libx/libxml2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "libzstd",
     "version": "1.5.7+dfsg-3ubuntu0.1",
     "indexed": true,
-    "directory": "pool/main/libz/libzstd"
+    "directory": "pool/main/libz/libzstd",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "linux",
     "version": "7.0.0-48.48",
     "indexed": true,
-    "directory": "pool/main/l/linux"
+    "directory": "pool/main/l/linux",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "lz4",
     "version": "1.10.0-8",
     "indexed": true,
-    "directory": "pool/main/l/lz4"
+    "directory": "pool/main/l/lz4",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "make-dfsg",
     "version": "4.4.1-3",
     "indexed": true,
-    "directory": "pool/main/m/make-dfsg"
+    "directory": "pool/main/m/make-dfsg",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "mawk",
     "version": "1.3.4.20260129-1",
     "indexed": true,
-    "directory": "pool/main/m/mawk"
+    "directory": "pool/main/m/mawk",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "media-types",
     "version": "14.0.0build1",
     "indexed": true,
-    "directory": "pool/main/m/media-types"
+    "directory": "pool/main/m/media-types",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "mpclib3",
     "version": "1.3.1-3",
     "indexed": true,
-    "directory": "pool/main/m/mpclib3"
+    "directory": "pool/main/m/mpclib3",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "mpfr4",
     "version": "4.2.2-3",
     "indexed": true,
-    "directory": "pool/main/m/mpfr4"
+    "directory": "pool/main/m/mpfr4",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "ncurses",
     "version": "6.6+20251231-1",
     "indexed": true,
-    "directory": "pool/main/n/ncurses"
+    "directory": "pool/main/n/ncurses",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "netbase",
     "version": "6.5build1",
     "indexed": true,
-    "directory": "pool/main/n/netbase"
+    "directory": "pool/main/n/netbase",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "nettle",
     "version": "3.10.2-1",
     "indexed": true,
-    "directory": "pool/main/n/nettle"
+    "directory": "pool/main/n/nettle",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "nghttp2",
     "version": "1.68.0-2ubuntu0.3",
     "indexed": true,
-    "directory": "pool/main/n/nghttp2"
+    "directory": "pool/main/n/nghttp2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "ninja-build",
     "version": "1.13.2-1",
     "indexed": true,
-    "directory": "pool/universe/n/ninja-build"
+    "directory": "pool/universe/n/ninja-build",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "openjpeg2",
     "version": "2.5.4-1ubuntu0.2",
     "indexed": true,
-    "directory": "pool/main/o/openjpeg2"
+    "directory": "pool/main/o/openjpeg2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "openldap",
     "version": "2.6.13+dfsg-0ubuntu0.26.04.1",
     "indexed": true,
-    "directory": "pool/main/o/openldap"
+    "directory": "pool/main/o/openldap",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "openssl",
     "version": "3.5.5-1ubuntu3.8",
     "indexed": true,
-    "directory": "pool/main/o/openssl"
+    "directory": "pool/main/o/openssl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "p11-kit",
     "version": "0.26.2-2",
     "indexed": true,
-    "directory": "pool/main/p/p11-kit"
+    "directory": "pool/main/p/p11-kit",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "pam",
     "version": "1.7.0-5ubuntu3.1",
     "indexed": false,
-    "directory": null
+    "directory": "pool/main/p/pam",
+    "snapshot": "20260901T120000Z",
+    "descriptor_recovered": true
   },
   {
     "source": "pcre2",
     "version": "10.46-1build1",
     "indexed": true,
-    "directory": "pool/main/p/pcre2"
+    "directory": "pool/main/p/pcre2",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "perl",
     "version": "5.40.1-7ubuntu0.5",
     "indexed": true,
-    "directory": "pool/main/p/perl"
+    "directory": "pool/main/p/perl",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "pillow",
     "version": "12.1.1-2ubuntu1.6",
     "indexed": true,
-    "directory": "pool/main/p/pillow"
+    "directory": "pool/main/p/pillow",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "pkgconf",
     "version": "2.5.1-4",
     "indexed": true,
-    "directory": "pool/main/p/pkgconf"
+    "directory": "pool/main/p/pkgconf",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "procps",
     "version": "2:4.0.4-9ubuntu1",
     "indexed": true,
-    "directory": "pool/main/p/procps"
+    "directory": "pool/main/p/procps",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "python3-defaults",
     "version": "3.14.3-0ubuntu2",
     "indexed": true,
-    "directory": "pool/main/p/python3-defaults"
+    "directory": "pool/main/p/python3-defaults",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "python3.14",
     "version": "3.14.4-1ubuntu0.2",
     "indexed": true,
-    "directory": "pool/main/p/python3.14"
+    "directory": "pool/main/p/python3.14",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "raqm",
     "version": "0.10.4-1",
     "indexed": true,
-    "directory": "pool/main/r/raqm"
+    "directory": "pool/main/r/raqm",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "readline",
     "version": "8.3-4",
     "indexed": true,
-    "directory": "pool/main/r/readline"
+    "directory": "pool/main/r/readline",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "rhash",
     "version": "1.4.6-1.1",
     "indexed": true,
-    "directory": "pool/main/r/rhash"
+    "directory": "pool/main/r/rhash",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "rpcsvc-proto",
     "version": "1.4.3-1build1",
     "indexed": true,
-    "directory": "pool/main/r/rpcsvc-proto"
+    "directory": "pool/main/r/rpcsvc-proto",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "rtmpdump",
     "version": "2.4+20151223.gitfa8646d.1-3",
     "indexed": true,
-    "directory": "pool/main/r/rtmpdump"
+    "directory": "pool/main/r/rtmpdump",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "rust-coreutils",
     "version": "0.8.0-0ubuntu3",
     "indexed": true,
-    "directory": "pool/main/r/rust-coreutils"
+    "directory": "pool/main/r/rust-coreutils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "sed",
     "version": "4.9-2ubuntu1",
     "indexed": true,
-    "directory": "pool/main/s/sed"
+    "directory": "pool/main/s/sed",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "sensible-utils",
     "version": "0.0.26build1",
     "indexed": true,
-    "directory": "pool/main/s/sensible-utils"
+    "directory": "pool/main/s/sensible-utils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "shadow",
     "version": "1:4.17.4-2ubuntu3",
     "indexed": true,
-    "directory": "pool/main/s/shadow"
+    "directory": "pool/main/s/shadow",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "sqlite3",
     "version": "3.46.1-9ubuntu0.5",
     "indexed": true,
-    "directory": "pool/main/s/sqlite3"
+    "directory": "pool/main/s/sqlite3",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "systemd",
     "version": "259.5-0ubuntu3.4",
     "indexed": true,
-    "directory": "pool/main/s/systemd"
+    "directory": "pool/main/s/systemd",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "sysvinit",
     "version": "3.15-5ubuntu1",
     "indexed": true,
-    "directory": "pool/main/s/sysvinit"
+    "directory": "pool/main/s/sysvinit",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "tar",
     "version": "1.35+dfsg-4ubuntu0.4",
     "indexed": true,
-    "directory": "pool/main/t/tar"
+    "directory": "pool/main/t/tar",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "tiff",
     "version": "4.7.0-3ubuntu5.2",
     "indexed": true,
-    "directory": "pool/main/t/tiff"
+    "directory": "pool/main/t/tiff",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "tzdata",
     "version": "2026f-0ubuntu0.26.04.1",
     "indexed": true,
-    "directory": "pool/main/t/tzdata"
+    "directory": "pool/main/t/tzdata",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "ubuntu-keyring",
     "version": "2023.11.28.1build1",
     "indexed": true,
-    "directory": "pool/main/u/ubuntu-keyring"
+    "directory": "pool/main/u/ubuntu-keyring",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "unzip",
     "version": "6.0-29ubuntu1",
     "indexed": true,
-    "directory": "pool/main/u/unzip"
+    "directory": "pool/main/u/unzip",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "util-linux",
     "version": "2.41.3-3ubuntu2",
     "indexed": true,
-    "directory": "pool/main/u/util-linux"
+    "directory": "pool/main/u/util-linux",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "wget",
     "version": "1.25.0-2ubuntu4.4",
     "indexed": true,
-    "directory": "pool/main/w/wget"
+    "directory": "pool/main/w/wget",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "xxhash",
     "version": "0.8.3-2build1",
     "indexed": true,
-    "directory": "pool/main/x/xxhash"
+    "directory": "pool/main/x/xxhash",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "xz-utils",
     "version": "5.8.3-1ubuntu0.1",
     "indexed": true,
-    "directory": "pool/main/x/xz-utils"
+    "directory": "pool/main/x/xz-utils",
+    "snapshot": "20261215T220000Z"
   },
   {
     "source": "zlib",
     "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2",
     "indexed": true,
-    "directory": "pool/main/z/zlib"
+    "directory": "pool/main/z/zlib",
+    "snapshot": "20261215T220000Z"
   }
 ]
