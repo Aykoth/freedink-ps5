@@ -26,6 +26,8 @@ int continue_slot=0;
 bool about_open=false, options_open=false;
 int option_row=0;
 bool settings_saved=true;
+int volume_direction=0;
+Uint32 volume_repeat_at=0;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
 SDL_Surface *back_arrow=nullptr;
@@ -128,21 +130,39 @@ bool draw(int i, SDL_Rect dst) {
 }
 bool hd_title_input(int cursor) {
     int actions[3];
-    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;options_open=false;return false;}
+    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;options_open=false;volume_direction=0;return false;}
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
     if(options_open) {
-        if(sjoy.upd || sjoy.downd) {option_row=(option_row+(sjoy.downd?1:2))%3; hd_title_click();}
-        if(option_row<2 && (sjoy.leftd || sjoy.rightd)) {
-            int volume=option_row==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1);
-            int adjusted=SDL_clamp(volume+(sjoy.rightd?16:-16),0,MIX_MAX_VOLUME);
-            if(option_row==0) Mix_VolumeMusic(adjusted);
-            else Mix_MasterVolume(adjusted);
-            settings_saved=hd_audio_settings_save();
+        if(sjoy.upd || sjoy.downd) {
+            option_row=(option_row+(sjoy.downd?1:2))%3;
+            volume_direction=0;
             hd_title_click();
+        }
+        int direction=option_row<2 ? int(bool(sjoy.right))-int(bool(sjoy.left)) : 0;
+        Uint32 now=SDL_GetTicks();
+        bool adjust=false;
+        if(!direction) volume_direction=0;
+        else if(direction!=volume_direction || sjoy.leftd || sjoy.rightd) {
+            volume_direction=direction;
+            volume_repeat_at=now+350;
+            adjust=true;
+        } else if(SDL_TICKS_PASSED(now,volume_repeat_at)) {
+            volume_repeat_at=now+120;
+            adjust=true;
+        }
+        if(adjust) {
+            int volume=option_row==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1);
+            int adjusted=SDL_clamp(volume+direction*16,0,MIX_MAX_VOLUME);
+            if(adjusted!=volume) {
+                if(option_row==0) Mix_VolumeMusic(adjusted);
+                else Mix_MasterVolume(adjusted);
+                settings_saved=hd_audio_settings_save();
+                hd_title_click();
+            }
         }
         if(hd_circle_pressed || sjoy.button[ACTION_MENU] ||
            (option_row==2 && sjoy.button[ACTION_ATTACK])) {
-            options_open=false; hd_title_click();
+            options_open=false; volume_direction=0; hd_title_click();
         }
         sjoy.button[ACTION_MENU]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_ATTACK]=0;
         return true;
@@ -176,7 +196,7 @@ bool hd_title_input(int cursor) {
     if(sjoy.button[ACTION_ATTACK]) {
         hd_title_click();
         sjoy.button[ACTION_ATTACK]=0;
-        if(selected==5) {options_open=about_panel!=nullptr;option_row=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
+        if(selected==5) {options_open=about_panel!=nullptr;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
             continue_slot=hd_latest_save();
             if(continue_slot && locate(actions[1],"CLICK")) {
                 run_script(actions[1]);
