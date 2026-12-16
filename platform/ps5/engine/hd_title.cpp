@@ -13,14 +13,17 @@ int hd_latest_save();
 
 namespace {
 const char *scripts[]={"start-1","start-2","start-4"};
-const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue"};
-SDL_Surface *images[6]={};
+const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about"};
+SDL_Surface *images[7]={};
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
 int continue_slot=0;
-SDL_Surface *glows[4]={};
-float scales[4]={1.15f,1.f,1.f,1.f};
+bool about_open=false;
+hd::Font about_font={};
+SDL_Surface *about_panel=nullptr;
+SDL_Surface *glows[5]={};
+float scales[5]={1.15f,1.f,1.f,1.f,1.f};
 Uint32 last_frame=0;
 
 // Cache a soft alpha-mask halo, rather than a rectangular highlight.
@@ -62,7 +65,7 @@ bool title_bindings(int *out) {
 bool prepare() {
     if(attempted) return ready;
     attempted=true;
-    for(int i=0;i<6;++i) {
+    for(int i=0;i<7;++i) {
         char path[160];
         SDL_snprintf(path,sizeof(path),"/data/freedink/hd/interface/ipad/%s.rttex",files[i]);
         images[i]=hd::texture(path);
@@ -73,7 +76,13 @@ bool prepare() {
     }
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
-    if(ready) for(int i=0;i<4;++i) glows[i]=make_glow(images[i+2]);
+    if(ready) {
+        about_panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
+        if(!hd::font("/data/freedink/hd/interface/font_normal.rtfont",about_font)) {
+            SDL_FreeSurface(about_panel); about_panel=nullptr;
+        }
+    }
+    if(ready) for(int i=0;i<5;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
         SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
         if(fire && fire->w==1024 && fire->h==1024) {
@@ -98,16 +107,32 @@ bool draw(int i, SDL_Rect dst) {
 }
 bool hd_title_input(int cursor) {
     int actions[3];
-    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;return false;}
+    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;return false;}
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(about_open) {
+        if(sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_TALK] || sjoy.button[ACTION_MENU]) {
+            sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
+            about_open=false; hd_title_click();
+        }
+        return true;
+    }
     int previous=selected;
-    if(sjoy.leftd || sjoy.upd) selected=(selected+3)%4;
-    if(sjoy.rightd || sjoy.downd) selected=(selected+1)%4;
+    // Follow visual order, not the legacy script/action indices.
+    static const int next[]={1,3,0,4,2};
+    static const int previous_button[]={2,0,4,1,3};
+    if(sjoy.leftd) { do {selected=previous_button[selected];} while((selected==3 && !continue_slot)||(selected==4 && !about_panel)); }
+    if(sjoy.rightd) { do {selected=next[selected];} while((selected==3 && !continue_slot)||(selected==4 && !about_panel)); }
+    if(sjoy.upd || sjoy.downd) {
+        if(selected==0 || selected==1) selected=about_panel?4:2;
+        else if(selected==3) selected=2;
+        else if(selected==4) selected=0;
+        else selected=continue_slot?3:1;
+    }
     if(previous!=selected) hd_title_click();
     if(sjoy.button[ACTION_ATTACK]) {
         hd_title_click();
         sjoy.button[ACTION_ATTACK]=0;
-        if(selected==3) {
+        if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
             continue_slot=hd_latest_save();
             if(continue_slot && locate(actions[1],"CLICK")) {
                 run_script(actions[1]);
@@ -141,11 +166,11 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_BlitScaled(fire,nullptr,frame,&dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
-    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{280,410,81,40},{416,300,160,50}};
+    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{400,390,81,40},{416,300,160,50},{150,385,139,50}};
     Uint32 now=SDL_GetTicks();
     float delta=last_frame?SDL_min(now-last_frame,120u)/120.f:1.f;
     last_frame=now;
-    for(int i=0;i<4;++i) {
+    for(int i=0;i<5;++i) {
         SDL_Rect r=buttons[i];
         float goal=(!loading && i==selected)?1.15f:1.f;
         float change=0.15f*delta;
@@ -157,11 +182,24 @@ bool hd_title_render(SDL_Surface *target) {
             SDL_Rect halo={r.x-px,r.y-py,r.w+2*px,r.h+2*py};
             SDL_BlitScaled(glows[i],nullptr,frame,&halo);
         }
-        Uint8 shade=(i==3 && !continue_slot)?90:((i==selected || loading)?255:178);
+        Uint8 shade=((i==3 && !continue_slot)||(i==4 && !about_panel))?90:((i==selected || loading)?255:178);
         SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
         bool ok=draw(i+2,r);
         SDL_SetSurfaceColorMod(images[i+2],255,255,255);
         if(!ok) return false;
+    }
+    if(about_open && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        const char *lines[]={"About GNU FreeDink","Dink Smallwood - Seth A. Robinson / RTsoft",
+            "GNU FreeDink - Sylvain Beucler and contributors",
+            "Native PS5 port - Aykoth","RC3 development build","GNU GPL v3 or later (engine)",
+            "Game assets supplied by the player","github.com/Aykoth/freedink-ps5","Press confirm or back to return"};
+        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+        for(int i=0;i<9;++i) {
+            int w=about_font.text(lines[i]);
+            if(w>0 && w<510) about_font.text(lines[i],frame,(640-w)/2,92+i*32);
+        }
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;
