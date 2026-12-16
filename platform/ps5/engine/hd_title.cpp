@@ -77,6 +77,18 @@ bool prepare() {
         if(fire && (fire->w!=1024 || fire->h!=1024)) {
             SDL_FreeSurface(fire); fire=nullptr;
         }
+        // Feather the upper edge of each animation cell to avoid a
+        // flashing horizontal seam when composited over the stone.
+        if(fire && SDL_LockSurface(fire)==0) {
+            constexpr int fade=16;
+            for(int cell=0;cell<4;++cell)
+                for(int y=0;y<fade;++y) {
+                    Uint8 *row=static_cast<Uint8*>(fire->pixels)+(cell*256+y)*fire->pitch;
+                    for(int x=0;x<fire->w;++x)
+                        row[x*4+3]=row[x*4+3]*y/fade;
+                }
+            SDL_UnlockSurface(fire);
+        }
     }
     return ready;
 }
