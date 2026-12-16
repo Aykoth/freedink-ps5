@@ -121,8 +121,13 @@ int PlayMidi(char *name) {
   audio_log("music_loaded path=%s type=%d elapsed=%u",path,(int)Mix_GetMusicType(music_data),SDL_GetTicks()-t);
   int loops=loop_midi?-1:1;
 #ifdef FREEDINK_HD_INTERFACE
-  if(hd_menu) loops=-1;
+  // HD base campaign music is continuous; preserve classic/D-Mod policy.
+  if(hd_menu || (paths_getdmoddir() &&
+      !strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
+      exist("/data/freedink/hd/interface/ipad/bkgd_stone.rttex") &&
+      Mix_GetMusicType(music_data)==MUS_OGG)) loops=-1;
 #endif
+  audio_log("music_loop_count=%d",loops);
   int rc=Mix_PlayMusic(music_data,loops);
   audio_log("music_play result=%d playing=%d volume=%d error=%s",rc,Mix_PlayingMusic(),Mix_VolumeMusic(-1),rc<0?Mix_GetError():"none");
   if(rc<0){release_music();free(path);return 0;}

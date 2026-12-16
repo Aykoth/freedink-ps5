@@ -34,12 +34,12 @@ bool hd_pause_render(SDL_Surface *target) {
         int width = font.text(label);
         if (width <= 0 || width > 460) return false;
         int y = 36 + (i-1)*48;
-        SDL_SetSurfaceColorMod(font.atlas, i == c.cur ? 65 : 40, i == c.cur ? 24 : 30, 12);
-        if (font.text(label, frame, (570-width)/2, y) < 0) return false;
         if (i == c.cur) {
-            SDL_Rect mark = {36,y+16,8,8};
-            SDL_FillRect(frame,&mark,SDL_MapRGBA(frame->format,65,24,12,255));
-        }
+            SDL_Rect highlight = {34,y-4,502,42};
+            SDL_FillRect(frame,&highlight,SDL_MapRGBA(frame->format,91,55,28,255));
+            SDL_SetSurfaceColorMod(font.atlas,255,224,155);
+        } else SDL_SetSurfaceColorMod(font.atlas,40,30,12);
+        if (font.text(label, frame, (570-width)/2, y) < 0) return false;
     }
     SDL_SetSurfaceBlendMode(frame, SDL_BLENDMODE_BLEND);
     SDL_Rect dst = {35,28,570,365};
