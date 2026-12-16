@@ -66,9 +66,10 @@ patch configuration automatically. When changing targets, mount the matching
 application folder rather than the previous copy with the same title ID.
 
 The RC3 external storage implementation has passed host tests and native
-compilation. M.2 (/mnt/ext1) passed six PS5 hardware tests, including asset
-extraction, gameplay, persistent saves, D-Mod installation and launch, and
-clean exit. USB hardware validation remains pending. ShadowMountPlus cannot
+compilation. M.2 (/mnt/ext1) and USB0 (/mnt/usb0) each passed six PS5
+hardware tests, including asset extraction, gameplay, persistent saves,
+D-Mod installation and launch, and clean exit. USB1–7 support the same
+implementation but have not been individually tested. ShadowMountPlus cannot
 mount two copies with the same title ID simultaneously; select one
 production installation at a time. Private development test copies can
 use temporary distinct IDs, while the published package stays PPSA89215.
