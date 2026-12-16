@@ -51,8 +51,13 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 - [ ] Setup and native executable support for selected internal, USB and extended
   storage. Implemented explicit targets for /data, /mnt/ext1 and /mnt/usb0–7;
   Setup FTP and storage isolation regression tests pass (57/57 total), and
-  internal, ext1 and USB0 native builds pass signed integrity checks. Hardware
-  mount, gameplay, save and D-Mod verification remains pending.
+  internal, ext1 and USB0 native builds pass signed integrity checks.
+  M.2 (/mnt/ext1) passed 6/6 hardware tests: first-launch extraction, HD
+  menu/audio, gameplay and save, restart persistence, Mystery Island
+  installation/launch, and clean exit. Verified the external campaign save
+  and installed Island directory over FTP. USB hardware validation remains
+  pending. Temporary distinct test application IDs avoid ShadowMountPlus
+  conflicts without changing the production title ID or selected data root.
 - [ ] Automatic CA provisioning in the final Linux AppImage and Windows Setup.
 - [ ] FFPKG/UFS2 package, directory package, corresponding source and final
   distribution validation; no bundled personal or proprietary game assets.
