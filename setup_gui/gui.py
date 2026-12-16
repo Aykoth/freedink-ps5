@@ -144,12 +144,18 @@ class Setup(QWidget):
             self.auto_ftp.setChecked(False)
         self.auto_ftp.setEnabled(supported)
 
+    def start_worker(self, args):
+        if getattr(sys, 'frozen', False):
+            self.process.start(sys.executable, ['--worker', Path(args[1]).stem, *args[2:]])
+        else:
+            self.process.start(sys.executable, args)
+
     def deploy(self):
         output, host, port = self.pending_deployment
         self.busy(True)
         self.progress.setRange(0, 0)
         self.task = "deploy"
-        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port)])
+        self.start_worker(["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port)])
 
     def test_ftp(self):
         host = self.ftp_host.text().strip()
@@ -159,7 +165,7 @@ class Setup(QWidget):
         self.log.appendPlainText("Testing FTP connection (read-only)...")
         self.busy(True)
         self.task = "ftp"
-        self.process.start(sys.executable, ["-u", str(Path(__file__).with_name("ftp_test.py")), host, str(self.ftp_port.value()), self.storage.currentData()])
+        self.start_worker(["-u", str(Path(__file__).with_name("ftp_test.py")), host, str(self.ftp_port.value()), self.storage.currentData()])
 
     def choose(self, key):
         field = self.fields[key]
@@ -210,7 +216,7 @@ class Setup(QWidget):
         self.progress.setRange(0, 0)
         self.busy(True)
         self.task = "build"
-        self.process.start(sys.executable, args)
+        self.start_worker(args)
     def read(self):
         self.log.insertPlainText(bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace"))
         self.log.ensureCursorVisible()
