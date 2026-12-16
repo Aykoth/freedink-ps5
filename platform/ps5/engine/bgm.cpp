@@ -74,6 +74,13 @@ int something_playing(void)
 }
 
 
+#ifdef FREEDINK_HD_INTERFACE
+const char *hd_current_music()
+{
+  return midi_active && music_data && Mix_PlayingMusic() && last_midi ? last_midi : "";
+}
+#endif
+
 /**
  * Clean-up music when it's finished or manually halted
  */

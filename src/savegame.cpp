@@ -40,6 +40,16 @@
 #include "gfx_palette.h"
 #include "ImageLoader.h"
 
+#ifdef FREEDINK_HD_INTERFACE
+extern const char *hd_current_music();
+static bool hd_music_save_enabled()
+{
+  return paths_getdmoddir() &&
+      !strcmp(paths_getdmoddir(), "/data/freedink/dink");
+}
+static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
+#endif
+
 /*bool*/int add_time_to_saved_game(int num)
 {
   FILE *f = NULL;
@@ -244,7 +254,22 @@
       play.func[i].func[20-1] = '\0'; // safety
     }
   /* Remains 750 unused chars at the end of the file. */
-  /* fread(play.cbuff, 750, 1, f); */
+#ifdef FREEDINK_HD_INTERFACE
+  char saved_music[241] = {};
+  bool saved_music_known = false;
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      if (fread(record, 1, sizeof(record), f) == sizeof(record) &&
+          !memcmp(record, hd_music_magic, sizeof(hd_music_magic)) &&
+          memchr(record + 8, 0, sizeof(saved_music)))
+        {
+          memcpy(saved_music, record + 8, sizeof(saved_music));
+          saved_music_known = !strchr(saved_music, '/') &&
+              !strchr(saved_music, 92) && !strstr(saved_music, "..");
+        }
+    }
+#endif
 
   fclose(f);
 
@@ -335,22 +360,15 @@
   draw_screen_game();
   log_info("Map drawn.");
 #ifdef FREEDINK_HD_INTERFACE
-  // An inherited soundtrack is lost when loading from the title screen.
-  // Only recover a known track from the saved previous map, never guess
-  // a track for an explicitly silent screen or override a script's music.
-  if (mode == 2 && midi_active && !something_playing() &&
-      paths_getdmoddir() && !strcmp(paths_getdmoddir(), "/data/freedink/dink") &&
-      *pplayer_map >= 1 && *pplayer_map <= 768 &&
-      g_dmod.map.music[*pplayer_map] == 0 &&
-      play.last_map >= 1 && play.last_map <= 768 &&
-      g_dmod.map.loc[play.last_map] > 0 &&
-      g_dmod.map.music[play.last_map] > 0)
+  // Restore only inherited music; explicit map and script music wins.
+  if (hd_music_save_enabled() && *pplayer_map >= 1 && *pplayer_map <= 768)
     {
-      int track = g_dmod.map.music[play.last_map];
-      if (track > 1000) track -= 1000;
-      char filename[32];
-      snprintf(filename, sizeof(filename), "%d.mid", track);
-      PlayMidi(filename);
+      log_info("HD music restore: map=%d track=%d last_map=%d known=%d playing=%d",
+          *pplayer_map, g_dmod.map.music[*pplayer_map], play.last_map,
+          saved_music_known, something_playing());
+      if (saved_music_known && saved_music[0] && midi_active &&
+          !something_playing() && g_dmod.map.music[*pplayer_map] == 0)
+        PlayMidi(saved_music);
     }
 #endif
 
@@ -501,7 +519,17 @@ void save_game(int num)
       fwrite(play.func[i].file, 10, 1, f);
       fwrite(play.func[i].func, 20, 1, f);
     }
-  fwrite(skipbuf, 750, 1, f);
+#ifdef FREEDINK_HD_INTERFACE
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      memcpy(record, hd_music_magic, sizeof(hd_music_magic));
+      snprintf(record + 8, 241, "%s", hd_current_music());
+      fwrite(record, sizeof(record), 1, f);
+    }
+  else
+#endif
+    fwrite(skipbuf, 750, 1, f);
 
   fclose(f);
 }
