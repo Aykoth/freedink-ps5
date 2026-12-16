@@ -176,3 +176,8 @@ previous HD test install, the repair adds exactly the previously omitted
 dir.ff without changing any prior manifest entry, and updates the
 installed archive/manifest. Other differing asset manifests must still
 be rejected rather than merged.
+
+The tester subsequently confirmed on PS5 that the restored save machine
+is displayed properly. Saving/loading behavior remains a separate gameplay
+validation item. All seven existing save files were hash-verified unchanged
+during the targeted repair.
