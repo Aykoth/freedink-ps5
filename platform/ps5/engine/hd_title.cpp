@@ -1,6 +1,8 @@
 #include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "hd_title.h"
+#include "hd_glow.h"
+#include "log.h"
 #include "ps5_dmod_ui.h"
 #include "hd_resources.h"
 #include "game_engine.h"
@@ -190,16 +192,14 @@ SDL_Surface *make_glow(SDL_Surface *src) {
     if(!out) return nullptr;
     if(SDL_LockSurface(src)<0) { SDL_FreeSurface(out); return nullptr; }
     if(SDL_LockSurface(out)<0) { SDL_UnlockSurface(src); SDL_FreeSurface(out); return nullptr; }
-    for(int y=0;y<out->h;++y) for(int x=0;x<out->w;++x) {
-        unsigned sum=0;
-        for(int dy=-5;dy<=5;++dy) for(int dx=-5;dx<=5;++dx) {
-            int sx=x-6+dx,sy=y-6+dy;
-            if(sx>=0 && sy>=0 && sx<src->w && sy<src->h)
-                sum+=static_cast<Uint8*>(src->pixels)[sy*src->pitch+sx*4+3];
-        }
-        Uint8 *d=static_cast<Uint8*>(out->pixels)+y*out->pitch+x*4;
-        d[0]=255; d[1]=177; d[2]=45; d[3]=sum/121;
+    auto *columns=static_cast<unsigned *>(SDL_calloc(src->w,sizeof(unsigned)));
+    if(!columns) {
+        SDL_UnlockSurface(out); SDL_UnlockSurface(src); SDL_FreeSurface(out);
+        return nullptr;
     }
+    hd_glow_rgba(static_cast<const Uint8 *>(src->pixels),src->w,src->h,src->pitch,
+                 static_cast<Uint8 *>(out->pixels),out->pitch,columns);
+    SDL_free(columns);
     SDL_UnlockSurface(out); SDL_UnlockSurface(src);
     SDL_SetSurfaceBlendMode(out,SDL_BLENDMODE_BLEND);
     return out;
@@ -251,6 +251,7 @@ static SDL_Surface *stack_addon_label(SDL_Surface *src) {
 bool prepare() {
     if(attempted) return ready;
     attempted=true;
+    const Uint32 started=SDL_GetTicks();
     for(int i=0;i<8;++i) {
         char path[160];
         SDL_snprintf(path,sizeof(path),FD_DATA_PATH("/hd/interface/ipad/%s.rttex"),files[i]);
@@ -292,6 +293,7 @@ bool prepare() {
         }
         SDL_FreeSurface(fire);
     }
+    if(ready) log_info("HD title resources ready in %u ms",SDL_GetTicks()-started);
     return ready;
 }
 void draw_back(bool active, int y=332, int h=48) {

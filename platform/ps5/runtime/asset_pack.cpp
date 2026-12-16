@@ -57,7 +57,7 @@ static void progress(unsigned done,unsigned count,unsigned long long bytes,unsig
  SDL_Rect bar={w/8,h*62/100,w*3/4,h/35};SDL_FillRect(screen,&bar,SDL_MapRGB(screen->format,52,60,50));
  unsigned pct=total?(unsigned)(bytes*100/total):0;if(pct>100)pct=100;bar.w=bar.w*pct/100;SDL_FillRect(screen,&bar,SDL_MapRGB(screen->format,182,160,107));
  char msg[120];snprintf(msg,sizeof(msg),"%u%%   -   %u / %u files processed",pct,done,count);label(font,msg,h*70/100,gold);
- if(strcmp(state,"All game assets prepared successfully")==0) label(font,"(X) Continue",h*78/100,gold);
+ if(strcmp(state,"All game assets prepared successfully")==0) label(font,"Starting FreeDink...",h*78/100,gold);
  else if(strncmp(state,"Extraction failed",17)==0) label(font,"(X) Retry",h*78/100,gold);
  label(font,"PPSA89215 - Existing saved games will be preserved",h*88/100,muted);
  SDL_UpdateWindowSurface(g_display->window);
@@ -148,6 +148,13 @@ bool ps5_extract_assets(){
   checkpoint("asset: awaiting retry\n");
   if(screen)wait_cross();else SDL_Delay(5000);
  }
- if(g_display){wait_cross();splash_end();delete g_display;g_display=nullptr;}
+ if(g_display){
+  // Successful verification/extraction should never block on a button.
+  // Keep the completion indication briefly visible; retry still requires
+  // explicit confirmation after a failure.
+  checkpoint("asset: continuing automatically\n");
+  if(screen) SDL_Delay(300);
+  splash_end();delete g_display;g_display=nullptr;
+ }
  return true;
 }
