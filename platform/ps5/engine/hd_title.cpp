@@ -7,24 +7,26 @@
 #include "dinkc.h"
 #include "input.h"
 #include "paths.h"
+#include "SDL_mixer.h"
 
 void hd_title_click();
 int hd_latest_save();
 
 namespace {
 const char *scripts[]={"start-1","start-2","start-4"};
-const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about"};
-SDL_Surface *images[7]={};
+const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about","main_but_options"};
+SDL_Surface *images[8]={};
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
 int continue_slot=0;
-bool about_open=false;
+bool about_open=false, options_open=false;
+int option_row=0;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
 SDL_Surface *back_arrow=nullptr,*back_glow=nullptr;
-SDL_Surface *glows[5]={};
-float scales[5]={1.15f,1.f,1.f,1.f,1.f};
+SDL_Surface *glows[6]={};
+float scales[6]={1.15f,1.f,1.f,1.f,1.f,1.f};
 Uint32 last_frame=0;
 
 // Cache a soft alpha-mask halo, rather than a rectangular highlight.
@@ -66,7 +68,7 @@ bool title_bindings(int *out) {
 bool prepare() {
     if(attempted) return ready;
     attempted=true;
-    for(int i=0;i<7;++i) {
+    for(int i=0;i<8;++i) {
         char path[160];
         SDL_snprintf(path,sizeof(path),"/data/freedink/hd/interface/ipad/%s.rttex",files[i]);
         images[i]=hd::texture(path);
@@ -85,7 +87,7 @@ bool prepare() {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
         }
     }
-    if(ready) for(int i=0;i<5;++i) glows[i]=make_glow(images[i+2]);
+    if(ready) for(int i=0;i<6;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
         SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
         if(fire && fire->w==1024 && fire->h==1024) {
@@ -110,8 +112,22 @@ bool draw(int i, SDL_Rect dst) {
 }
 bool hd_title_input(int cursor) {
     int actions[3];
-    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;return false;}
+    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;options_open=false;return false;}
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(options_open) {
+        if(sjoy.upd || sjoy.downd) {option_row=1-option_row; hd_title_click();}
+        if(option_row==0 && (sjoy.leftd || sjoy.rightd)) {
+            int volume=Mix_VolumeMusic(-1);
+            Mix_VolumeMusic(SDL_clamp(volume+(sjoy.rightd?16:-16),0,MIX_MAX_VOLUME));
+            hd_title_click();
+        }
+        if(sjoy.button[ACTION_MENU] || sjoy.button[ACTION_MAGIC] ||
+           (option_row==1 && sjoy.button[ACTION_ATTACK])) {
+            options_open=false; hd_title_click();
+        }
+        sjoy.button[ACTION_MENU]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_ATTACK]=0;
+        return true;
+    }
     if(about_open) {
         if(sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_MAGIC] || sjoy.button[ACTION_TALK] || sjoy.button[ACTION_MENU]) {
             sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
@@ -121,21 +137,23 @@ bool hd_title_input(int cursor) {
     }
     int previous=selected;
     // Follow visual order, not the legacy script/action indices.
-    static const int next[]={1,3,0,4,2};
-    static const int previous_button[]={2,0,4,1,3};
-    if(sjoy.leftd) { do {selected=previous_button[selected];} while((selected==3 && !continue_slot)||(selected==4 && !about_panel)); }
-    if(sjoy.rightd) { do {selected=next[selected];} while((selected==3 && !continue_slot)||(selected==4 && !about_panel)); }
+    static const int next[]={1,3,0,4,5,2};
+    static const int previous_button[]={2,0,5,1,3,4};
+    if(sjoy.leftd) { do {selected=previous_button[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)); }
+    if(sjoy.rightd) { do {selected=next[selected];} while((selected==3 && !continue_slot)||((selected==4 || selected==5) && !about_panel)); }
     if(sjoy.upd || sjoy.downd) {
-        if(selected==0 || selected==1) selected=about_panel?4:2;
+        if(selected==0) selected=about_panel?4:2;
+        else if(selected==1) selected=about_panel?5:2;
         else if(selected==3) selected=2;
         else if(selected==4) selected=0;
+        else if(selected==5) selected=1;
         else selected=continue_slot?3:1;
     }
     if(previous!=selected) hd_title_click();
     if(sjoy.button[ACTION_ATTACK]) {
         hd_title_click();
         sjoy.button[ACTION_ATTACK]=0;
-        if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
+        if(selected==5) {options_open=about_panel!=nullptr;option_row=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
             continue_slot=hd_latest_save();
             if(continue_slot && locate(actions[1],"CLICK")) {
                 run_script(actions[1]);
@@ -169,11 +187,11 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_BlitScaled(fire,nullptr,frame,&dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
-    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{400,390,81,40},{416,300,160,50},{150,385,139,50}};
+    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{456,390,81,40},{416,300,160,50},{64,385,139,50},{240,385,160,50}};
     Uint32 now=SDL_GetTicks();
     float delta=last_frame?SDL_min(now-last_frame,120u)/120.f:1.f;
     last_frame=now;
-    for(int i=0;i<5;++i) {
+    for(int i=0;i<6;++i) {
         SDL_Rect r=buttons[i];
         float goal=(!loading && i==selected)?1.15f:1.f;
         float change=0.15f*delta;
@@ -185,7 +203,7 @@ bool hd_title_render(SDL_Surface *target) {
             SDL_Rect halo={r.x-px,r.y-py,r.w+2*px,r.h+2*py};
             SDL_BlitScaled(glows[i],nullptr,frame,&halo);
         }
-        Uint8 shade=((i==3 && !continue_slot)||(i==4 && !about_panel))?90:((i==selected || loading)?255:178);
+        Uint8 shade=((i==3 && !continue_slot)||((i==4 || i==5) && !about_panel))?90:((i==selected || loading)?255:178);
         SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
         bool ok=draw(i+2,r);
         SDL_SetSurfaceColorMod(images[i+2],255,255,255);
@@ -214,6 +232,36 @@ bool hd_title_render(SDL_Surface *target) {
         }
         about_font.text("Back",frame,321,350);
 
+    }
+    if(options_open && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+        int w=about_font.text("Options");
+        about_font.text("Options",frame,(640-w)/2,92);
+        if(option_row==0) {
+            SDL_Rect highlight={85,151,470,48};
+            SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
+            SDL_SetSurfaceColorMod(about_font.atlas,255,224,155);
+        }
+        char label[80];
+        SDL_snprintf(label,sizeof(label),"Music volume     < %d%% >",Mix_VolumeMusic(-1)*100/MIX_MAX_VOLUME);
+        w=about_font.text(label);
+        about_font.text(label,frame,(640-w)/2,165);
+        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+        w=about_font.text("Left / Right to adjust");
+        about_font.text("Left / Right to adjust",frame,(640-w)/2,220);
+        w=about_font.text("Settings apply for this session");
+        about_font.text("Settings apply for this session",frame,(640-w)/2,252);
+        if(back_arrow) {
+            SDL_Rect arrow={273,340,42,42};
+            if(option_row==1 && back_glow) {
+                SDL_Rect halo={270,337,48,48};
+                SDL_BlitScaled(back_glow,nullptr,frame,&halo);
+            }
+            SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
+        }
+        about_font.text("Back",frame,321,350);
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;
