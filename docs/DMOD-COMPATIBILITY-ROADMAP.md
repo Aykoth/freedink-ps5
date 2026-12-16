@@ -27,7 +27,7 @@ namespace; no automatic migration is attempted.
 The host tests prove namespace separation with two toy mods and the
 campaign, metadata access, atomic replacement, no read-side directory
 creation, path aliases and symlink/hardlink rejection. The base campaign
-still needs PS5 regression testing; actual D-Mod launching and saves
+passed PS5 regression testing at `f6c2a2d`; actual D-Mod launching and saves
 require subsequent hardware validation. Do not expose the D-Mod selector
 until that validation and import constraints are in place. Setup excludes
 the separate D-Mod save tree from payloads.
@@ -75,8 +75,8 @@ and add an explicitly versioned extension only if needed.
 ## Priority 2: isolated D-Mod support
 
 - Per-campaign/per-mod save routing implemented and host tested with
-  overlapping slots. Confirm the legacy campaign and D-Mod namespaces
-  on physical PS5 hardware before exposing D-Mod launching.
+  overlapping slots. Legacy campaign hardware regression passed; confirm
+  D-Mod namespaces on physical PS5 hardware before exposing D-Mod launching.
 - Add validated, bounded local .dmod import (archive traversal/symlink and
   extraction limits), independent install directories and a controller-
   friendly in-game selector. No automatic content download initially.

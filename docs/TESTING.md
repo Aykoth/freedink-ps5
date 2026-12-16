@@ -180,3 +180,15 @@ instead of the new lstat probe. Host coverage includes selecting the base
 namespace without creating or probing its data directory, writing a spare
 base slot, and retaining the independent D-Mod namespace protections.
 Repeat startup and save/load testing on hardware before accepting this fix.
+
+### Save isolation base-campaign hardware checkpoint — 2026-12-16
+
+User confirmed that `f6c2a2d` launches and the requested save/load
+regression works as intended. The previous startup rejection is resolved.
+Preserve this build at `rc3-save-isolation-base-validated`. The signed
+executable SHA-256 is
+`ad996680c67c7a234fef7b4afc4a9d449690c411849924e05bea9e8d1f46d2ec`.
+Automated FTP deployment was also verified; the server stores an ELF
+representation whose loadable contents match the built executable. The
+user did not provide individual new per-check measurements; actual
+D-Mod runtime and save isolation on PS5 remain unvalidated.

@@ -205,7 +205,7 @@ Known limitations include script-null warnings, repeated large mappings and inco
   - Preserve classic 1.07/1.08 behavior and introduce extended capabilities with regression tests.
   - Validate representative classic and modern D-Mods, including Hack n' Slash and Necromancer, subject to their documented requirements.
 - [ ] D-Mod compatibility, discovery, management and independent saves.
-  - Isolated save namespaces implemented and host-tested; hardware validation and D-Mod launching remain pending.
+  - Isolated save namespaces implemented and host-tested; base-game hardware regression passed, D-Mod launching and runtime validation remain pending.
 - [ ] Quick-save and quick-load support.
 - [ ] Native widescreen with correct sprite proportions.
 - [ ] Performance and startup optimizations.
