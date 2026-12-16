@@ -206,3 +206,8 @@ This is a smoke test, not full campaign or D-Mod certification.
 Shared HD assets matched after normalizing 385 text-file line endings;
 Linux input additionally contained TimGM6mb.sf2 and its license. No other
 shared asset differences were detected. TiMidity resources matched exactly.
+
+Extended HD campaign observation: the hardware tester progressed to the
+purple Bonkas in the dungeon on RC2 and reported no gameplay-breaking or
+audio-breaking issues through that point. This is a user-reported gameplay
+milestone, not a complete campaign certification.
