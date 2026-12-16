@@ -13,6 +13,7 @@ const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit"};
 SDL_Surface *images[5]={};
 SDL_Surface *frame=nullptr;
+SDL_Surface *fire=nullptr;
 int selected=0;
 bool ready=false, attempted=false, entered=false;
 
@@ -44,6 +45,12 @@ bool prepare() {
     }
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
+    if(ready) {
+        fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex");
+        if(fire && (fire->w!=1024 || fire->h!=1024)) {
+            SDL_FreeSurface(fire); fire=nullptr;
+        }
+    }
     return ready;
 }
 bool draw(int i, SDL_Rect dst) {
@@ -65,13 +72,20 @@ bool hd_title_input(int cursor) {
 bool hd_title_render(SDL_Surface *target) {
     int actions[3];
     if(!target || target->w!=640 || target->h!=480 || !title_bindings(actions) || !prepare()) return false;
-    if(!draw(0,{0,0,640,480}) || !draw(1,{64,30,512,256})) return false;
+    if(!draw(0,{0,0,640,480})) return false;
+    // Original HD sheet: four vertical frames, 125 ms per frame.
+    if(fire) {
+        SDL_Rect src={0,int((SDL_GetTicks()/125)%4)*256,1024,256};
+        SDL_Rect dst={0,320,640,160};
+        SDL_BlitScaled(fire,&src,frame,&dst);
+    }
+    if(!draw(1,{64,30,512,256})) return false;
     SDL_Rect buttons[]={{64,320,160,50},{240,320,160,50},{456,326,81,40}};
     for(int i=0;i<3;++i) {
         SDL_Rect r=buttons[i];
         if(i==selected) {
-            SDL_Rect border={r.x-4,r.y-4,r.w+8,r.h+8};
-            SDL_FillRect(frame,&border,SDL_MapRGB(frame->format,180,125,40));
+            SDL_Rect underline={r.x+r.w/4,r.y+r.h+3,r.w/2,2};
+            SDL_FillRect(frame,&underline,SDL_MapRGB(frame->format,220,174,82));
         }
         if(!draw(i+2,r)) return false;
     }
