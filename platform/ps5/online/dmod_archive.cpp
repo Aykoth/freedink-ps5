@@ -286,7 +286,7 @@ bool write_all(int fd,const void*data,std::size_t len) {
     return true;
 }
 }
-bool install_archive(std::FILE*source,const std::string&data_root,const std::string&title,
+static bool install_direct(std::FILE*source,const std::string&data_root,const std::string&title,
                      const std::atomic<bool>&cancelled,Installed&out,std::string&error,ArchiveProgress *progress,
                      const std::string&version,bool local) {
     ArchivePlan plan;
@@ -396,5 +396,73 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
     stage.published=true;
     out.id=id;out.title=name;out.path=target;out.bytes=plan.bytes;out.files=static_cast<unsigned>(records.size());
     error.clear();return true;
+}
+namespace {
+// Some Dink Network downloads are a ZIP containing one traditional .dmod
+// rather than the game files. Accept exactly one safe inner archive, bounded
+// by the same compressed-file limit, with no recursive ZIP nesting.
+struct WrappedArchive {
+    std::string path,name;
+    std::FILE *stream=nullptr;
+    ~WrappedArchive(){if(stream)std::fclose(stream);if(!path.empty())unlink(path.c_str());}
+};
+bool unwrap_zip(std::FILE*source,const std::string&root,const std::atomic<bool>&cancelled,
+                WrappedArchive&inner,std::string&error,ArchiveProgress*progress) {
+    if(!source||cancelled.load()||std::fseek(source,0,SEEK_SET)!=0)return false;
+    Reader reader;auto*a=reader.a;
+    if(!a||archive_read_support_format_zip(a)!=ARCHIVE_OK||
+       archive_read_open_fd(a,fileno(source),32768)!=ARCHIVE_OK)return false;
+    archive_entry*entry=nullptr;
+    if(archive_read_next_header(a,&entry)!=ARCHIVE_OK||
+       (archive_format(a)&ARCHIVE_FORMAT_BASE_MASK)!=ARCHIVE_FORMAT_ZIP||
+       archive_filter_code(a,0)!=ARCHIVE_FILTER_NONE)return false;
+    std::vector<std::string> parts;
+    const auto size=archive_entry_size(entry);
+    if(archive_entry_filetype(entry)!=AE_IFREG||archive_entry_symlink(entry)||
+       archive_entry_hardlink(entry)||archive_entry_sparse_count(entry)>0||
+       !archive_entry_size_is_set(entry)||size<=0||static_cast<std::uint64_t>(size)>max_file||
+       !path_parts(archive_entry_pathname(entry),false,parts)||parts.size()!=1||
+       !(ends(lower(parts[0]),".dmod")||ends(lower(parts[0]),".tar.bz2"))) {
+        error="ZIP must contain a complete D-Mod or one .dmod archive";return false;
+    }
+    inner.name=parts[0];
+    if(root.empty()||root.front()!='/'||!dir_ok(root,false)){error="Cannot open D-Mod data directory";return false;}
+    static unsigned serial=0;
+    int fd=-1;
+    for(unsigned attempt=0;attempt<64;++attempt) {
+        const auto candidate=root+"/.unwrap-"+std::to_string(getpid())+"-"+std::to_string(++serial);
+        fd=open(candidate.c_str(),O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+        if(fd>=0){inner.path=candidate;break;}
+        if(errno!=EEXIST)break;
+    }
+    if(fd<0){error="Cannot create ZIP staging file";return false;}
+    inner.stream=fdopen(fd,"w+b");
+    if(!inner.stream){close(fd);error="Cannot open ZIP staging stream";return false;}
+    if(progress){progress->bytes=0;progress->total=0;progress->phase=ArchivePhase::Verifying;}
+    char buffer[32768];std::uint64_t read=0;la_ssize_t n=0;
+    while((n=archive_read_data(a,buffer,sizeof(buffer)))>0) {
+        read+=static_cast<std::uint64_t>(n);
+        if(cancelled.load()||read>static_cast<std::uint64_t>(size)||!write_all(fd,buffer,static_cast<std::size_t>(n))) {
+            error="ZIP unpacking cancelled or failed";return false;
+        }
+        if(progress)progress->bytes.store(read);
+    }
+    if(n<0||read!=static_cast<std::uint64_t>(size)||
+       archive_read_next_header(a,&entry)!=ARCHIVE_EOF||archive_read_close(a)!=ARCHIVE_OK) {
+        error="ZIP must contain exactly one valid .dmod archive";return false;
+    }
+    if(cancelled.load()||std::fseek(inner.stream,0,SEEK_SET)!=0){error="ZIP unpacking cancelled or failed";return false;}
+    return true;
+}
+}
+bool install_archive(std::FILE*source,const std::string&data_root,const std::string&title,
+                     const std::atomic<bool>&cancelled,Installed&out,std::string&error,
+                     ArchiveProgress*progress,const std::string&version,bool local) {
+    if(install_direct(source,data_root,title,cancelled,out,error,progress,version,local))return true;
+    if(cancelled.load()||error!="Expected exactly one complete D-Mod")return false;
+    WrappedArchive inner;
+    if(!unwrap_zip(source,data_root,cancelled,inner,error,progress))return false;
+    // No recursion: the inner file must itself be a complete supported archive.
+    return install_direct(inner.stream,data_root,local?inner.name:title,cancelled,out,error,progress,version,local);
 }
 }

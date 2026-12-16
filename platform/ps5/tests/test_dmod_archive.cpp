@@ -24,6 +24,16 @@ int main(int argc,char**argv) {
             assert(dmod::read_installed(argv[1],"zipdemo",discovered)&&discovered.title==installed.title);
             std::fclose(f);continue;
         }
+        if(path.find("04-wrapped.zip")!=std::string::npos) {
+            assert(!ok);
+            dmod::Installed installed,discovered;
+            dmod::ArchiveProgress progress;
+            assert(dmod::install_archive(f,argv[1],"wrapped.zip",cancel,installed,error,&progress,{},true));
+            assert(installed.id=="wrapdemo"&&installed.title=="Wrapped Adventure v1.0");
+            assert(dmod::read_installed(argv[1],"wrapdemo",discovered));
+            assert(!dmod::install_archive(f,argv[1],"wrapped.zip",cancel,installed,error,&progress,{},true));
+            std::fclose(f);continue;
+        }
         if(i<=3) {
             if(!ok){std::cerr<<argv[i]<<": "<<error<<"\n";return 1;}
             assert(plan.files.size()==5);

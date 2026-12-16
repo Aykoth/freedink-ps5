@@ -53,6 +53,18 @@ extern "C" void fd_checkpoint(const char *);
 #include "gfx_sprites.h"
 #include "game_choice.h"
 #include "../online/dmod_store.h"
+#include "hd_title.h"
+#include "ps5_dmod_ui.h"
+static DmodTitleExitProbe dmod_title_probe;
+static bool dmod_title_active(){return mode<=1&&paths_getdmoddir()&&strcmp(paths_getdmoddir(),BUILD_DATA_DIR "/dink")!=0;}
+void ps5_note_truecolor_check(){if(dmod_title_active())dmod_title_probe.note(SDL_GetTicks());}
+void ps5_note_script_exit(){
+    if(dmod_title_active()&&dmod_title_probe.recent(SDL_GetTicks())){
+        fd_checkpoint("dmod: title exited after negative True Color check\n");
+        hd_title_notify_truecolor_return();
+    }
+    dmod_title_probe.reset();
+}
 static bool campaign_pending=false;
 static std::string campaign_id;
 bool ps5_request_campaign(const std::string &id) {
@@ -483,6 +495,7 @@ void App::loop() {
 #ifdef FREEDINK_DMOD_SELECTOR
         if(run && campaign_pending) {
             campaign_pending=false;
+            dmod_title_probe.reset();
             fd_checkpoint("dmod: transition cleanup\n");
             StopMidi();bgm_quit();game_choice_clear();game_quit();
             sfx_quit();sprites_unload();

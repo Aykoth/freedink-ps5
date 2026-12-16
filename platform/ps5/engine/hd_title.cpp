@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "hd_title.h"
+#include "ps5_dmod_ui.h"
 #include "hd_resources.h"
 #include "game_engine.h"
 #include "game_choice.h"
@@ -134,6 +135,7 @@ const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue","main_but_about","main_but_options"};
 SDL_Surface *images[9]={};
 bool dmods_open=false;
+bool truecolor_notice=false;
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
@@ -301,6 +303,19 @@ void draw_setting_row(int y, int h, bool active, const char *label, const char *
     }
     SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
 }
+// Keep the scrollbar outside the existing 440px selection strip.
+void draw_dmod_scrollbar(int count,int top) {
+    int offset=0,thumb=0;
+    if(!dmod_scrollbar(count,5,top,196,offset,thumb))return;
+    SDL_Rect track={551,130,12,196};
+    SDL_FillRect(frame,&track,SDL_MapRGB(frame->format,91,55,28));
+    SDL_Rect interior={553,132,8,192};
+    SDL_FillRect(frame,&interior,SDL_MapRGB(frame->format,154,119,66));
+    SDL_Rect grip={552,130+offset,10,thumb};
+    SDL_FillRect(frame,&grip,SDL_MapRGB(frame->format,218,188,111));
+    SDL_Rect edge={553,130+offset,1,thumb};
+    SDL_FillRect(frame,&edge,SDL_MapRGB(frame->format,247,216,149));
+}
 bool menu_back() {
     return hd_circle_pressed || hd_options_pressed ||
            input_getscancodejustpressed(SDL_SCANCODE_ESCAPE);
@@ -314,6 +329,7 @@ bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
 }
 }
+void hd_title_notify_truecolor_return(){truecolor_notice=true;}
 static int dmod_scroll_direction=0;
 static Uint32 dmod_scroll_at=0;
 static int dmod_scroll_step() {
@@ -335,6 +351,10 @@ bool hd_title_input(int cursor) {
         volume_direction=0;return false;
     }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(truecolor_notice) {
+        if(hd_cross_pressed||menu_back()){truecolor_notice=false;hd_title_click();}
+        consume_menu_edges();return true;
+    }
     if(!dmods_open)dmod_scroll_direction=0;
     if(dmods_open) {
         const int scroll=dmod_scroll_step();
@@ -599,12 +619,14 @@ bool hd_title_render(SDL_Surface *target) {
                     while(!label.empty() && about_font.text(label.c_str())>420)label.pop_back();
                     draw_setting_row(130+(i-online_top)*40,36,i==online_row,label.c_str());
                 }
+                draw_dmod_scrollbar(static_cast<int>(local_open?local_files.size():online_entries.size()),online_top);
                 std::string status=online_error.empty()?"Cross: Install / Circle: Back":online_error;
                 while(!status.empty() && about_font.text(status.c_str())>420)status.pop_back();
                 draw_setting_row(350,36,false,status.c_str());
             }
         } else
 #endif
+        {
         for(int i=mod_top;i<count && i<mod_top+5;++i) {
             const int y=130+(i-mod_top)*40;
             if(i==count-1) draw_back(i==mod_row,y,36);
@@ -618,8 +640,19 @@ bool hd_title_render(SDL_Surface *target) {
                 draw_setting_row(y,36,i==mod_row,label.c_str());
             }
         }
+        draw_dmod_scrollbar(count,mod_top);
         if(!mod_status.empty()) draw_setting_row(350,36,false,"Unable to load campaign");
+        }
 #endif
+    }
+    if(truecolor_notice && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        draw_setting_row(85,40,false,"Quest compatibility");
+        draw_setting_row(140,36,false,"The quest returned to the main menu.");
+        draw_setting_row(183,36,false,"It may require True Color mode.");
+        draw_setting_row(226,36,false,"True Color is not enabled in RC3.");
+        draw_back(true,305,36);
     }
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};

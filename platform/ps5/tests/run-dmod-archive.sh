@@ -45,9 +45,21 @@ for filename,name in [('02-traversal.zip','../outside'),('03-duplicate.zip','MAP
     with zipfile.ZipFile(root/filename,'w',compression=zipfile.ZIP_DEFLATED) as z:
         for rel,val in core.items(): z.writestr(rel,val)
         z.writestr(name,b'bad')
+create('wrapped-inner.tar.bz2',{**core,'dmod.diz':b'Wrapped Adventure v1.0\n'},'wrapdemo/')
+with zipfile.ZipFile(root/'04-wrapped.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.write(root/'wrapped-inner.tar.bz2','wrapped.dmod')
+with zipfile.ZipFile(root/'05-multiple.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.write(root/'wrapped-inner.tar.bz2','first.dmod')
+    z.write(root/'wrapped-inner.tar.bz2','second.dmod')
+with zipfile.ZipFile(root/'06-nested.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.write(root/'04-wrapped.zip','nested.dmod')
+with zipfile.ZipFile(root/'07-wrapped-traversal.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.write(root/'wrapped-inner.tar.bz2','../wrapped.dmod')
 create('32-plain-tar.dmod',core,compression='w')
 (root/'33-truncated.dmod').write_bytes((root/'01-wrapped.dmod').read_bytes()[:40])
 PY
 mkdir "$out/data"
 "$out/test" "$out/data" "$out"/*.dmod "$out"/*.zip
 python3 -B setup_gui/dmod_import.py verify demo --data-root "$out/data"
+python3 -B setup_gui/dmod_import.py verify wrapdemo --data-root "$out/data"
+test -z "$(find "$out/data" -maxdepth 1 -name '.unwrap-*' -print)"
