@@ -80,7 +80,7 @@ bool prepare() {
         // Feather the upper edge of each animation cell to avoid a
         // flashing horizontal seam when composited over the stone.
         if(fire && SDL_LockSurface(fire)==0) {
-            constexpr int fade=16;
+            constexpr int fade=32;
             for(int cell=0;cell<4;++cell)
                 for(int y=0;y<fade;++y) {
                     Uint8 *row=static_cast<Uint8*>(fire->pixels)+(cell*256+y)*fire->pitch;
