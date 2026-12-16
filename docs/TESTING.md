@@ -100,7 +100,7 @@ old save bindings, D-pad/analog movement, physical Cross/Circle edges, native
 choice cancellation and D-Mod script mapping behavior. Run the existing
 `run-touchpad-map.sh` and Setup unit tests as well.
 
-Hardware checklist (pending):
+Hardware checklist (validated on PS5, commit `3604941`):
 
 - In title Options, open Gamepad options. Check the parchment, full-row
   selection highlight, Back, Circle navigation and movement of the selection.
@@ -131,3 +131,17 @@ via temporary-file rename). Options, D-pad/analog movement and legacy
 secondary input remain reserved. Without an explicit saved profile, existing
 save bindings are retained. No game data, user artwork or save files should be
 committed or distributed with this test build.
+
+### Gamepad options hardware checkpoint — 2026-12-16
+
+User reported **27/27 checks passed** with no unexpected behavior:
+6 interface/navigation, 8 direct-capture, 6 gameplay/native-menu and
+7 persistence/regression checks. This includes full parchment containment,
+Map-to-Cross/Attack-to-Touchpad swaps, cancellation without changes,
+persistent assignments and restoration, existing saves, audio repeat,
+background music, sound effects and saving/loading.
+
+Executable SHA-256:
+`3adf623cbe9d6340a046328eea7295173dd0d56051470792bfd3ce1a8eb4bf12`.
+Rollback tag: `rc3-gamepad-options-validated`. D-Mod-specific runtime coverage
+remains pending.

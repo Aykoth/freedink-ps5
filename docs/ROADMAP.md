@@ -17,8 +17,8 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 1. [HD installation discovery and selective resource import](../setup_gui/README.md#hd-installation-discovery-in-rc3) implemented in development Setup. BYOA and campaign save protection retained.
 2. RTTEX/RTFONT decoding, HD fonts, menus and interface sounds.
    - Independent audio volume and held-direction repeat validated on PS5.
-   - Controller settings, conflict-free gameplay assignment and persistence
-     implemented on the RC3 branch; combined hardware verification pending.
+   - Gamepad options, direct physical button capture, conflict-free swaps and
+     persistence validated on PS5 (27/27 checks).
 3. Extended HD scripting and D-Mod compatibility, discovery, management and independent saves.
 4. Quick-save and quick-load.
 5. Native widescreen with preserved sprite proportions.
