@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "hd_title.h"
 #include "ps5_dmod_ui.h"
@@ -42,7 +43,7 @@ static std::vector<std::string> local_files;
 static std::string online_error;
 static void scan_local() {
     local_files.clear();
-    const char *root="/data/freedink/incoming";
+    const char *root=FD_DATA_PATH("/incoming");
     mkdir(root,0777);
     int fd=open(root,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
     if(fd<0){online_error="Cannot open incoming folder";return;}
@@ -81,29 +82,29 @@ static int online_job(void*) {
     if(local_open) {
         fd_checkpoint("dmod local open\n");
         const auto &name=local_files[online_row];
-        int fd=open(("/data/freedink/incoming/"+name).c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+        int fd=open((FD_DATA_PATH("/incoming/")+name).c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
         struct stat st={};
         FILE *f=fd>=0&&fstat(fd,&st)==0&&S_ISREG(st.st_mode)?fdopen(fd,"rb"):nullptr;
         if(!f&&fd>=0)close(fd);
         extracting=true;
         fd_checkpoint(f?"dmod local stream ready\n":"dmod local stream failed\n");
-        online_ok=f&&dmod::install_archive(f,"/data/freedink",name,online_progress.cancelled,completed_mod,online_error,&archive_progress,{},true);
+        online_ok=f&&dmod::install_archive(f,FREEDINK_DATA_ROOT,name,online_progress.cancelled,completed_mod,online_error,&archive_progress,{},true);
         if(f) {
             if(online_ok)fd_checkpoint("dmod local installation published; preparing archive ticket\n");
-            if(online_ok&&!completed_archive.remember("/data/freedink",name,fd,st))
+            if(online_ok&&!completed_archive.remember(FREEDINK_DATA_ROOT,name,fd,st))
                 online_error="Installation file retained (not verified)";
             fd_checkpoint("dmod local closing archive stream\n");
             fclose(f);
         } else online_error="Cannot open archive";
     } else {
-        dmod::HttpSession http("/data/freedink/ca-certificates.crt");
+        dmod::HttpSession http(FD_DATA_PATH("/ca-certificates.crt"));
         if(!online_install) online_ok=http.catalog(online_entries,online_progress,online_error);
         else {
         // Native titles may not have a writable system temporary directory.
         static unsigned download_serial=0;
         int fd=-1;std::string staging;
         for(unsigned attempt=0;attempt<64;++attempt){
-            staging="/data/freedink/.download-"+std::to_string(getpid())+"-"+std::to_string(++download_serial);
+            staging=FD_DATA_PATH("/.download-")+std::to_string(getpid())+"-"+std::to_string(++download_serial);
             fd=open(staging.c_str(),O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
             if(fd>=0||errno!=EEXIST)break;
         }
@@ -112,14 +113,14 @@ static int online_job(void*) {
         else {
             auto &entry=online_entries[online_row];
             online_ok=http.download(entry,f,online_progress,online_error);
-            if(online_ok) {rewind(f);extracting=true;online_ok=dmod::install_archive(f,"/data/freedink",entry.title,online_progress.cancelled,completed_mod,online_error,&archive_progress,entry.version);}
+            if(online_ok) {rewind(f);extracting=true;online_ok=dmod::install_archive(f,FREEDINK_DATA_ROOT,entry.title,online_progress.cancelled,completed_mod,online_error,&archive_progress,entry.version);}
             fclose(f);
             unlink(staging.c_str());
         }
     }
     }
     fd_checkpoint("dmod worker finished\n");
-    if(!online_ok) {FILE *log=fopen("/data/freedink/dmod-http.log","w");if(log){fprintf(log,"%s\n",online_error.c_str());fclose(log);}}
+    if(!online_ok) {FILE *log=fopen(FD_DATA_PATH("/dmod-http.log"),"w");if(log){fprintf(log,"%s\n",online_error.c_str());fclose(log);}}
     online_done.store(true);return 0;
 }
 static void online_start(bool install) {
@@ -140,7 +141,7 @@ static std::string management_error,management_retained;
 static std::atomic<bool> management_done{false};
 static SDL_Thread *management_worker=nullptr;
 static int management_job(void*) {
-    management_ok=dmod::uninstall_managed("/data/freedink",management_target.id,
+    management_ok=dmod::uninstall_managed(FREEDINK_DATA_ROOT,management_target.id,
         management_progress,management_retained,management_error);
     management_done.store(true);return 0;
 }
@@ -206,7 +207,7 @@ SDL_Surface *make_glow(SDL_Surface *src) {
 bool ready=false, attempted=false, entered=false;
 
 bool title_bindings(int *out) {
-    if (!paths_getdmoddir() || SDL_strcmp(paths_getdmoddir(), "/data/freedink/dink") || mode!=1 || game_choice.active || !spr[1].active || spr[1].brain!=13) return false;
+    if (!paths_getdmoddir() || SDL_strcmp(paths_getdmoddir(), FD_DATA_PATH("/dink")) || mode!=1 || game_choice.active || !spr[1].active || spr[1].brain!=13) return false;
     for(int i=0;i<3;++i) out[i]=0;
     for(int h=2;h<=last_sprite_created;++h) {
         if (!spr[h].active || spr[h].touch_damage!=-1) continue;
@@ -252,7 +253,7 @@ bool prepare() {
     attempted=true;
     for(int i=0;i<8;++i) {
         char path[160];
-        SDL_snprintf(path,sizeof(path),"/data/freedink/hd/interface/ipad/%s.rttex",files[i]);
+        SDL_snprintf(path,sizeof(path),FD_DATA_PATH("/hd/interface/ipad/%s.rttex"),files[i]);
         images[i]=hd::texture(path);
         if(!images[i]) {
             for(auto &image:images) { SDL_FreeSurface(image); image=nullptr; }
@@ -262,21 +263,21 @@ bool prepare() {
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
     if(ready) {
-        back_arrow=hd::texture("/data/freedink/hd/interface/large/button_arrow_back.rttex");
-        about_panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
-        if(!hd::font("/data/freedink/hd/interface/font_normal.rtfont",about_font)) {
+        back_arrow=hd::texture(FD_DATA_PATH("/hd/interface/large/button_arrow_back.rttex"));
+        about_panel=hd::texture(FD_DATA_PATH("/hd/interface/large/pop_up.rttex"));
+        if(!hd::font(FD_DATA_PATH("/hd/interface/font_normal.rtfont"),about_font)) {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
         }
     }
     if(ready) {
         #ifdef FREEDINK_DMOD_SELECTOR
-        images[8]=hd::texture("/data/freedink/hd/interface/ipad/main_but_addon10.rttex");
+        images[8]=hd::texture(FD_DATA_PATH("/hd/interface/ipad/main_but_addon10.rttex"));
         if(auto *stacked=stack_addon_label(images[8])) {SDL_FreeSurface(images[8]);images[8]=stacked;}
         #endif
         for(int i=0;i<7;++i) if(images[i+2]) glows[i]=make_glow(images[i+2]);
     }
     if(ready) {
-        SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
+        SDL_Surface *fire=hd::texture(FD_DATA_PATH("/hd/interface/ipad/bkgd_anim_fire.rttex"),true);
         if(fire && fire->w==1024 && fire->h==1024) {
             SDL_SetSurfaceBlendMode(fire,SDL_BLENDMODE_NONE);
             for(int i=0;i<4;++i) {
@@ -385,7 +386,7 @@ bool hd_title_input(int cursor) {
                 management_selection.reset();
                 if(management_ok) {
                     management_open=false;
-                    dmod::discover_installed("/data/freedink",installed_mods,mod_status);
+                    dmod::discover_installed(FREEDINK_DATA_ROOT,installed_mods,mod_status);
                     mod_row=mod_top=0;
                     if(mod_status.empty())mod_status=management_retained.empty()?"D-Mod uninstalled; saves kept":"D-Mod uninstalled; extra files kept";
                 }
@@ -422,7 +423,7 @@ bool hd_title_input(int cursor) {
 #endif
 #ifdef FREEDINK_DMOD_ONLINE
         if(online_open) {
-            if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {install_complete=true;completion_selection.reset();dmod::discover_installed("/data/freedink",installed_mods,mod_status);}}
+            if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {install_complete=true;completion_selection.reset();dmod::discover_installed(FREEDINK_DATA_ROOT,installed_mods,mod_status);}}
             if(online_worker) {if(menu_back()) online_progress.cancelled=true;}
             else if(install_complete) {
                 const bool has_file=completed_archive.available();
@@ -451,7 +452,7 @@ bool hd_title_input(int cursor) {
                             completion_selection.reset();break;
                         case DmodInstallAction::ConfirmDelete: {
                             dmod::Installed verify;
-                            if(!dmod::read_installed("/data/freedink",completed_mod.id,verify)||
+                            if(!dmod::read_installed(FREEDINK_DATA_ROOT,completed_mod.id,verify)||
                                verify.path!=completed_mod.path) {
                                 online_error="D-Mod could not be verified; file kept";
                             } else if(completed_archive.erase(online_error)) {
@@ -604,7 +605,7 @@ bool hd_title_input(int cursor) {
         if(selected==6) {
 #ifdef FREEDINK_DMOD_SELECTOR
             installed_mods.clear();mod_status.clear();mod_row=mod_top=0;management_open=false;
-            dmod::discover_installed("/data/freedink",installed_mods,mod_status);
+            dmod::discover_installed(FREEDINK_DATA_ROOT,installed_mods,mod_status);
             dmods_open=true;
 #endif
         } else if(selected==5) {options_open=about_panel!=nullptr;controller_open=false;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
@@ -629,7 +630,7 @@ bool hd_title_input(int cursor) {
 bool hd_title_render(SDL_Surface *target) {
     int actions[3];
     const auto &c=game_choice;
-    bool loading=mode==1 && paths_getdmoddir() && !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
+    bool loading=mode==1 && paths_getdmoddir() && !SDL_strcmp(paths_getdmoddir(),FD_DATA_PATH("/dink")) &&
         c.active && c.script>0 && c.script<MAX_SCRIPTS && rinfo[c.script] && rinfo[c.script]->name &&
         !SDL_strcasecmp(rinfo[c.script]->name,"start-2") && c.last==11;
     if(!target || target->w!=640 || target->h!=480 || (!loading && !title_bindings(actions)) || !prepare()) return false;

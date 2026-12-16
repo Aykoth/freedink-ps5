@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /**
  * Sound effects (not music) management
 
@@ -52,7 +53,7 @@ static void audio_log(const char *fmt, ...) {
  if(n<0 || n>=int(sizeof(buf)-2)) return;
  va_list ap; va_start(ap,fmt); int k=vsnprintf(buf+n,sizeof(buf)-n-1,fmt,ap); va_end(ap);
  if(k<0)return; n+=k<int(sizeof(buf)-n-1)?k:int(sizeof(buf)-n-2); buf[n++]='\n';
- int fd=open("/data/freedink/audio.log",O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){write(fd,buf,n);close(fd);}
+ int fd=open(FD_DATA_PATH("/audio.log"),O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){write(fd,buf,n);close(fd);}
 }
 
 #include "log.h"
@@ -1035,7 +1036,7 @@ void hd_interface_sound(int effect)
 {
     if(!sound_on || !SDL_WasInit(SDL_INIT_AUDIO)) return;
     if(effect<0 || effect>2) return;
-    const char *files[]={"/data/freedink/hd/audio/click.wav","/data/freedink/hd/audio/pause_open.wav","/data/freedink/hd/audio/pause_close.wav"};
+    const char *files[]={FD_DATA_PATH("/hd/audio/click.wav"),FD_DATA_PATH("/hd/audio/pause_open.wav"),FD_DATA_PATH("/hd/audio/pause_close.wav")};
     const int slot=MAX_SOUNDS+effect;
     if(!registered_sounds[slot].cvt.buf) {
         SDL_RWops *rw=SDL_RWFromFile(files[effect],"rb");

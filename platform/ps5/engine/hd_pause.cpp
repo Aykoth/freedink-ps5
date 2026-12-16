@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "hd_pause.h"
 #include "hd_resources.h"
@@ -21,8 +22,8 @@ bool hd_pause_render(SDL_Surface *target) {
     static SDL_Surface *frame = nullptr;
     if (!attempted) {
         attempted = true;
-        panel = hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
-        if (panel && hd::font("/data/freedink/hd/interface/font_normalx2.rtfont", font))
+        panel = hd::texture(FD_DATA_PATH("/hd/interface/large/pop_up.rttex"));
+        if (panel && hd::font(FD_DATA_PATH("/hd/interface/font_normalx2.rtfont"), font))
             frame = SDL_CreateRGBSurfaceWithFormat(0, 570, 365, 32, SDL_PIXELFORMAT_RGBA32);
     }
     if (!frame || !panel || panel->w != 570 || panel->h != 365) return false;
@@ -50,7 +51,7 @@ bool hd_pause_render(SDL_Surface *target) {
 bool hd_load_render(SDL_Surface *target) {
     const auto &c=game_choice;
     if(!target || target->w!=640 || target->h!=480 ||
-       !paths_getdmoddir() || SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") ||
+       !paths_getdmoddir() || SDL_strcmp(paths_getdmoddir(),FD_DATA_PATH("/dink")) ||
        !c.active || c.script<=0 || c.script>=MAX_SCRIPTS ||
        !rinfo[c.script] || !rinfo[c.script]->name ||
        SDL_strcasecmp(rinfo[c.script]->name,"start-2") ||
@@ -62,8 +63,8 @@ bool hd_load_render(SDL_Surface *target) {
     static SDL_Surface *panel=nullptr,*frame=nullptr;
     if(!attempted) {
         attempted=true;
-        panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
-        if(panel && hd::font("/data/freedink/hd/interface/font_normal.rtfont",font))
+        panel=hd::texture(FD_DATA_PATH("/hd/interface/large/pop_up.rttex"));
+        if(panel && hd::font(FD_DATA_PATH("/hd/interface/font_normal.rtfont"),font))
             frame=SDL_CreateRGBSurfaceWithFormat(0,570,365,32,SDL_PIXELFORMAT_RGBA32);
     }
     if(!frame || !panel || panel->w!=570 || panel->h!=365) return false;

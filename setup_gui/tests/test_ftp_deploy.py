@@ -13,11 +13,13 @@ class FakeFTP:
         self.files={"/data/freedink/dink/save1.dat":b"save",
                     "/data/freedink/dink/map.dat":b"original"}
         self.fail=fail
+        self.dirs=set()
     def __enter__(self): return self
     def __exit__(self,*args): pass
     def connect(self,*args,**kwargs): pass
     def login(self): pass
     def cwd(self,path): pass
+    def mkd(self,path): self.dirs.add(path)
     def retrlines(self,cmd,callback):
         parent=cmd[5:]
         entries={}
@@ -26,6 +28,10 @@ class FakeFTP:
                 continue
             name, sep, _ = path[len(parent.rstrip("/"))+1:].partition("/")
             entries[name]="d" if sep else "-"
+        for path in self.dirs:
+            if path.startswith(parent.rstrip("/")+"/"):
+                name=path[len(parent.rstrip("/"))+1:].split("/",1)[0]
+                entries[name]="d"
         for name, kind in entries.items():
             callback(kind+"rw-r--r-- 1 user group 4 Jan 1 00:00 "+name)
     def storbinary(self,cmd,stream):
@@ -258,7 +264,61 @@ class DeployTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"no campaign identity"):
                     d.deploy(output,"fixture")
                 self.assertEqual(upload.call_count,0)
-    def test_external_blocked(self):
-        with self.assertRaisesRegex(ValueError,"External"): d.deploy(".","fixture",storage="/mnt/ext1")
+    def test_external_requires_matching_build(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d,"FTP") as ftp:
+            with self.assertRaisesRegex(ValueError,"External"):
+                d.deploy(tmp,"fixture",storage="/mnt/ext1")
+            ftp.assert_not_called()
+
+    def test_external_deployment_preserves_internal_and_external_saves(self):
+        for target in ("/mnt/ext1", "/mnt/usb0", "/mnt/usb7"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
+                output,plan=build_fixture(tmp)
+                verification=output/".verification"
+                verification.mkdir()
+                (verification/"storage.txt").write_text(target+"\n")
+                (verification/"eboot.elf").write_bytes(("FreeDink data root: "+target+"/freedink\n").encode())
+                ftp=FakeFTP()
+                ftp.files[target+"/freedink/dink/save1.dat"]=b"external save"
+                ftp.files[target+"/freedink/dink/map.dat"]=b"original"
+                old=dict(ftp.files)
+                with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan):
+                    d.deploy(output,"fixture",storage=target)
+                self.assertEqual(ftp.files[target+"/freedink/dink/new.dat"],b"new")
+                for path,data in old.items():
+                    self.assertEqual(ftp.files[path],data)
+                self.assertNotIn("/data/freedink/dink/new.dat",ftp.files)
+                self.assertTrue(all(p.startswith(target+"/") for p in ftp.dirs))
+
+    def test_external_wrong_marker_refused_before_connection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            verification=Path(tmp)/".verification"
+            verification.mkdir()
+            (verification/"storage.txt").write_text("/mnt/usb0\n")
+            (verification/"eboot.elf").write_bytes(b"FreeDink data root: /mnt/usb0/freedink\n")
+            with patch.object(d,"FTP") as ftp:
+                with self.assertRaisesRegex(ValueError,"does not match"):
+                    d.deploy(tmp,"fixture",storage="/mnt/ext1")
+                ftp.assert_not_called()
+
+    def test_unmounted_usb_cannot_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output, plan=build_fixture(tmp)
+            verification=output/".verification"
+            verification.mkdir()
+            (verification/"storage.txt").write_text("/mnt/usb0\n")
+            (verification/"eboot.elf").write_bytes(b"FreeDink data root: /mnt/usb0/freedink\n")
+            ftp=FakeFTP()
+            def listing(cmd, callback):
+                if cmd=="LIST /mnt":
+                    callback("dr-xr-xr-x 2 user group 0 Jan 1 00:00 usb0")
+                else:
+                    raise AssertionError(cmd)
+            with patch.object(d,"FTP",return_value=ftp),patch.object(d,"plan",return_value=plan),patch.object(ftp,"retrlines",side_effect=listing),patch.object(ftp,"storbinary") as upload:
+                with self.assertRaisesRegex(ValueError,"read-only or not mounted"):
+                    d.deploy(output,"fixture",storage="/mnt/usb0")
+                upload.assert_not_called()
+                self.assertFalse(ftp.dirs)
+
 
 if __name__=="__main__": unittest.main()

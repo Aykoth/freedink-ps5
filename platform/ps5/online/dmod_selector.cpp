@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "dmod_store.h"
 #include "../engine/hd_resources.h"
@@ -21,12 +22,12 @@ extern bool paths_select_managed_dmod(const std::string &id);
 namespace {
 struct Menu {
     SDL_Surface *frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
-    SDL_Surface *panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
+    SDL_Surface *panel=hd::texture(FD_DATA_PATH("/hd/interface/large/pop_up.rttex"));
     hd::Font font={};
     TTF_Font *fallback=nullptr;
     Menu() {
-        if(!hd::font("/data/freedink/hd/interface/font_normal.rtfont",font))
-            fallback=TTF_OpenFont("/data/freedink/LiberationSans-Regular.ttf",22);
+        if(!hd::font(FD_DATA_PATH("/hd/interface/font_normal.rtfont"),font))
+            fallback=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),22);
     }
     ~Menu() {
         SDL_FreeSurface(frame);SDL_FreeSurface(panel);SDL_FreeSurface(font.atlas);
@@ -84,7 +85,7 @@ void ps5_campaign_selector() {
     fd_checkpoint("dmod: selector entered\n");
     std::vector<dmod::Installed> mods;
     std::string status;
-    if(!dmod::discover_installed("/data/freedink",mods,status))
+    if(!dmod::discover_installed(FREEDINK_DATA_ROOT,mods,status))
         log_error("D-Mod discovery: %s",status.c_str());
     // Keep the development selector visible even when discovery failed.
     // A useful status is preferable to silently starting the campaign.

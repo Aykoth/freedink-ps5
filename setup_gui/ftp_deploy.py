@@ -12,6 +12,7 @@ import zipfile
 import hd_resources
 from assets import MAX_TOTAL, protected
 from asset_identity import NAME, encode, from_payload, from_zip
+from storage import DEFAULT, STORAGES, check_mount, verify_build
 
 APP = "homebrew/PPSA89215"
 APP_FILES = {"eboot.bin", "sce_module/libc.prx", "sce_sys/param.json",
@@ -51,15 +52,33 @@ def plan(output):
     return sorted(result,key=lambda x: (x[1] != "freedink/"+NAME,
                                         x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
 
-def ensure_dir(ftp,path):
-    current=""
-    for part in path.strip("/").split("/"):
+def ensure_dir(ftp,path,storage=DEFAULT):
+    if path == storage:
+        ftp.cwd(storage)
+        return
+    if not path.startswith(storage + "/"):
+        raise ValueError("Directory outside selected storage: " + path)
+    ftp.cwd(storage)
+    current=storage
+    for part in path[len(storage)+1:].split("/"):
+        parent=current
         current+="/"+part
-        try:
+        if storage != DEFAULT:
+            # Do not follow an alias from removable storage into /data or
+            # any other device. Check the exact spelling and file type.
+            entries=directory_entries(ftp,parent)
+            entry=entries.get(part.casefold())
+            if entry is None:
+                ftp.mkd(current)
+            elif entry != (part,"d"):
+                raise ValueError("Invalid external deployment directory: "+current)
             ftp.cwd(current)
-        except error_perm:
-            ftp.mkd(current)
-            ftp.cwd(current)
+        else:
+            try:
+                ftp.cwd(current)
+            except error_perm:
+                ftp.mkd(current)
+                ftp.cwd(current)
 
 def existing(ftp,path):
     # LIST parent rather than treating arbitrary SIZE failures as absence.
@@ -246,9 +265,8 @@ def publish(ftp, staged, token):
             ftp.rename(tmp,dest)
         print("Published "+dest,flush=True)
 
-def deploy(output,host,port=2121,storage="/data"):
-    if storage!="/data":
-        raise ValueError("External storage deployment is not validated yet")
+def deploy(output,host,port=2121,storage=DEFAULT):
+    verify_build(output, storage)
     files=plan(output)
     for local,rel,_ in files:
         if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
@@ -260,12 +278,12 @@ def deploy(output,host,port=2121,storage="/data"):
     with FTP() as ftp:
         ftp.connect(host,port,timeout=30)
         ftp.login()
-        ftp.cwd(storage)
+        check_mount(ftp, storage)
         guard_campaign(ftp, output, files, storage)
         try:
             for local,rel,preserve in files:
                 dest=storage+"/"+rel
-                ensure_dir(ftp,posixpath.dirname(dest))
+                ensure_dir(ftp,posixpath.dirname(dest),storage)
                 if preserve and existing(ftp,dest):
                     print("Preserved "+rel,flush=True)
                     continue
@@ -305,5 +323,5 @@ if __name__=="__main__":
     p.add_argument("--output",required=True)
     p.add_argument("--host",required=True)
     p.add_argument("--port",type=int,default=2121)
-    p.add_argument("--storage",default="/data")
+    p.add_argument("--storage",choices=STORAGES,default=DEFAULT)
     deploy(**vars(p.parse_args()))

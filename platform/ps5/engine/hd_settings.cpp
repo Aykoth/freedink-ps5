@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_settings.h"
@@ -6,8 +7,8 @@
 #include <cstdio>
 #include <cstring>
 namespace {
-const char *path="/data/freedink/audio-settings-v1.cfg";
-const char *temp="/data/freedink/audio-settings-v1.cfg.tmp";
+const char *path=FD_DATA_PATH("/audio-settings-v1.cfg");
+const char *temp=FD_DATA_PATH("/audio-settings-v1.cfg.tmp");
 }
 void hd_audio_settings_load() {
     unsigned char data[7]={};

@@ -226,10 +226,19 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
 #else
     lookup[2] = br_build_path(BUILD_DATA_DIR, "dink");
 #endif
+#if defined(FREEDINK_PS5)
+    if (refdir_opt && strcmp(refdir_opt,BUILD_DATA_DIR)!=0) {
+      log_error("Selected PS5 storage must be %s",BUILD_DATA_DIR);
+      free(lookup[1]); free(lookup[2]); return false;
+    }
+    // Do not look for another installation when the selected one is missing.
+    lookup[3] = lookup[4] = lookup[5] = lookup[6] = NULL;
+#else
     lookup[3] = "/usr/local/share/games/dink";
     lookup[4] = "/usr/local/share/dink";
     lookup[5] = "/usr/share/games/dink";
     lookup[6] = "/usr/share/dink";
+#endif
 
     for (; i < nb_dirs; i++)
       {
@@ -264,6 +273,10 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
       }
     else
       {
+#if defined(FREEDINK_PS5)
+        log_error("Cannot find campaign assets at selected storage %s", BUILD_DATA_DIR);
+        free(lookup[1]); free(lookup[2]);
+#else
         log_error("Error: cannot find reference directory (--refdir). I looked in:\n"
         // lookup[0] already treated above
         "- %s [current dir]\n"
@@ -275,6 +288,7 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
         "The reference directory contains among others the "
         "'dink/graphics/' and 'dink/tiles/' directories (as well as D-Mods)."
         , lookup[1], lookup[2], lookup[3], lookup[4], lookup[5], lookup[6]);
+#endif
         return false;
       }
 

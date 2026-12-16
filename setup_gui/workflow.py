@@ -8,10 +8,12 @@ from assets import package
 from artwork import convert
 from backend import build
 from resources import prepare
+from storage import DEFAULT, STORAGES, validate
 from provision import provision_sdk, provision_llvm, provision_native
 
 def run(assets, icon, background, output, uncompressed=False, allow_missing_audio=False, jobs=4, heart_trace=False,
-        hd_interface=False):
+        hd_interface=False, storage=DEFAULT):
+    validate(storage)
     output = Path(output).expanduser().resolve()
     source = Path(assets).expanduser().resolve()
     if output == source or source in output.parents or output in source.parents:
@@ -31,13 +33,13 @@ def run(assets, icon, background, output, uncompressed=False, allow_missing_audi
         result = work / "result"
         print("Preparing game assets", flush=True)
         package(assets, result / "freedink", not uncompressed, allow_missing_audio, hd_interface)
-        prepare(result / "freedink")
+        prepare(result / "freedink", storage=storage)
         print("Converting artwork", flush=True)
         convert(icon, background, work / "artwork")
         env = provision_llvm()
         build(provision_sdk(), provision_native(env, jobs),
               work / "artwork", result / "homebrew", jobs, build_env=env,
-              verification=result / ".verification", heart_trace=heart_trace, hd_interface=hd_interface)
+              verification=result / ".verification", heart_trace=heart_trace, hd_interface=hd_interface, storage=storage)
         if output.exists():
             if not owned():
                 raise FileExistsError(output)
@@ -62,5 +64,6 @@ if __name__ == "__main__":
     p.add_argument("--hd-interface", action="store_true",
                    help="Stage selected interface resources from a full HD installation")
     p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--storage", choices=STORAGES, default=DEFAULT)
     p.add_argument("--heart-trace", action="store_true", help="Build with bounded PS5 heart rendering diagnostics (local output only)")
     run(**vars(p.parse_args()))

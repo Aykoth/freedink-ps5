@@ -34,6 +34,41 @@ The same option is available in `setup_gui/workflow.py`. The RC2 packaging scrip
 
 The output contains `homebrew/PPSA89215` and `freedink`, with verification references kept locally. The console uses `/data/homebrew/PPSA89215` and `/data/freedink`; saves remain under `/data/freedink/dink/saves`. Do not overwrite an existing campaign with a different asset edition. Setup rejects conflicting managed asset sets; back up saves before arranging a clean edition change.
 
+## Selecting PS5 storage (RC3 development)
+
+The Setup storage selector applies to the executable, the application folder
+and every game resource. The default is unchanged (`/data`). Choose M.2
+(`/mnt/ext1`) or USB 0–7 (`/mnt/usb0` through `/mnt/usb7`) only when that device
+is accessible through ftpsrv. The corresponding layout is:
+
+- `<mount>/homebrew/PPSA89215` — mount this application with ShadowMountPlus.
+- `<mount>/freedink/dink` — base campaign and its `saves` directory.
+- `<mount>/freedink/dmods`, `dmod-saves`, `incoming` — independent D-Mod
+  installations, saves and local archives.
+- `<mount>/freedink/hd`, `timidity`, CA bundle and settings — all use the same target.
+
+Each native build is explicitly bound to its selected mount. Do not move
+an executable built for one storage target to another and expect its data
+root to change. Rebuild for the other target, or use Setup to generate a
+separate output. Manual transfers go to the chosen mount; keep the local
+`.verification/storage.txt` and reference ELF with the generated output.
+Automatic FTP transfer rejects mismatches, missing mount directories and
+read-only mount placeholders. FTP access alone is not proof that the device
+is natively usable by a mounted game. A missing installation does not fall
+back to the internal campaign. Saves/settings are not migrated; back up
+existing saves before making manual changes. Do not disconnect a drive
+while FreeDink is running.
+
+The CLI equivalent is `python3 setup_gui/workflow.py --storage /mnt/usb0 ...`;
+direct native builders can instead set `FREEDINK_STORAGE=/mnt/usb0` when
+running `packaging/ps5/build-native.sh`. Setup generates the matching MIDI
+patch configuration automatically. When changing targets, mount the matching
+application folder rather than the previous copy with the same title ID.
+
+The RC3 external storage implementation has passed host tests and native
+compilation; actual PS5 mount and game tests are pending. Published RC2
+installers remain internal-only.
+
 ## Validation and limitations
 
 Both installer workers completed end-to-end HD builds and produced identical native executables. The final executable passed nine console regression tests. Extended HD gameplay reached the purple Bonkas dungeon without reported gameplay or audio breakage. Fresh-host coverage, full campaign completion and D-Mod compatibility are not certified.

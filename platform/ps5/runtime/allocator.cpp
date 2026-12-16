@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // syobon-action-ps5 - what the title runtime lacks for PacBrew's libraries.
 // Copyright (C) 2026 Andrei Kvapil
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -72,7 +73,7 @@ static void event(const char *kind, size_t size, const void *ptr, const char *co
     char line[512];
     size_t pool_regions=0,pool_used=0,pool_live=0; {fallback_pool::Guard g;pool_regions=fallback_pool::count;pool_used=fallback_pool::used;pool_live=fallback_pool::live;}
     int n=snprintf(line,sizeof(line),"event=%lu %s size=%zu ptr=%p mapped=%zu peak=%zu blocks=%zu heap_fail=%lu strdup_fail=%lu pool_regions=%zu pool_used=%zu pool_live=%zu pool_hits=%lu context=%.120s\n",seq,kind,size,ptr,publishedBytes.load(),publishedPeak.load(),publishedCount.load(),heapFailures.load(),dupFailures.load(),pool_regions,pool_used,pool_live,poolHits.load(),context?context:"(null)");
-    int fd=open("/data/freedink/memory-performance.log",O_WRONLY|O_CREAT|O_APPEND,0666);
+    int fd=open(FD_DATA_PATH("/memory-performance.log"),O_WRONLY|O_CREAT|O_APPEND,0666);
     if(fd>=0){if(n>0) (void)write(fd,line,n<(int)sizeof(line)?n:sizeof(line)-1);close(fd);}
     errno=saved;
 }

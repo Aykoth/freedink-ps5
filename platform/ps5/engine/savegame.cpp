@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /**
  * Load and save game progress
 
@@ -104,7 +105,7 @@ int hd_latest_save()
 static bool hd_music_save_enabled()
 {
   return paths_getdmoddir() &&
-      !strcmp(paths_getdmoddir(), "/data/freedink/dink");
+      !strcmp(paths_getdmoddir(), FD_DATA_PATH("/dink"));
 }
 static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
 #endif

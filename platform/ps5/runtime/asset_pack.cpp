@@ -1,3 +1,4 @@
+#include "../data_root.h"
 #include "SDL.h"
 #include "SDL_ttf.h"
 #include "gfx.h"
@@ -13,14 +14,14 @@
 #include <string>
 #include <cctype>
 static void checkpoint(const char *s) {
- int fd=open("/data/freedink/startup.log",O_WRONLY|O_CREAT|O_APPEND,0666);
+ int fd=open(FD_DATA_PATH("/startup.log"),O_WRONLY|O_CREAT|O_APPEND,0666);
  if(fd>=0){write(fd,s,strlen(s));close(fd);}
 }
 static void failure(const char *op,const std::string &path,int e){
  char msg[800];snprintf(msg,sizeof(msg),"asset: %s failed errno=%d path=%s\n",op,e,path.c_str());checkpoint(msg);
 }
-static const char *root="/data/freedink/dink/";
-static const char *pack="/data/freedink/freedink-assets.zip";
+static const char *root=FD_DATA_PATH("/dink/");
+static const char *pack=FD_DATA_PATH("/freedink-assets.zip");
 static bool dir(const std::string &p){
  std::string path=p;while(path.size()>1&&path.back()=='/')path.pop_back();
  int fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
@@ -67,8 +68,8 @@ static void splash_start(){
  if(!g_display->open()){delete g_display;g_display=nullptr;return;}
  screen=SDL_GetWindowSurface(g_display->window);
  if(screen&&TTF_Init()==0){ttf_owned=true;
- font=TTF_OpenFont("/data/freedink/LiberationSans-Regular.ttf",screen->h/32);
- heading=TTF_OpenFont("/data/freedink/LiberationSans-Regular.ttf",screen->h/13);
+ font=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),screen->h/32);
+ heading=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),screen->h/13);
  }
  progress(0,0,0,0,"Preparing game assets",true);
 }
@@ -97,7 +98,7 @@ static bool extract_attempt(){
  int probe=open(pack,O_RDONLY);
  if(probe<0){int e=errno;char msg[100];snprintf(msg,sizeof(msg),"asset: open failed errno=%d\n",e);checkpoint(msg);return e==ENOENT;}
  close(probe);checkpoint("asset: native open passed\n");if(!g_display)splash_start();
- FILE *log=fopen("/data/freedink/asset-pack.log","a");
+ FILE *log=fopen(FD_DATA_PATH("/asset-pack.log"),"a");
  checkpoint("asset: before unzOpen64\n"); unzFile z=unzOpen64(pack);checkpoint(z?"asset: unzOpen64 passed\n":"asset: unzOpen64 failed\n");bool ok=z&&dir(root);checkpoint(ok?"asset: root passed\n":"asset: root failed\n");unsigned count=0,skipped=0;unsigned long long total=0;
  unsigned long long expected=0,processed=0;unsigned entries=0;
  if(ok){int q=unzGoToFirstFile(z);while(q==UNZ_OK){unz_file_info64 i;if(unzGetCurrentFileInfo64(z,&i,nullptr,0,nullptr,0,nullptr,0)!=UNZ_OK||++entries>20000||i.uncompressed_size>512ULL*1024*1024||(expected+=i.uncompressed_size)>4ULL*1024*1024*1024){ok=false;break;}q=unzGoToNextFile(z);}if(q!=UNZ_END_OF_LIST_OF_FILE)ok=false;}
@@ -128,11 +129,19 @@ static bool extract_attempt(){
   r=unzGoToNextFile(z);
  }
  ok=ok&&r==UNZ_END_OF_LIST_OF_FILE&&count>0;if(z)unzClose(z);
- if(ok)ok=rename(pack,"/data/freedink/freedink-assets.installed.zip")==0;
+ if(ok)ok=rename(pack,FD_DATA_PATH("/freedink-assets.installed.zip"))==0;
  progress(ok?entries:(count?count-1:0),entries,processed,expected,ok?"All game assets prepared successfully":"Extraction failed - check asset-pack.log",true);checkpoint(ok?"asset: extraction passed\n":"asset: extraction failed\n");if(log){fprintf(log,"result=%d entries=%u skipped=%u bytes=%llu\n",ok,count,skipped,total);fclose(log);}return ok;
 }
 
 bool ps5_extract_assets(){
+ // An unavailable selected device is not an instruction to create a new
+ // data root or fall back to the internal campaign.
+ int storage=open(FREEDINK_DATA_ROOT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+ if(storage<0){
+  fprintf(stderr,"Selected FreeDink storage unavailable: %s (errno=%d)\n",FREEDINK_DATA_ROOT,errno);
+  return false;
+ }
+ close(storage);
  while(!extract_attempt()){
   if(!g_display)splash_start();
   progress(0,0,0,0,"Extraction failed - check asset-pack.log",true);

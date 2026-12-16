@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /*
  * ps5-native-app-boilerplate - Native application startup.
  * Copyright (C) 2026 BlackBearReloaded
@@ -11,7 +12,7 @@
 #include <cstdint>
 #include <fcntl.h>
 #include <unistd.h>
-extern "C" void fd_checkpoint(const char *s) { unsigned n=0; while(s[n]) ++n; (void)write(2,s,n); int fd=open("/data/freedink/startup.log",O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){ (void)write(fd,s,n); (void)close(fd); } }
+extern "C" void fd_checkpoint(const char *s) { unsigned n=0; while(s[n]) ++n; (void)write(2,s,n); int fd=open(FD_DATA_PATH("/startup.log"),O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){ (void)write(fd,s,n); (void)close(fd); } }
 
 using Destructor = void (*)();
 using Initializer = void (*)();
@@ -78,6 +79,7 @@ _start(void *process_parameters, Destructor loader_teardown)
 
     _init_env(process_parameters);
     fd_checkpoint("03 after init_env\n");
+    fd_checkpoint("FreeDink data root: " FREEDINK_DATA_ROOT "\n");
     if (loader_teardown != nullptr)
         (void)atexit(loader_teardown);
     (void)atexit(_fini);

@@ -6,6 +6,7 @@ from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QPixmap
 from assets import inspect
 import hd_resources
+from storage import STORAGES
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QPlainTextEdit,
     QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea, QComboBox)
@@ -101,7 +102,7 @@ class Setup(QWidget):
         intro.setWordWrap(True)
         ftp_form.addRow(intro)
         self.auto_ftp = QCheckBox("Automatically transfer to PS5 after building")
-        self.auto_ftp.setToolTip("Internal SSD deployment only; close the game before transferring.")
+        self.auto_ftp.setToolTip("Transfer to the selected storage target; close the game before transferring.")
         self.auto_ftp.setEnabled(True)
         self.ftp_host = QLineEdit()
         self.ftp_host.setPlaceholderText("192.0.2.10")
@@ -121,15 +122,15 @@ class Setup(QWidget):
         self.storage = QComboBox()
         self.storage.addItem("Internal SSD (/data)", "/data")
         self.storage.addItem("M.2 NVMe (/mnt/ext1)", "/mnt/ext1")
-        self.storage.addItem("USB (/mnt/usb0)", "/mnt/usb0")
-        self.storage.currentIndexChanged.connect(self.storage_changed)
+        for mount in STORAGES[2:]:
+            self.storage.addItem(f"USB {mount[-1]} ({mount})", mount)
         storage.addWidget(self.storage, 3)
         self.ftp_test = QPushButton("Connect to PS5")
         self.ftp_test.clicked.connect(self.test_ftp)
         storage.addWidget(self.ftp_test, 1)
         ftp_form.addRow(storage)
         ftp_form.addRow(self.auto_ftp)
-        note = QLabel("Automatic transfer is available for Internal SSD only. Close FreeDink before deploying.")
+        note = QLabel("Build and transfer use the selected storage. Connect the device and close FreeDink before deploying. Existing saves are not migrated.")
         note.setWordWrap(True)
         ftp_form.addRow(note)
         self.pending_deployment = None
@@ -149,12 +150,6 @@ class Setup(QWidget):
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.error)
-    def storage_changed(self):
-        supported = self.storage.currentData() == "/data"
-        if not supported:
-            self.auto_ftp.setChecked(False)
-        self.auto_ftp.setEnabled(supported)
-
     def start_worker(self, args):
         if getattr(sys, 'frozen', False):
             self.process.start(sys.executable, ['--worker', Path(args[1]).stem, *args[2:]])
@@ -162,11 +157,11 @@ class Setup(QWidget):
             self.process.start(sys.executable, args)
 
     def deploy(self):
-        output, host, port = self.pending_deployment
+        output, host, port, storage = self.pending_deployment
         self.busy(True)
         self.progress.setRange(0, 0)
         self.task = "deploy"
-        self.start_worker(["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port)])
+        self.start_worker(["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port), "--storage", storage])
 
     def test_ftp(self):
         host = self.ftp_host.text().strip()
@@ -229,7 +224,7 @@ class Setup(QWidget):
     def busy(self, value):
         for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
-        self.auto_ftp.setEnabled(not value and self.storage.currentData() == "/data")
+        self.auto_ftp.setEnabled(not value)
         if value:
             self.hd_interface.setEnabled(False)
         else:
@@ -249,7 +244,7 @@ class Setup(QWidget):
             return
         if warnings and QMessageBox.question(self, "Missing sound data assets", "\n".join(warnings)+"\nBuild anyway?") != QMessageBox.StandardButton.Yes:
             return
-        args = ["-u", str(Path(__file__).with_name("workflow.py"))]
+        args = ["-u", str(Path(__file__).with_name("workflow.py")), "--storage", self.storage.currentData()]
         for key, field in self.fields.items():
             args += ["--"+key, field.text()]
         if self.hd_interface.isChecked():
@@ -278,7 +273,7 @@ class Setup(QWidget):
             return
         success = code == 0 and status == QProcess.ExitStatus.NormalExit
         if self.task == "build" and success and self.auto_ftp.isChecked():
-            self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value())
+            self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value(), self.storage.currentData())
             self.deploy()
             return
         if self.task == "deploy":

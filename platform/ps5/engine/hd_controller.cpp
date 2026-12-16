@@ -1,3 +1,4 @@
+#include "../data_root.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_controller.h"
@@ -8,7 +9,7 @@
 #include <cstring>
 
 namespace {
-const char *default_path = "/data/freedink/controller-settings-v1.cfg";
+const char *default_path = FD_DATA_PATH("/controller-settings-v1.cfg");
 const int actions[HD_CONTROLLER_ROWS] = {
     ACTION_ATTACK, ACTION_MAGIC, ACTION_TALK, ACTION_INVENTORY, ACTION_MAP
 };
@@ -56,7 +57,7 @@ bool commit(const Profile &p, const char *path) {
 
 bool hd_base_campaign() {
     const char *dir=paths_getdmoddir();
-    return dir && !strcmp(dir,"/data/freedink/dink");
+    return dir && !strcmp(dir,FD_DATA_PATH("/dink"));
 }
 
 void hd_controller_apply() {

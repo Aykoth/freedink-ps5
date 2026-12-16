@@ -49,7 +49,10 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 - [x] Safe installed D-Mod management preserving saves; hardware checks passed.
 - Catalog search and sorting excluded from RC3 at the player's request.
 - [ ] Setup and native executable support for selected internal, USB and extended
-  storage; verify real mounts and no silent fallback.
+  storage. Implemented explicit targets for /data, /mnt/ext1 and /mnt/usb0–7;
+  Setup FTP and storage isolation regression tests pass (57/57 total), and
+  internal, ext1 and USB0 native builds pass signed integrity checks. Hardware
+  mount, gameplay, save and D-Mod verification remains pending.
 - [ ] Automatic CA provisioning in the final Linux AppImage and Windows Setup.
 - [ ] FFPKG/UFS2 package, directory package, corresponding source and final
   distribution validation; no bundled personal or proprietary game assets.

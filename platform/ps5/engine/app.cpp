@@ -337,7 +337,11 @@ bool App::check_arg(int argc, char *argv[]) {
 	fd_checkpoint("before log_init\n");
 	log_init();
 	extern bool ps5_extract_assets();
-	if (!ps5_extract_assets()) { log_error("Asset pack extraction failed"); return false; }
+	if (!ps5_extract_assets()) {
+        log_error("Selected storage or asset pack unavailable: %s",BUILD_DATA_DIR);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,PACKAGE_STRING,log_getLastLog(),NULL);
+        return false;
+    }
 	fd_checkpoint("before paths_init\n");
 	
 	if (!paths_init(argv[0], refdir_opt, dmoddir_opt)) {
