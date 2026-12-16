@@ -59,6 +59,16 @@
 #include "game_choice_renderer.h"
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_title.h"
+#include "paths.h"
+#include "dinkc.h"
+static void hd_pause_audio_tick() {
+    extern void hd_interface_sound(int);
+    static bool was=false;
+    const auto &c=game_choice;
+    bool now=paths_getdmoddir() && !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") && c.active && c.script>0 && c.script<MAX_SCRIPTS && rinfo[c.script] && rinfo[c.script]->name && !SDL_strcasecmp(rinfo[c.script]->name,"escape") && c.last==6 && !c.buffer[0];
+    if(now!=was) hd_interface_sound(now?1:2);
+    was=now;
+}
 #include "IOGfxSurfaceSW.h"
 #endif
 #include "status.h"
@@ -222,6 +232,9 @@ void check_joystick()
 
 void updateFrame() {
 	check_joystick();
+#ifdef FREEDINK_HD_INTERFACE
+    hd_pause_audio_tick();
+#endif
 	
 	int move_result ;
     

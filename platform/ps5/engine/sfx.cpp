@@ -82,7 +82,7 @@ static struct
   Uint32 cvt_buf_len;
 } registered_sounds[MAX_SOUNDS
 #ifdef FREEDINK_HD_INTERFACE
-    + 1
+    + 3
 #endif
 ];
 
@@ -1025,16 +1025,19 @@ static int SetPan(int channel, int dx_panning)
 
 #ifdef FREEDINK_HD_INTERFACE
 // Private slot beyond the DinkC-visible sound bank; normal mixer lifecycle.
-void hd_title_click()
+void hd_interface_sound(int effect)
 {
     if(!sound_on || !SDL_WasInit(SDL_INIT_AUDIO)) return;
-    const int slot=MAX_SOUNDS;
+    if(effect<0 || effect>2) return;
+    const char *files[]={"/data/freedink/hd/audio/click.wav","/data/freedink/hd/audio/pause_open.wav","/data/freedink/hd/audio/pause_close.wav"};
+    const int slot=MAX_SOUNDS+effect;
     if(!registered_sounds[slot].cvt.buf) {
-        SDL_RWops *rw=SDL_RWFromFile("/data/freedink/hd/audio/click.wav","rb");
+        SDL_RWops *rw=SDL_RWFromFile(files[effect],"rb");
         if(!rw || !load_wave_internal(rw,1,slot)) return;
     }
     SoundPlayEffectChannel(slot,registered_sounds[slot].orig_spec.freq,0,0,0,-1);
 }
+void hd_title_click() { hd_interface_sound(0); }
 #endif
 
 /** DinkC procedures **/
