@@ -70,18 +70,20 @@ bool hd_load_render(SDL_Surface *target) {
     SDL_SetSurfaceBlendMode(panel,SDL_BLENDMODE_NONE);
     if(SDL_BlitSurface(panel,nullptr,frame,nullptr)<0) return false;
     SDL_SetSurfaceColorMod(font.atlas,40,30,12);
-    if(font.text("Load Game",frame,235,18)<0) return false;
+    int heading=font.text("Load Game");
+    if(heading<=0 || font.text("Load Game",frame,(570-heading)/2,32)<0) return false;
     int count=c.cur_view_end-c.cur_view+1;
-    int step=SDL_min(38,285/count);
+    int step=SDL_min(38,264/count);
     for(int i=c.cur_view;i<=c.cur_view_end;++i) {
-        int y=50+(i-c.cur_view)*step;
+        int y=62+(i-c.cur_view)*step;
         int width=font.text(c.line[i]);
         if(width<=0 || width>490) return false;
-        if(font.text(c.line[i],frame,40,y)<0) return false;
         if(i==c.cur) {
-            SDL_Rect mark={23,y+6,7,7};
-            SDL_FillRect(frame,&mark,SDL_MapRGB(frame->format,65,24,12));
-        }
+            SDL_Rect highlight={34,y-2,502,step};
+            SDL_FillRect(frame,&highlight,SDL_MapRGBA(frame->format,91,55,28,255));
+            SDL_SetSurfaceColorMod(font.atlas,255,224,155);
+        } else SDL_SetSurfaceColorMod(font.atlas,40,30,12);
+        if(font.text(c.line[i],frame,50,y)<0) return false;
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_BLEND);
     SDL_Rect dst={35,28,570,365};

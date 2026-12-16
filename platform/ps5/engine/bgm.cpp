@@ -46,6 +46,9 @@ static void audio_log(const char *fmt, ...) {
 #include <strings.h> /* strcasecmp */
 
 #include "bgm.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "game_engine.h"
+#endif
 #include "io_util.h"
 #include "str_util.h"
 #include "paths.h"
@@ -82,6 +85,18 @@ static void release_music() {
 int PlayMidi(char *name) {
   if(!sound_on) return 1;
   if(!name || !*name || strlen(name)>240) return 0;
+#ifdef FREEDINK_HD_INTERFACE
+  // HD's native menu uses 3.ogg, not the legacy start script's 1003.mid.
+  char hd_menu_name[]="3.ogg";
+  bool hd_menu=false;
+  if((mode==0 || mode==1) && paths_getdmoddir() && !strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
+     (!strcasecmp(name,"1003.mid") || !strcasecmp(name,"3.mid"))) {
+    char *candidate=paths_dmodfile("sound/3.ogg");
+    hd_menu=candidate && exist(candidate) && exist("/data/freedink/hd/interface/ipad/bkgd_stone.rttex");
+    free(candidate);
+    if(hd_menu) name=hd_menu_name;
+  }
+#endif
   if(last_midi && compare(last_midi,name) && Mix_PlayingMusic()) return 0;
   char rel[256], ogg[256]; size_t len=strlen(name);
   bool alt=len>=4 && strcasecmp(name+len-4,".mid")==0;
@@ -104,7 +119,11 @@ int PlayMidi(char *name) {
   Uint32 t=SDL_GetTicks(); music_data=Mix_LoadMUS(path);
   if(!music_data){audio_log("music_load_failed path=%s error=%s elapsed=%u",path,Mix_GetError(),SDL_GetTicks()-t);free(path);return 0;}
   audio_log("music_loaded path=%s type=%d elapsed=%u",path,(int)Mix_GetMusicType(music_data),SDL_GetTicks()-t);
-  int rc=Mix_PlayMusic(music_data,loop_midi? -1:1);
+  int loops=loop_midi?-1:1;
+#ifdef FREEDINK_HD_INTERFACE
+  if(hd_menu) loops=-1;
+#endif
+  int rc=Mix_PlayMusic(music_data,loops);
   audio_log("music_play result=%d playing=%d volume=%d error=%s",rc,Mix_PlayingMusic(),Mix_VolumeMusic(-1),rc<0?Mix_GetError():"none");
   if(rc<0){release_music();free(path);return 0;}
   free(last_midi);last_midi=strdup(name);free(path);return 1;

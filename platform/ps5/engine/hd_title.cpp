@@ -76,7 +76,11 @@ bool hd_title_input(int cursor) {
 }
 bool hd_title_render(SDL_Surface *target) {
     int actions[3];
-    if(!target || target->w!=640 || target->h!=480 || !title_bindings(actions) || !prepare()) return false;
+    const auto &c=game_choice;
+    bool loading=mode==1 && paths_getdmoddir() && !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
+        c.active && c.script>0 && c.script<MAX_SCRIPTS && rinfo[c.script] && rinfo[c.script]->name &&
+        !SDL_strcasecmp(rinfo[c.script]->name,"start-2") && c.last==11;
+    if(!target || target->w!=640 || target->h!=480 || (!loading && !title_bindings(actions)) || !prepare()) return false;
     if(!draw(0,{0,0,640,480})) return false;
     // Original HD sheet: four vertical frames, 125 ms per frame.
     if(fire) {
@@ -88,11 +92,11 @@ bool hd_title_render(SDL_Surface *target) {
     SDL_Rect buttons[]={{64,320,160,50},{240,320,160,50},{456,326,81,40}};
     for(int i=0;i<3;++i) {
         SDL_Rect r=buttons[i];
-        if(i==selected) {
-            SDL_Rect underline={r.x+r.w/4,r.y+r.h+3,r.w/2,2};
-            SDL_FillRect(frame,&underline,SDL_MapRGB(frame->format,220,174,82));
-        }
-        if(!draw(i+2,r)) return false;
+        Uint8 shade=(i==selected || loading)?255:185;
+        SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
+        bool ok=draw(i+2,r);
+        SDL_SetSurfaceColorMod(images[i+2],255,255,255);
+        if(!ok) return false;
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;

@@ -297,7 +297,11 @@ void updateFrame() {
 	if (stop_entire_game == 1) {
 		if (game_choice.active) {
 			game_choice_logic();
-			game_choice_renderer_render();
+#ifdef FREEDINK_HD_INTERFACE
+            auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+            if (hd_target) hd_title_render(hd_target->image);
+#endif
+            game_choice_renderer_render();
 		} else {
 			stop_entire_game = 0;
 			
@@ -438,11 +442,11 @@ void updateFrame() {
     
     
 	game_choice_logic(); // after brain_keyboard(), otherwise choice triggers Attack
-	game_choice_renderer_render();
-#ifdef FREEDINK_HD_INTERFACE
+	 #ifdef FREEDINK_HD_INTERFACE
     auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
     if (hd_target) hd_title_render(hd_target->image);
 #endif
+    game_choice_renderer_render();
 	
 	kill_scripts_with_inactive_sprites();
 	process_callbacks(thisTickCount);
