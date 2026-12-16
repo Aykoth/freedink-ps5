@@ -189,6 +189,23 @@ These are development goals, not promised release features.
 
 Community contributions are welcome through GitHub issues and pull requests. Describe reproduction steps, asset edition and firmware when relevant. Keep patches focused and include tests where practical. Do not submit proprietary campaign files, personal artwork, saves, credentials or private logs.
 
+## Repository layout
+
+The upstream GNU FreeDink source and build infrastructure are retained to preserve portability and history. PS5-specific changes are isolated from the original engine wherever practical.
+
+| Directory | Purpose |
+| --- | --- |
+| `platform/ps5/` | Native PS5 engine overrides, runtime, linker configuration and tests |
+| `packaging/ps5/` | Native build and application packaging scripts and metadata template |
+| `ps5_stubs/` | Platform compatibility headers and source shims |
+| `setup_gui/` | Desktop Setup application, asset validation, provisioning and FTP deployment |
+| `docs/` | PS5 port documentation |
+| `src/`, `share/`, `gnulib/`, `po/` | Upstream engine, resources, portability and translations |
+| `doc/` | Historical upstream technical documentation |
+| `android/`, `debian/`, `nsis/`, `autobuild/`, `contrib/` | Retained upstream platform and build infrastructure |
+
+The root `README` is the original upstream documentation, retained because legacy build and distribution scripts reference it. This `README.md` is the entry point for the PS5 port. The two PS5 directories serve different purposes and are not duplicate copies.
+
 ## Technical documentation
 
 | Guide | Details |
