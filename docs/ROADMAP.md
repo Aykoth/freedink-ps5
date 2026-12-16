@@ -1,20 +1,16 @@
 # Release roadmap
 
-## RC2 — feature complete, publication pending
+## RC2 — published release candidate
 
-- [x] HD-first compatibility and classic compatibility target retained.
-- [x] Save-machine artwork, heart healing and touchpad map verified.
-- [x] Windows EXE and Linux AppImage HD builds completed.
-- [x] Identical native executable from both installers.
-- [x] Asset equivalence explained and personal artwork exclusion audited.
-- [x] Final executable passed nine hardware checks; extended gameplay reached purple Bonkas dungeon without reported gameplay or audio breakage.
-- [x] Public README and Setup instructions drafted.
-- [ ] Integrate exact tested Windows packaging sources and build instructions.
-- [ ] Complete dependency license/source and redistribution review, including WSL rootfs and bundled Python libraries.
-- [ ] Finalize installer checksums, release notes and source provenance.
-- [ ] Publish approved source and release artifacts on GitHub.
+- [x] HD-first campaign compatibility with classic 1.08 support retained.
+- [x] Save-machine graphics, healing display and DualSense touchpad map verified.
+- [x] Nine hardware regression checks passed on the frozen PS5 executable.
+- [x] Windows online Setup and Linux AppImage reproduced the frozen executable.
+- [x] User-supplied artwork, game data and saves excluded from the installers.
+- [x] Packaging scripts, rebuild instructions, checksums, third-party notices and source archives published.
+- [x] [RC2 downloads](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) available on GitHub.
 
-RC2 engine is frozen. Publication blockers do not justify new engine features. Full campaign, fresh-host, firmware and D-Mod coverage remain limited.
+The RC2 engine stays frozen. Testing covers the documented hardware and local builds. Campaign completion, fresh-host coverage and broad D-Mod compatibility remain open.
 
 ## RC3 — approved development scope
 

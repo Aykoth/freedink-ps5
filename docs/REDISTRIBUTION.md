@@ -1,8 +1,8 @@
 # RC2 installer distribution review
 
-The public RC2 tag is a source release. This document records engineering evidence for two local installer candidates. The original test installers remain separate.
+The [RC2 release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) includes Windows and Linux Setup. The original tag is preserved. The [installer source](https://github.com/Aykoth/freedink-ps5/tree/3f5ebaf39e91be4b9d25806c0961f039a508bf39) includes the build scripts for these binaries.
 
-## Candidate files
+## Published files
 
 | File | SHA-256 |
 | --- | --- |
@@ -12,7 +12,7 @@ The public RC2 tag is a source release. This document records engineering eviden
 
 The installer source tree is exported from `e4cb88b` with the example FTP address and host reference sanitized. Windows includes the launcher from `12ceb67` and a dedicated online worker. The two hosts have different local campaign inputs. Compare each output with its own baseline before comparing the generated native executables across hosts.
 
-## Candidate validation
+## Installer validation
 
 - On Windows with WSL 2 already enabled, the online EXE downloaded the verified base image and imported a separate distribution. The first FreePats request timed out after provisioning. Rerunning Build reused the builder and completed the HD workflow. A subsequent cached run reported no downloads. Both successful runs matched all 1,341 baseline output files, including members of the campaign archive. The ZIP also matched byte for byte.
 - A same-size copy of the downloaded Ubuntu Base archive with one changed bit failed SHA-256 verification before import. The original cache remained intact. This test used the staged worker with WSL calls mocked.
@@ -34,10 +34,8 @@ The Windows build uses the system Visual C++ runtime and downloads Ubuntu Base a
 
 The separate notices archive includes upstream licenses and attribution records. The Qt source archive contains both upstream Qt versions, both PyQt6 versions and SIP. The historical Ubuntu archive covers only the older bundled builder. Current online installs use APT and may have different versions.
 
-## Publication review
+## Release materials
 
-- Confirm coverage of wheel-specific build changes, bundled third-party components and applicable source and relinking materials before publishing binaries. Review the [Qt licensing guidance](https://www.qt.io/development/open-source-lgpl-obligations) and [PyQt terms](https://riverbankcomputing.com/software/pyqt/).
-- Keep each installer alongside its notices, sources, build scripts and checksums. Verify the uploaded bytes against the local manifest.
-- Exclude user assets, generated applications, console data, WSL disks and caches, credentials and logs. Generated packages have their own distribution considerations.
+The [release page](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) provides the installer checksums, notices, Qt and runtime source packages. The [rebuild guide](QT-REBUILD.md) explains how to replace Qt and build Setup. The notices preserve the upstream terms for each component. See the [Qt licensing guidance](https://www.qt.io/development/open-source-lgpl-obligations) and [PyQt terms](https://riverbankcomputing.com/software/pyqt/).
 
-The nine hardware checks apply to the frozen executable. A matching digest verifies that executable only. No new console test is implied.
+Keep game data, generated applications, artwork, saves, WSL disks, logs and credentials private. The nine hardware checks apply to the frozen executable. A matching digest verifies that executable only.

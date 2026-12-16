@@ -1,6 +1,6 @@
 # RC2 online Setup for Windows
 
-The online candidate builds on 64-bit Windows with WSL 2 enabled and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) installed. Keep the EXE in a writable local folder with room for the builder, downloads and game output. Use separate paths for Setup, your source assets and the generated application.
+Run the online installer on 64-bit Windows with WSL 2 enabled and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) installed. Keep the EXE in a writable local folder with room for the builder, downloads and game output. Use separate paths for Setup, your source assets and the generated application.
 
 ## First build
 

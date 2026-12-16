@@ -12,15 +12,15 @@ Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emul
 
 | Host | RC2 Setup | Requirements |
 | --- | --- | --- |
-| Windows x86-64 | EXE — release pending | WSL 2 enabled |
-| Linux x86-64 | AppImage — release pending | Python 3.14 and compatible runtime |
+| Windows x86-64 | [Online EXE · 36.9 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-Online.exe) | WSL 2 enabled and Visual C++ x64 runtime |
+| Linux x86-64 | [AppImage · 39.8 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-x86_64.AppImage) | Python 3.14 and compatible desktop libraries |
 
 1. Obtain your own Dink Smallwood HD or classic campaign files.
 2. Select the campaign folder, your own icon and background, and an output directory in Setup.
 3. Build the application, then connect to your PS5 using ftpsrv.
 4. Close any running FreeDink instance, preserve saves, deploy and launch through ShadowMountPlus.
 
-See the [Setup guide](setup_gui/README.md) and [console installation guide](docs/INSTALLATION.md). Installer downloads will appear under Releases after redistribution review.
+See the [Setup guide](setup_gui/README.md) and [console installation guide](docs/INSTALLATION.md). The [RC2 release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) includes [checksums](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/SHA256SUMS.txt), [third-party notices](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-RC2-Third-Party-Notices.zip) and source archives.
 
 ## Features and compatibility
 
@@ -44,7 +44,7 @@ See [HD compatibility audit](docs/HD-COMPATIBILITY-AUDIT.md).
 
 ## Setup installers
 
-Use the Windows EXE or Linux x86-64 AppImage from the GitHub Releases page once published. Both require user-supplied campaign assets, icon and background artwork. See [Setup instructions](setup_gui/README.md) for host requirements, building and deployment. The manual build guide below remains available for developers.
+Choose one installer from the table above. The first build requires internet access. The [Windows installer](setup_gui/windows/README.md) downloads and verifies Ubuntu Base, then creates a dedicated WSL 2 builder. Linux users can run the AppImage with `--appimage-extract-and-run` if FUSE is unavailable. See [Setup instructions](setup_gui/README.md) or [rebuild the installers](docs/QT-REBUILD.md).
 
 ---
 
