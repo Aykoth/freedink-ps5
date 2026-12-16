@@ -6,7 +6,7 @@ The [RC2 release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2
 
 | File | SHA-256 |
 | --- | --- |
-| FreeDink-PS5-Setup-RC2-Online.exe | `04d49931978702819dc68d7cf80a04ffd95cfab25e1b20fa02dfa58164a0f36d` |
+| FreeDink-PS5-Setup-RC2-Windows-x64.exe | `04d49931978702819dc68d7cf80a04ffd95cfab25e1b20fa02dfa58164a0f36d` |
 | FreeDink-PS5-Setup-RC2-x86_64.AppImage | `ebbdda0d63af4502f41ca4156b2575b377d82c326d968b615f8ed0598155e1a4` |
 | Frozen PS5 executable generated locally | `c633ba4b0a10411a9afd8194068b1fec82082c3d42ce4888a8b9945d727bbafd` |
 

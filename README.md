@@ -12,7 +12,7 @@ Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emul
 
 | Host | RC2 Setup | Requirements |
 | --- | --- | --- |
-| Windows x86-64 | [Online EXE · 36.9 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-Online.exe) | WSL 2 enabled and Visual C++ x64 runtime |
+| Windows x86-64 | [Online EXE · 36.9 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-Windows-x64.exe) | WSL 2 enabled and Visual C++ x64 runtime |
 | Linux x86-64 | [AppImage · 39.8 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-x86_64.AppImage) | Python 3.14 and compatible desktop libraries |
 
 1. Obtain your own Dink Smallwood HD or classic campaign files.

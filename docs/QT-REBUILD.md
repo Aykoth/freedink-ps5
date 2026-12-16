@@ -19,7 +19,7 @@ try {
 }
 ```
 
-Use an unused path for each staging run. The output is `dist\FreeDink-PS5-Setup-RC2-Online.exe` under the staging directory. The spec includes only the worker source as project data. The installer obtains the base image from Canonical during its first build. No previously generated console package or artwork enters the EXE.
+Use an unused path for each staging run. The output is `dist\FreeDink-PS5-Setup-RC2-Online.exe` under the staging directory. The GitHub release uses the filename `FreeDink-PS5-Setup-RC2-Windows-x64.exe` for this same executable. The spec includes only the worker source as project data. The installer obtains the base image from Canonical during its first build. No previously generated console package or artwork enters the EXE.
 
 To replace Qt, close any running copy of Setup. In the virtual environment move `Lib\site-packages\PyQt6\Qt6` outside the environment, then install a compatible replacement in its place. Preserve the wheel layout, including `bin`, `plugins` and `translations`. Alternatively install a compatible replacement wheel with `& $python -m pip install --no-deps --force-reinstall .\replacement.whl`, substituting its actual filename. Run the staging and PyInstaller commands in a fresh directory. Launch the resulting EXE from a writable local folder. Keep the x64 Visual C++ runtime installed.
 
