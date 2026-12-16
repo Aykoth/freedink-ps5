@@ -55,6 +55,16 @@ static int mem_putc(int n,FILE *f){mem_num(n,1,f);return n;}
 static int mem_getc(FILE *f){return mem_get(1,f);}
 static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);int fd=open(path,O_RDONLY);if(fd<0)return false;save_limit=0;while(save_limit<sizeof(save_buffer)){ssize_t n=read(fd,save_buffer+save_limit,sizeof(save_buffer)-save_limit);if(n<0&&errno==EINTR)continue;if(n<0){close(fd);return false;}if(!n)break;save_limit+=n;}close(fd);save_pos=0;save_bad=false;const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+(GFX_TILES_NB_SETS+1)*50+3000;log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);return save_limit>=minimum&&save_limit<sizeof(save_buffer);}
 static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
+#ifdef FREEDINK_HD_INTERFACE
+extern const char *hd_current_music();
+static bool hd_music_save_enabled()
+{
+  return paths_getdmoddir() &&
+      !strcmp(paths_getdmoddir(), "/data/freedink/dink");
+}
+static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
+#endif
+
 /*bool*/int add_time_to_saved_game(int num)
 {
   FILE *f = NULL;
@@ -253,7 +263,23 @@ static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(p
       play.func[i].func[20-1] = '\0'; // safety
     }
   /* Remains 750 unused chars at the end of the file. */
-  /* mem_read(play.cbuff, 750, 1, f); */
+#ifdef FREEDINK_HD_INTERFACE
+  char saved_music[241] = {};
+  bool saved_music_known = false;
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      if (save_limit - save_pos >= sizeof(record) &&
+          mem_read(record, 1, sizeof(record), f) == sizeof(record) &&
+          !memcmp(record, hd_music_magic, sizeof(hd_music_magic)) &&
+          memchr(record + 8, 0, sizeof(saved_music)))
+        {
+          memcpy(saved_music, record + 8, sizeof(saved_music));
+          saved_music_known = !strchr(saved_music, '/') &&
+              !strchr(saved_music, 92) && !strstr(saved_music, "..");
+        }
+    }
+#endif
 
   if (save_bad) return 0;
 
@@ -343,6 +369,18 @@ static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(p
   log_info("Loaded map.");
   draw_screen_game();
   log_info("Map drawn.");
+#ifdef FREEDINK_HD_INTERFACE
+  // Restore only inherited music; explicit map and script music wins.
+  if (hd_music_save_enabled() && *pplayer_map >= 1 && *pplayer_map <= 768)
+    {
+      log_info("HD music restore: map=%d track=%d last_map=%d known=%d playing=%d",
+          *pplayer_map, g_dmod.map.music[*pplayer_map], play.last_map,
+          saved_music_known, something_playing());
+      if (saved_music_known && saved_music[0] && midi_active &&
+          !something_playing() && g_dmod.map.music[*pplayer_map] == 0)
+        PlayMidi(saved_music);
+    }
+#endif
   
   last_saved_game = num;
   
@@ -484,7 +522,17 @@ void save_game(int num)
       mem_write(play.func[i].file, 10, 1, f);
       mem_write(play.func[i].func, 20, 1, f);
     }
-  mem_write(skipbuf, 750, 1, f);
+#ifdef FREEDINK_HD_INTERFACE
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      memcpy(record, hd_music_magic, sizeof(hd_music_magic));
+      snprintf(record + 8, 241, "%s", hd_current_music());
+      mem_write(record, sizeof(record), 1, f);
+    }
+  else
+#endif
+    mem_write(skipbuf, 750, 1, f);
 
   if (!store_buffer(num)) log_error("PS5 save failed slot=%d",num);
 }
