@@ -9,10 +9,9 @@
 #include "paths.h"
 #include "SDL_mixer.h"
 #include "hd_settings.h"
+#include "hd_controller.h"
 
 void hd_title_click();
-extern bool hd_circle_pressed;
-extern bool hd_any_button_pressed;
 int hd_latest_save();
 
 namespace {
@@ -23,8 +22,12 @@ SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
 int continue_slot=0;
-bool about_open=false, options_open=false;
-int option_row=0;
+bool about_open=false, options_open=false, controller_open=false;
+int option_row=0, controller_row=0;
+bool controller_saved=true;
+const char *controller_actions[]={"Attack","Magic","Talk","Inventory","Map","Pause"};
+const char *controller_buttons[]={"Cross","Circle","Square","Triangle","Touchpad"};
+
 bool settings_saved=true;
 int volume_direction=0;
 Uint32 volume_repeat_at=0;
@@ -124,17 +127,67 @@ void draw_back(bool active) {
     about_font.text("Back",frame,321,345);
     SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
 }
+void draw_setting_row(int y, int h, bool active, const char *label, const char *value=nullptr) {
+    if(active) {
+        SDL_Rect highlight={85,y,470,h};
+        SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
+    }
+    SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
+    int baseline=y+(h-about_font.line)/2;
+    int w=about_font.text(label);
+    if(value) {
+        about_font.text(label,frame,101,baseline);
+        int vw=about_font.text(value);
+        about_font.text(value,frame,539-vw,baseline);
+    } else {
+        about_font.text(label,frame,(640-w)/2,baseline);
+    }
+    SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+}
+bool menu_back() {
+    return hd_circle_pressed || hd_options_pressed ||
+           input_getscancodejustpressed(SDL_SCANCODE_ESCAPE);
+}
+void consume_menu_edges() {
+    for(int a=ACTION_FIRST;a<ACTION_LAST;++a) sjoy.button[a]=0;
+    hd_cross_pressed=hd_circle_pressed=hd_options_pressed=hd_any_button_pressed=false;
+}
 bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
 }
 }
 bool hd_title_input(int cursor) {
     int actions[3];
-    if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;about_open=false;options_open=false;volume_direction=0;return false;}
+    if(cursor!=1) return false;
+    if(!title_bindings(actions) || !prepare()) {
+        entered=false;about_open=false;options_open=false;controller_open=false;
+        volume_direction=0;return false;
+    }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(controller_open) {
+        if(sjoy.upd || sjoy.downd) {
+            do {controller_row=(controller_row+(sjoy.downd?1:7))%8;}
+            while(controller_row==5); // Pause is reserved, not an editable row.
+            hd_title_click();
+        }
+        if(menu_back() || (controller_row==7 && hd_cross_pressed)) {
+            controller_open=false;option_row=2;hd_title_click();
+        } else if(controller_row<HD_CONTROLLER_ROWS) {
+            int direction=int(bool(sjoy.rightd))-int(bool(sjoy.leftd));
+            if(direction) {
+                controller_saved=hd_controller_change(controller_row,direction);
+                hd_title_click();
+            }
+        } else if(controller_row==6 && hd_cross_pressed) {
+            controller_saved=hd_controller_restore();
+            hd_title_click();
+        }
+        consume_menu_edges();
+        return true;
+    }
     if(options_open) {
         if(sjoy.upd || sjoy.downd) {
-            option_row=(option_row+(sjoy.downd?1:2))%3;
+            option_row=(option_row+(sjoy.downd?1:3))%4;
             volume_direction=0;
             hd_title_click();
         }
@@ -160,19 +213,20 @@ bool hd_title_input(int cursor) {
                 hd_title_click();
             }
         }
-        if(hd_circle_pressed || sjoy.button[ACTION_MENU] ||
-           (option_row==2 && sjoy.button[ACTION_ATTACK])) {
+        if(menu_back() || (option_row==3 && hd_cross_pressed)) {
             options_open=false; volume_direction=0; hd_title_click();
+        } else if(option_row==2 && hd_cross_pressed) {
+            controller_open=true;controller_row=0;controller_saved=true;
+            volume_direction=0;hd_title_click();
         }
-        sjoy.button[ACTION_MENU]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_ATTACK]=0;
+        consume_menu_edges();
         return true;
     }
     if(about_open) {
         bool pressed=hd_any_button_pressed || sjoy.upd || sjoy.downd || sjoy.leftd || sjoy.rightd;
         for(int a=ACTION_FIRST;a<ACTION_LAST;++a) pressed=pressed || sjoy.button[a];
         if(pressed) {
-            for(int a=ACTION_FIRST;a<ACTION_LAST;++a) sjoy.button[a]=0;
-            hd_circle_pressed=false; hd_any_button_pressed=false;
+            consume_menu_edges();
             sjoy.upd=sjoy.downd=sjoy.leftd=sjoy.rightd=0;
             about_open=false; hd_title_click();
         }
@@ -193,10 +247,10 @@ bool hd_title_input(int cursor) {
         else selected=continue_slot?3:1;
     }
     if(previous!=selected) hd_title_click();
-    if(sjoy.button[ACTION_ATTACK]) {
+    if(hd_cross_pressed) {
         hd_title_click();
-        sjoy.button[ACTION_ATTACK]=0;
-        if(selected==5) {options_open=about_panel!=nullptr;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
+        consume_menu_edges();
+        if(selected==5) {options_open=about_panel!=nullptr;controller_open=false;option_row=0;volume_direction=0;} else if(selected==4) {about_open=about_panel!=nullptr;} else if(selected==3) {
             continue_slot=hd_latest_save();
             if(continue_slot && locate(actions[1],"CLICK")) {
                 run_script(actions[1]);
@@ -269,32 +323,41 @@ bool hd_title_render(SDL_Surface *target) {
         about_font.text(hint,frame,(640-w)/2,355);
 
     }
-    if(options_open && about_panel) {
+    if(controller_open && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+        int w=about_font.text("Controller Settings");
+        about_font.text("Controller Settings",frame,(640-w)/2,84);
+        for(int i=0;i<HD_CONTROLLER_ROWS;++i) {
+            char label[48];
+            SDL_snprintf(label,sizeof(label),"< %s >",controller_buttons[hd_controller_button(i)]);
+            draw_setting_row(112+i*30,28,controller_row==i,controller_actions[i],label);
+        }
+        draw_setting_row(262,28,false,controller_actions[5],"Options (reserved)");
+        draw_setting_row(297,31,controller_row==6,"Restore Defaults");
+        draw_back(controller_row==7);
+        const char *hint=controller_saved?"Left / Right to swap":"Could not save settings";
+        w=about_font.text(hint);
+        about_font.text(hint,frame,(640-w)/2,389);
+    } else if(options_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         int w=about_font.text("Options");
         about_font.text("Options",frame,(640-w)/2,92);
         for(int i=0;i<2;++i) {
-            int y=131+i*56;
-            if(option_row==i) {
-                SDL_Rect highlight={85,y,470,48};
-                SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
-            }
-            SDL_SetSurfaceColorMod(about_font.atlas,option_row==i?255:40,option_row==i?224:30,option_row==i?155:12);
             char label[80];
             SDL_snprintf(label,sizeof(label),"%s     < %d%% >",i==0?"Music volume":"Sound effects",
                 (i==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
-            w=about_font.text(label);
-            about_font.text(label,frame,(640-w)/2,y+14);
+            draw_setting_row(126+i*51,46,option_row==i,label);
         }
-        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
-        w=about_font.text("Left / Right to adjust");
-        about_font.text("Left / Right to adjust",frame,(640-w)/2,255);
-        const char *status=settings_saved?"Settings saved automatically":"Could not save settings";
+        draw_setting_row(228,46,option_row==2,"Controller");
+        draw_back(option_row==3);
+        const char *status=settings_saved?
+            (option_row<2?"Left / Right to adjust":""): "Could not save settings";
         w=about_font.text(status);
-        about_font.text(status,frame,(640-w)/2,285);
-        draw_back(option_row==2);
+        about_font.text(status,frame,(640-w)/2,290);
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;

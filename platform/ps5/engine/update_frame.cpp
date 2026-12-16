@@ -59,6 +59,7 @@
 #include "game_choice_renderer.h"
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_title.h"
+#include "hd_controller.h"
 #include "paths.h"
 #include "dinkc.h"
 static void hd_pause_audio_tick() {
@@ -84,18 +85,17 @@ static unsigned long mold;
    processing rather than keystate parsing for 'justpressed' events
    (to avoid having to maintain a fake keyboard state in input.c) */
 #ifdef FREEDINK_HD_INTERFACE
+bool hd_cross_pressed=false;
 bool hd_circle_pressed=false;
+bool hd_options_pressed=false;
 bool hd_any_button_pressed=false;
 static Uint32 hd_raw_held=0;
-static bool hd_circle_held=false;
+static bool hd_keyboard_confirm_held=false;
 #endif
 void check_joystick()
 {
 #ifdef FREEDINK_HD_INTERFACE
-  hd_circle_pressed=false;
-  bool circle=false;
   Uint32 raw=0;
-  hd_any_button_pressed=false;
 #endif
   /* Clean-up */
   /* Actions */
@@ -125,8 +125,7 @@ void check_joystick()
       int i = 0;
       const int num_buttons = SDL_JoystickNumButtons(jinfo);
 #ifdef FREEDINK_HD_INTERFACE
-      // PS5 SDL driver maps SCE_PAD_BUTTON_CIRCLE (0x2000) to raw index 1.
-      circle=num_buttons>1 && SDL_JoystickGetButton(jinfo,1);
+      // Poll physical button edges before applying any gameplay mapping.
       for(int b=0;b<num_buttons && b<32;++b)
           if(SDL_JoystickGetButton(jinfo,b)) raw|=Uint32(1)<<b;
 #endif
@@ -138,7 +137,7 @@ void check_joystick()
         // legacy value as Map at runtime, but respect explicit remaps.
         if (i == 4 && action == ACTION_NOOP)
           action = ACTION_MAP;
-        sjoy.joybit[action] = 1;
+        if (action>=ACTION_FIRST && action<ACTION_LAST) sjoy.joybit[action] = 1;
       }
 
       if (SDL_JoystickGetButton(jinfo, 11)) sjoy.up = 1;
@@ -160,9 +159,13 @@ void check_joystick()
     }
   
 #ifdef FREEDINK_HD_INTERFACE
-  hd_circle_pressed=circle && !hd_circle_held;
-  hd_circle_held=circle;
-  hd_any_button_pressed=(raw & ~hd_raw_held)!=0;
+  const Uint32 pressed=raw & ~hd_raw_held;
+  const bool keyboard_confirm=input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL);
+  hd_cross_pressed=(pressed & 1u) || (keyboard_confirm && !hd_keyboard_confirm_held);
+  hd_circle_pressed=(pressed & (1u<<1))!=0;
+  hd_options_pressed=(pressed & (1u<<6))!=0;
+  hd_any_button_pressed=pressed!=0;
+  hd_keyboard_confirm_held=keyboard_confirm;
   hd_raw_held=raw;
 #endif
   if (input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL)) sjoy.joybit[ACTION_ATTACK] = 1;
@@ -391,9 +394,16 @@ void updateFrame() {
 		if (spr[h].brain == 12) scale_brain(h);
 		if (spr[h].brain == 13) {
 #ifdef FREEDINK_HD_INTERFACE
-            if (!hd_title_input(h))
-#endif
+            if (!hd_title_input(h)) {
+                if (h==1 && mode==1 && hd_base_campaign() && !game_choice.active) {
+                    sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
+                    hd_cross_pressed=false;
+                }
                 mouse_brain(h);
+            }
+#else
+            mouse_brain(h);
+#endif
         }
 		if (spr[h].brain == 14) button_brain(h);
 		if (spr[h].brain == 15) shadow_brain(h);

@@ -36,7 +36,7 @@
 #ifdef FREEDINK_HD_INTERFACE
 #include "paths.h"
 #include "dinkc.h"
-extern bool hd_circle_pressed;
+#include "hd_controller.h"
 #endif
 
 struct game_choice_struct game_choice;
@@ -80,8 +80,7 @@ void game_choice_logic() {
 
 #ifdef FREEDINK_HD_INTERFACE
     // Only known base-campaign choices; preserve arbitrary D-Mod scripts.
-    if(hd_circle_pressed && paths_getdmoddir() &&
-       !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
+    if(hd_circle_pressed && hd_base_campaign() &&
        game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
        rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
        !game_choice.buffer[0]) {
@@ -95,6 +94,8 @@ void game_choice_logic() {
                 game_choice.line_return[5]==5) cancel=5;
         if(cancel) {
             hd_circle_pressed=false;
+            hd_cross_pressed=false;
+            sjoy.button[ACTION_ATTACK]=0;
             int script=game_choice.script;
             game_choice_stop();
             *presult=game_choice.line_return[cancel];
@@ -213,7 +214,18 @@ void game_choice_logic() {
 	if (game_choice.curf > 7) game_choice.curf = 1;
 
 	// Return to script on choice
-	if (sjoy.button[ACTION_ATTACK] || mouse1) {
+#ifdef FREEDINK_HD_INTERFACE
+    const bool confirm=hd_base_campaign()?hd_cross_pressed:bool(sjoy.button[ACTION_ATTACK]);
+#else
+    const bool confirm=sjoy.button[ACTION_ATTACK];
+#endif
+    if (confirm || mouse1) {
+#ifdef FREEDINK_HD_INTERFACE
+        if(hd_base_campaign()) {
+            hd_cross_pressed=false;
+            sjoy.button[ACTION_ATTACK]=0;
+        }
+#endif
 		mouse1 = /*false*/0;
 		game_choice_stop();
 		*presult = game_choice.line_return[game_choice.cur];

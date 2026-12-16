@@ -55,6 +55,9 @@
 #include "bgm.h"
 #include "sfx.h"
 #include "input.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_controller.h"
+#endif
 #include "str_util.h"
 #include "paths.h"
 #include "log.h"
@@ -1527,6 +1530,18 @@ void dc_get_rand_sprite_with_this_brain(int script, int* yield, int* preturnint,
 void dc_set_button(int script, int* yield, int* preturnint,
 		   int button, int function)
 {
+#ifdef FREEDINK_HD_INTERFACE
+  // Base-campaign escape.c also exposes the original button mapper.
+  // Route it through the same validation/persistence rather than letting
+  // it create duplicates or remove the reserved Options button.
+  if (hd_base_campaign() && script>0 && script<MAX_SCRIPTS &&
+      rinfo[script] && rinfo[script]->name &&
+      !SDL_strcasecmp(rinfo[script]->name,"escape")) {
+      if (!hd_controller_assign(button-1,function))
+          log_warn("Reserved or unsaved controller assignment: button %d action %d",button,function);
+      return;
+  }
+#endif
   input_set_button_action(button-1, function);
 }
 

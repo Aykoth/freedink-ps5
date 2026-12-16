@@ -57,6 +57,7 @@ static int mem_getc(FILE *f){return mem_get(1,f);}
 static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);int fd=open(path,O_RDONLY);if(fd<0)return false;save_limit=0;while(save_limit<sizeof(save_buffer)){ssize_t n=read(fd,save_buffer+save_limit,sizeof(save_buffer)-save_limit);if(n<0&&errno==EINTR)continue;if(n<0){close(fd);return false;}if(!n)break;save_limit+=n;}close(fd);save_pos=0;save_bad=false;const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+(GFX_TILES_NB_SETS+1)*50+3000;log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);return save_limit>=minimum&&save_limit<sizeof(save_buffer);}
 static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
 #ifdef FREEDINK_HD_INTERFACE
+#include "hd_controller.h"
 extern const char *hd_current_music();
 // Read-only preflight for the base campaign's ten normal save slots.
 int hd_latest_save()
@@ -241,6 +242,9 @@ static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
   // play.button[10], writing 10 play.button entries:
   for (i = 0; i < 10; i++) // use fixed 10 rather than NB_BUTTONS
     input_set_button_action(i, (int)mem_get(4, f));
+#ifdef FREEDINK_HD_INTERFACE
+  hd_controller_apply();
+#endif
   // skip the rest of first unused play.var entry
   mem_read(skipbuf, 32-4, 1, f);
 

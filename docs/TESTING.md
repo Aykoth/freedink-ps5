@@ -84,3 +84,43 @@ SHA-256:
 No console transfers performed. Windows Setup, fresh Linux hosts and
 physical PS5 playback still need validation. The Linux developer
 AppImage currently requires host Python 3.14 and compatible libraries.
+
+## RC3 controller settings (development)
+
+The validated audio/volume checkpoint remains `c3323a0`
+(`rc3-volume-repeat-validated`). The controller build preserves the released
+RC2 source and the existing campaign save format.
+
+Host regression:
+`platform/ps5/tests/run-controller-settings.sh` uses an SDL virtual joystick
+and the native PS5 input, controller-profile and choice implementations.
+It covers collision-free swaps in both directions, wrapping, reserved controls,
+the legacy pause mapper, write-error rollback, invalid profiles, restarting,
+old save bindings, D-pad/analog movement, physical Cross/Circle edges, native
+choice cancellation and D-Mod script mapping behavior. Run the existing
+`run-touchpad-map.sh` and Setup unit tests as well.
+
+Hardware checklist (pending):
+
+- In title Options, open Controller. Check the parchment, full-row selection
+  highlight, Back, Circle navigation and movement of the selection.
+- Swap Attack from Cross to Circle with Right; Magic should become Cross.
+  Swap Talk, Inventory, and Map, including the physical touchpad.
+- Start or load a game. Confirm the selected gameplay mappings, reserved
+  Options and both movement inputs work. Verify inventory uses physical Cross
+  for selection and Circle to close, even if gameplay actions are swapped.
+- Open the pause and load choices. Cross must select, Circle must cancel
+  recognized native menus; a remapped Attack button must not select a choice.
+- Restart the application and load an older save; the chosen profile should
+  remain effective. Restore Defaults, then restart and confirm all defaults.
+- Recheck the previously validated music/effects levels, hold-to-repeat,
+  background music, map, save/load and main menu controls.
+- If testing a D-Mod, confirm its script-assigned buttons are unaffected.
+  Broad D-Mod compatibility and independent D-Mod saves are separate RC3 tasks.
+
+The optional base-game profile is stored separately at
+`/data/freedink/controller-settings-v1.cfg` (versioned, validated and saved
+via temporary-file rename). Options, D-pad/analog movement and legacy
+secondary input remain reserved. Without an explicit saved profile, existing
+save bindings are retained. No game data, user artwork or save files should be
+committed or distributed with this test build.

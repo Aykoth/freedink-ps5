@@ -35,6 +35,9 @@
 #include "dinkini.h" /* check_seq_status */
 #include "game_choice.h" /* talk.active */
 #include "input.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_controller.h"
+#endif
 #include "sfx.h"
 #include "update_frame.h" /* talk_process */
 #include "status.h" /* draw_status_all */
@@ -284,6 +287,18 @@ static void draw_item(int item_idx0, enum item_type type, int mseq, int mframe)
  */
 void process_item()
 {
+#ifdef FREEDINK_HD_INTERFACE
+  const bool native_menu=hd_base_campaign();
+  if (native_menu && hd_circle_pressed) {
+      hd_cross_pressed=hd_circle_pressed=false;
+      SoundPlayEffect(17,22050,0,0,0);
+      show_inventory=0;
+      return;
+  }
+  const bool confirm=native_menu?hd_cross_pressed:bool(sjoy.button[ACTION_ATTACK]);
+#else
+  const bool confirm=sjoy.button[ACTION_ATTACK];
+#endif
   if (play.curitem < 0
       || (play.item_type == ITEM_REGULAR && play.curitem >= NB_ITEMS)
       || (play.item_type == ITEM_MAGIC && play.curitem >= NB_MITEMS))
@@ -295,7 +310,7 @@ void process_item()
       int vert = play.curitem / 4;
 			
       //choosing weapon/item
-      if (sjoy.button[ACTION_ATTACK])
+      if (confirm)
 	{
 	  if (play.item[play.curitem].active)
 	    {
@@ -363,7 +378,7 @@ void process_item()
       int hor  = play.curitem % 2;
       int vert = play.curitem / 2;
       
-      if (sjoy.button[ACTION_ATTACK])
+      if (confirm)
 	{
 	  if (play.mitem[play.curitem].active)
 	    {
@@ -470,7 +485,11 @@ void process_item()
   //a special process callbacks for just stuff that was created in this mode? 
   // process_callbacks_special();
 
-  if (sjoy.button[ACTION_INVENTORY])
+  if (sjoy.button[ACTION_INVENTORY]
+#ifdef FREEDINK_HD_INTERFACE
+      && !(native_menu && hd_cross_pressed)
+#endif
+      )
     {
       SoundPlayEffect(17, 22050,0,0,0);
       show_inventory = 0;
