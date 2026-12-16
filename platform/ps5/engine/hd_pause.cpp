@@ -29,17 +29,18 @@ bool hd_pause_render(SDL_Surface *target) {
     SDL_SetSurfaceBlendMode(panel, SDL_BLENDMODE_NONE);
     if (SDL_BlitSurface(panel, nullptr, frame, nullptr) < 0) return false;
     for (int i = 1; i <= 6; ++i) {
-        int width = font.text(c.line[i]);
+        const char *label = SDL_strcasecmp(c.line[i], "Quit to Windows") == 0 ? "Quit Game" : c.line[i];
+        int width = font.text(label);
         if (width <= 0 || width > 460) return false;
         int y = 36 + (i-1)*48;
-        SDL_SetSurfaceColorMod(font.atlas, 255, 255, i == c.cur ? 255 : 160);
-        if (font.text(c.line[i], frame, (570-width)/2, y) < 0) return false;
+        SDL_SetSurfaceColorMod(font.atlas, i == c.cur ? 65 : 40, i == c.cur ? 24 : 30, 12);
+        if (font.text(label, frame, (570-width)/2, y) < 0) return false;
         if (i == c.cur) {
             SDL_Rect mark = {36,y+16,8,8};
-            SDL_FillRect(frame,&mark,SDL_MapRGBA(frame->format,255,255,255,255));
+            SDL_FillRect(frame,&mark,SDL_MapRGBA(frame->format,65,24,12,255));
         }
     }
     SDL_SetSurfaceBlendMode(frame, SDL_BLENDMODE_BLEND);
-    SDL_Rect dst = {35,57,570,365};
+    SDL_Rect dst = {35,28,570,365};
     return SDL_BlitSurface(frame,nullptr,target,&dst) == 0;
 }
