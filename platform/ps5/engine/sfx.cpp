@@ -80,7 +80,11 @@ static struct
   int pos_end; /* upper bound (pre-calculated for efficiency&simplicity) */
   SDL_AudioCVT cvt;
   Uint32 cvt_buf_len;
-} registered_sounds[MAX_SOUNDS];
+} registered_sounds[MAX_SOUNDS
+#ifdef FREEDINK_HD_INTERFACE
+    + 1
+#endif
+];
 
 
 /* Hardware soundcard information */
@@ -378,14 +382,23 @@ int CreateBufferFromWaveFile(char* filename, int index)
   if(!rwops){audio_log("rw_failed index=%d error=%s",index,SDL_GetError()); fclose(in); return 0;}
   int result=CreateBufferFromWaveFile_RW(rwops, 1, index); audio_log("load_result index=%d file=%s result=%d",index,filename,result); return result;
 }
+static int load_wave_internal(SDL_RWops* rwops, int rwfreesrc, int index);
 int CreateBufferFromWaveFile_RW(SDL_RWops* rwops, int rwfreesrc, int index)
+{
+    if(index<0 || index>=MAX_SOUNDS) {
+        if(rwfreesrc && rwops) SDL_RWclose(rwops);
+        return 0;
+    }
+    return load_wave_internal(rwops,rwfreesrc,index);
+}
+static int load_wave_internal(SDL_RWops* rwops, int rwfreesrc, int index)
 {
   SDL_AudioSpec wav_spec;
   Uint8 *wav_buf;
   Uint32 wav_len;
 
   // Safety check
-  if (index >= MAX_SOUNDS)
+  if (index < 0 || index >= int(sizeof(registered_sounds)/sizeof(registered_sounds[0])))
     {
       log_error("SCRIPTING ERROR: sound index %d is too big.", index);
       return 0;
@@ -634,6 +647,7 @@ void EditorSoundPlayEffect(int sound)
  **/
 int SoundPlayEffect(int sound, int min, int plus, int sound3d, /*bool*/int repeat)
 {
+  if(sound<0 || sound>=MAX_SOUNDS) return 0;
   return SoundPlayEffectChannel(sound, min, plus, sound3d, repeat, -1);
 }
 /**
@@ -650,7 +664,7 @@ static int SoundPlayEffectChannel(int sound, int min, int plus, int sound3d, /*b
   int channel;
   audio_log("play_request sound=%d freq=%d plus=%d owner=%d repeat=%d",sound,min,plus,sound3d,repeat);
   // Safety check
-  if (sound<0 || sound>=MAX_SOUNDS || registered_sounds[sound].cvt.buf == NULL)
+  if (sound<0 || sound>=int(sizeof(registered_sounds)/sizeof(registered_sounds[0])) || registered_sounds[sound].cvt.buf == NULL)
     {
       audio_log("play_empty sound=%d",sound);
       log_warn("Attempting to play empty sound %d.", sound);
@@ -887,7 +901,7 @@ void sfx_init()
   /* No sound loaded yet - initialise the registered sounds: */
   memset(registered_sounds, 0, sizeof(registered_sounds));
   /* Make sure they won't be used: */
-  for (i = 0; i < MAX_SOUNDS; i++)
+  for (i = 0; i < int(sizeof(registered_sounds)/sizeof(registered_sounds[0])); i++)
     registered_sounds[i].cvt.buf = NULL;
 
   sound_on = 1;
@@ -911,7 +925,7 @@ void sfx_quit(void)
    * Frees up resources associated with a sound effect
    */
   int idxKill = 0;  
-  for (; idxKill < MAX_SOUNDS; idxKill++)
+  for (; idxKill < int(sizeof(registered_sounds)/sizeof(registered_sounds[0])); idxKill++)
     FreeRegisteredSound(idxKill);
 
   free(fake_buf);
@@ -1008,6 +1022,20 @@ static int SetPan(int channel, int dx_panning)
     return Mix_SetPanning(channel, 255, 255 * pow(10, ((double)dx_panning / 100) / 20));
 }
 
+
+#ifdef FREEDINK_HD_INTERFACE
+// Private slot beyond the DinkC-visible sound bank; normal mixer lifecycle.
+void hd_title_click()
+{
+    if(!sound_on || !SDL_WasInit(SDL_INIT_AUDIO)) return;
+    const int slot=MAX_SOUNDS;
+    if(!registered_sounds[slot].cvt.buf) {
+        SDL_RWops *rw=SDL_RWFromFile("/data/freedink/hd/audio/click.wav","rb");
+        if(!rw || !load_wave_internal(rw,1,slot)) return;
+    }
+    SoundPlayEffectChannel(slot,registered_sounds[slot].orig_spec.freq,0,0,0,-1);
+}
+#endif
 
 /** DinkC procedures **/
 /* BIG FAT WARNING: in DinkC, soundbank is channel+1

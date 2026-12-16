@@ -8,6 +8,8 @@
 #include "input.h"
 #include "paths.h"
 
+void hd_title_click();
+
 namespace {
 const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit"};
@@ -61,9 +63,12 @@ bool hd_title_input(int cursor) {
     int actions[3];
     if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;return false;}
     if(!entered) {selected=0;entered=true;}
+    int previous=selected;
     if(sjoy.leftd || sjoy.upd) selected=(selected+2)%3;
     if(sjoy.rightd || sjoy.downd) selected=(selected+1)%3;
+    if(previous!=selected) hd_title_click();
     if(sjoy.button[ACTION_ATTACK]) {
+        hd_title_click();
         sjoy.button[ACTION_ATTACK]=0;
         if(locate(actions[selected],"CLICK")) run_script(actions[selected]);
     }
