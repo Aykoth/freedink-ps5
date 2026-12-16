@@ -64,13 +64,36 @@
 #include "brain.h"
 #include "paths.h"
 #include "dinkc.h"
-static void hd_pause_audio_tick() {
+#include "SDL_mixer.h"
+extern void game_pause_clock(bool);
+static bool hd_game_paused = false;
+static bool hd_music_paused = false;
+static unsigned hd_paused_channels = 0;
+static bool hd_pause_choice() {
+    const auto &c = game_choice;
+    return c.active && c.script > 0 && c.script < MAX_SCRIPTS &&
+        rinfo[c.script] && rinfo[c.script]->name &&
+        !SDL_strcasecmp(rinfo[c.script]->name, "escape");
+}
+static void hd_pause_set(bool now) {
+    if (now == hd_game_paused) return;
     extern void hd_interface_sound(int);
-    static bool was=false;
-    const auto &c=game_choice;
-    bool now=paths_getdmoddir() && !SDL_strcmp(paths_getdmoddir(),"/data/freedink/dink") && c.active && c.script>0 && c.script<MAX_SCRIPTS && rinfo[c.script] && rinfo[c.script]->name && !SDL_strcasecmp(rinfo[c.script]->name,"escape") && c.last==6 && !c.buffer[0];
-    if(now!=was) hd_interface_sound(now?1:2);
-    was=now;
+    game_pause_clock(now);
+    if (now) {
+        hd_music_paused = Mix_PlayingMusic() && !Mix_PausedMusic();
+        if (hd_music_paused) Mix_PauseMusic();
+        hd_paused_channels = 0;
+        for (int i=0; i<20; ++i) if (Mix_Playing(i) && !Mix_Paused(i)) {
+            Mix_Pause(i); hd_paused_channels |= 1u << i;
+        }
+    } else {
+        if (hd_music_paused) Mix_ResumeMusic();
+        for (int i=0; i<20; ++i) if (hd_paused_channels & (1u << i)) Mix_Resume(i);
+        hd_paused_channels = 0; hd_music_paused = false;
+    }
+    hd_game_paused = now;
+    log_info("HD gameplay pause: %s (mode=%d)", now ? "entered" : "left", mode);
+    hd_interface_sound(now ? 1 : 2);
 }
 #include "IOGfxSurfaceSW.h"
 #endif
@@ -264,7 +287,23 @@ void check_joystick()
 void updateFrame() {
 	check_joystick();
 #ifdef FREEDINK_HD_INTERFACE
-    hd_pause_audio_tick();
+    static SDL_Surface *pause_scene = nullptr;
+    auto *pause_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+    if (hd_pause_choice()) {
+        if (!hd_game_paused && pause_target) {
+            SDL_FreeSurface(pause_scene);
+            pause_scene = SDL_ConvertSurface(pause_target->image, pause_target->image->format, 0);
+        }
+        hd_pause_set(true);
+        abort_this_flip = 0;
+        if (pause_scene && pause_target) SDL_BlitSurface(pause_scene, nullptr, pause_target->image, nullptr);
+        game_choice_logic();
+        if (hd_pause_choice()) game_choice_renderer_render();
+        else { hd_pause_set(false); SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+        return;
+    }
+    if (hd_game_paused) hd_pause_set(false);
+    if (pause_scene) { SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
 #endif
 	
 	int move_result ;
