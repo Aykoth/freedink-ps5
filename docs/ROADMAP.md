@@ -28,9 +28,12 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
    - The user-approved offline archive deletion confirmation passed all seven
      hardware checks on the corrected native build. Only the original archive
      is removed; the installed mod and its independent saves remain intact.
-   - Catalog search/sort is explicitly out of scope for RC3 (controller input usability); installed quest management remains to be completed;
-     broad D-Mod compatibility (including True Color and custom key bindings)
-     is deferred to RC4.
+   - Installed D-Mod management is implemented; Lyna reinstallation succeeded
+     on PS5. Host tests confirmed uninstall/reinstall save preservation and
+     safe file handling. Hardware save recovery and final wording checks remain.
+   - Catalog search/sort is explicitly out of scope for RC3 (controller input
+     usability); broad D-Mod compatibility (including True Color and custom
+     key bindings) is deferred to RC4.
 4. Quick-save and quick-load.
 5. Native widescreen with preserved sprite proportions.
 6. Performance and startup optimization.
