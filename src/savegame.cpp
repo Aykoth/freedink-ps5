@@ -334,6 +334,26 @@
   log_info("Loaded map.");
   draw_screen_game();
   log_info("Map drawn.");
+#ifdef FREEDINK_HD_INTERFACE
+  // An inherited soundtrack is lost when loading from the title screen.
+  // Only recover a known track from the saved previous map, never guess
+  // a track for an explicitly silent screen or override a script's music.
+  if (mode == 2 && midi_active && !something_playing() &&
+      paths_getdmoddir() && !strcmp(paths_getdmoddir(), "/data/freedink/dink") &&
+      *pplayer_map >= 1 && *pplayer_map <= 768 &&
+      g_dmod.map.music[*pplayer_map] == 0 &&
+      play.last_map >= 1 && play.last_map <= 768 &&
+      g_dmod.map.loc[play.last_map] > 0 &&
+      g_dmod.map.music[play.last_map] > 0)
+    {
+      int track = g_dmod.map.music[play.last_map];
+      if (track > 1000) track -= 1000;
+      char filename[32];
+      snprintf(filename, sizeof(filename), "%d.mid", track);
+      PlayMidi(filename);
+    }
+#endif
+
   
   last_saved_game = num;
   

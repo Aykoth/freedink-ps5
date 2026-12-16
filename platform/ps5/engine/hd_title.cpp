@@ -17,6 +17,30 @@ SDL_Surface *images[5]={};
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire=nullptr;
 int selected=0;
+SDL_Surface *glows[3]={};
+float scales[3]={1.15f,1.f,1.f};
+Uint32 last_frame=0;
+
+// Cache a soft alpha-mask halo, rather than a rectangular highlight.
+SDL_Surface *make_glow(SDL_Surface *src) {
+    SDL_Surface *out=SDL_CreateRGBSurfaceWithFormat(0,src->w+12,src->h+12,32,SDL_PIXELFORMAT_RGBA32);
+    if(!out) return nullptr;
+    if(SDL_LockSurface(src)<0) { SDL_FreeSurface(out); return nullptr; }
+    if(SDL_LockSurface(out)<0) { SDL_UnlockSurface(src); SDL_FreeSurface(out); return nullptr; }
+    for(int y=0;y<out->h;++y) for(int x=0;x<out->w;++x) {
+        unsigned sum=0;
+        for(int dy=-5;dy<=5;++dy) for(int dx=-5;dx<=5;++dx) {
+            int sx=x-6+dx,sy=y-6+dy;
+            if(sx>=0 && sy>=0 && sx<src->w && sy<src->h)
+                sum+=static_cast<Uint8*>(src->pixels)[sy*src->pitch+sx*4+3];
+        }
+        Uint8 *d=static_cast<Uint8*>(out->pixels)+y*out->pitch+x*4;
+        d[0]=255; d[1]=177; d[2]=45; d[3]=sum/121;
+    }
+    SDL_UnlockSurface(out); SDL_UnlockSurface(src);
+    SDL_SetSurfaceBlendMode(out,SDL_BLENDMODE_BLEND);
+    return out;
+}
 bool ready=false, attempted=false, entered=false;
 
 bool title_bindings(int *out) {
@@ -47,6 +71,7 @@ bool prepare() {
     }
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
+    if(ready) for(int i=0;i<3;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
         fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex");
         if(fire && (fire->w!=1024 || fire->h!=1024)) {
@@ -90,9 +115,22 @@ bool hd_title_render(SDL_Surface *target) {
     }
     if(!draw(1,{64,30,512,256})) return false;
     SDL_Rect buttons[]={{64,320,160,50},{240,320,160,50},{456,326,81,40}};
+    Uint32 now=SDL_GetTicks();
+    float delta=last_frame?SDL_min(now-last_frame,120u)/120.f:1.f;
+    last_frame=now;
     for(int i=0;i<3;++i) {
         SDL_Rect r=buttons[i];
-        Uint8 shade=(i==selected || loading)?255:185;
+        float goal=(!loading && i==selected)?1.15f:1.f;
+        float change=0.15f*delta;
+        scales[i]=scales[i]<goal?SDL_min(goal,scales[i]+change):SDL_max(goal,scales[i]-change);
+        int w=int(r.w*scales[i]+0.5f),h=int(r.h*scales[i]+0.5f);
+        r.x-=(w-r.w)/2; r.y-=(h-r.h)/2; r.w=w; r.h=h;
+        if(!loading && i==selected && glows[i]) {
+            int px=SDL_max(1,6*w/images[i+2]->w),py=SDL_max(1,6*h/images[i+2]->h);
+            SDL_Rect halo={r.x-px,r.y-py,r.w+2*px,r.h+2*py};
+            SDL_BlitScaled(glows[i],nullptr,frame,&halo);
+        }
+        Uint8 shade=(i==selected || loading)?255:178;
         SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
         bool ok=draw(i+2,r);
         SDL_SetSurfaceColorMod(images[i+2],255,255,255);
