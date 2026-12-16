@@ -1,0 +1,13 @@
+GNU FreeDink — unofficial PlayStation 5 native port
+
+Based on GNU FreeDink and the original Dink Smallwood engine.
+See AUTHORS, CREDITS.md, COPYING and individual source file notices.
+The upstream engine is licensed under GPL-3.0-or-later; individual
+third-party components retain their respective licenses.
+
+This project is not affiliated with or endorsed by Sony or RTsoft.
+Original game assets and user-provided artwork are not distributed
+with the project. Users supply their own assets.
+
+See THIRD_PARTY_NOTICES.md for dependency attribution and
+docs/REDISTRIBUTION.md for the binary publication review status.

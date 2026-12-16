@@ -251,3 +251,5 @@ This project is developed with AI assistance under human direction, review and r
 - **Syobon Action PS5 reference and Ghostknight FreeDink contributors** — native tooling and relevant engine fixes; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 See [COPYING](COPYING) for GPL terms and [third-party notices](THIRD_PARTY_NOTICES.md) for component attribution. Original game data and external artwork are not included. This is an unofficial project, not affiliated with Sony or RTsoft.
+
+Additional attribution: [Credits](CREDITS.md) and [NOTICE](NOTICE).
