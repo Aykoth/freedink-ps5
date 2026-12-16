@@ -15,7 +15,7 @@ const char *scripts[]={"start-1","start-2","start-4"};
 const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit"};
 SDL_Surface *images[5]={};
 SDL_Surface *frame=nullptr;
-SDL_Surface *fire=nullptr;
+SDL_Surface *fire_frames[4]={};
 int selected=0;
 SDL_Surface *glows[3]={};
 float scales[3]={1.15f,1.f,1.f};
@@ -73,22 +73,20 @@ bool prepare() {
     ready=frame!=nullptr;
     if(ready) for(int i=0;i<3;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
-        fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex");
-        if(fire && (fire->w!=1024 || fire->h!=1024)) {
-            SDL_FreeSurface(fire); fire=nullptr;
-        }
-        // Feather the upper edge of each animation cell to avoid a
-        // flashing horizontal seam when composited over the stone.
-        if(fire && SDL_LockSurface(fire)==0) {
-            constexpr int fade=32;
-            for(int cell=0;cell<4;++cell)
-                for(int y=0;y<fade;++y) {
-                    Uint8 *row=static_cast<Uint8*>(fire->pixels)+(cell*256+y)*fire->pitch;
-                    for(int x=0;x<fire->w;++x)
-                        row[x*4+3]=row[x*4+3]*y/fade;
+        SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex");
+        if(fire && fire->w==1024 && fire->h==1024) {
+            SDL_SetSurfaceBlendMode(fire,SDL_BLENDMODE_NONE);
+            for(int i=0;i<4;++i) {
+                fire_frames[i]=SDL_CreateRGBSurfaceWithFormat(0,1024,256,32,SDL_PIXELFORMAT_RGBA32);
+                SDL_Rect src={0,i*256,1024,256};
+                if(!fire_frames[i] || SDL_BlitSurface(fire,&src,fire_frames[i],nullptr)<0) {
+                    for(auto &f:fire_frames) {SDL_FreeSurface(f);f=nullptr;}
+                    break;
                 }
-            SDL_UnlockSurface(fire);
+                SDL_SetSurfaceBlendMode(fire_frames[i],SDL_BLENDMODE_BLEND);
+            }
         }
+        SDL_FreeSurface(fire);
     }
     return ready;
 }
@@ -120,10 +118,10 @@ bool hd_title_render(SDL_Surface *target) {
     if(!target || target->w!=640 || target->h!=480 || (!loading && !title_bindings(actions)) || !prepare()) return false;
     if(!draw(0,{0,0,640,480})) return false;
     // Original HD sheet: four vertical frames, 125 ms per frame.
+    SDL_Surface *fire=fire_frames[(SDL_GetTicks()/125)%4];
     if(fire) {
-        SDL_Rect src={0,int((SDL_GetTicks()/125)%4)*256,1024,256};
         SDL_Rect dst={0,320,640,160};
-        SDL_BlitScaled(fire,&src,frame,&dst);
+        SDL_BlitScaled(fire,nullptr,frame,&dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
     SDL_Rect buttons[]={{64,320,160,50},{240,320,160,50},{456,326,81,40}};
