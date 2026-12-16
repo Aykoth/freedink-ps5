@@ -45,6 +45,7 @@ def build_fixture(root, tag=b"original", compress=False):
         "graphics/inter/save/save1.dat":b"protected",
         "save/local.dat":b"protected", "saves/save2.dat":b"protected",
         "dmods/custom/story/main.d":b"protected",
+        "dmod-saves/installed/custom/metadata.cfg":b"protected",
         "story/main.d":b"script", "new.dat":b"new",
         "sound/a.wav":b"wav", "sound/a.mid":b"mid",
         "save1.dat":b"local save",
@@ -80,6 +81,11 @@ class DeployTests(unittest.TestCase):
             p=Path(tmp)/"freedink/dink/save1.dat"
             p.parent.mkdir(parents=True);p.write_bytes(b"save")
             with self.assertRaisesRegex(ValueError,"Protected"): d.plan(tmp)
+    def test_reject_dmod_save_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"freedink/dmod-saves/installed/custom/metadata.cfg"
+            p.parent.mkdir(parents=True);p.write_bytes(b"private")
+            with self.assertRaisesRegex(ValueError,"Protected"): d.plan(tmp)
     def test_save_machine_in_both_payload_modes(self):
         from asset_identity import build
         for compressed in (False, True):
@@ -91,6 +97,7 @@ class DeployTests(unittest.TestCase):
                 self.assertNotIn("save/local.dat", records)
                 self.assertNotIn("saves/save2.dat", records)
                 self.assertNotIn("dmods/custom/story/main.d", records)
+                self.assertNotIn("dmod-saves/installed/custom/metadata.cfg", records)
                 for name in d.APP_FILES:
                     p = output/d.APP/name
                     p.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +107,8 @@ class DeployTests(unittest.TestCase):
                     self.assertIn("freedink/dink/graphics/inter/save/dir.ff",
                                   [rel for _,rel,_ in actual_plan])
         for invalid in ("save/local.dat", "saves/save2.dat", "graphics/inter/save/save1.dat",
-                        "graphics/inter/save/saves/local.dat", "dmods/mod/story/main.d"):
+                        "graphics/inter/save/saves/local.dat", "dmods/mod/story/main.d",
+                        "dmod-saves/installed/custom/metadata.cfg"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 build([(invalid, 0, "0"*64)])
 

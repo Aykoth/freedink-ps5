@@ -20,6 +20,8 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
    - Gamepad options, direct physical button capture, conflict-free swaps and
      persistence validated on PS5 (27/27 checks).
 3. Extended HD scripting and D-Mod compatibility, discovery, management and independent saves.
+   - Independent native save namespaces implemented and host-tested;
+     physical campaign/D-Mod validation pending.
 4. Quick-save and quick-load.
 5. Native widescreen with preserved sprite proportions.
 6. Performance and startup optimization.

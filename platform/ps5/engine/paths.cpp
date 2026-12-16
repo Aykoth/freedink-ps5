@@ -30,6 +30,7 @@
 
 #include "io_util.h"
 #include "paths.h"
+#include "ps5_save_paths.h"
 #include "log.h"
 
 #if defined _WIN32 || defined __WIN32__ || defined __CYGWIN__
@@ -326,6 +327,14 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
       dmoddir[strlen(dmoddir) - 1] = '\0';
   }
 
+  // All native save operations must resolve to one namespace before
+  // starting the campaign. Never fall back to base saves for a D-Mod.
+  if (!ps5_save_scope.configure(BUILD_DATA_DIR,dmoddir)) {
+    log_error("Cannot establish isolated save namespace for %s",dmoddir);
+    free(refdir);
+    return false;
+  }
+
   /** dmodname (e.g. "island") **/
   /* Used to save games in ~/.dink/<dmod>/... */
   {
@@ -455,20 +464,16 @@ FILE* paths_pkgdatafile_fopen(const char *file, const char *mode)
 
 FILE *paths_savegame_fopen(int num, const char *mode)
 {
-  char fullpath[128];
-  snprintf(fullpath, sizeof(fullpath), "/data/freedink/dink/saves/save%d.dat", num);
-  FILE *fp = fopen(fullpath, mode);
-  if (!fp && (strchr(mode, 'w') || strchr(mode, 'a'))) {
-    mkdir("/data/freedink/dink/saves", 0777);
-    fp = fopen(fullpath, mode);
-  }
-  if (fp || strchr(mode, 'w') || strchr(mode, 'a'))
-    log_error("PS5 save open %s mode=%s result=%s", fullpath, mode, fp ? "ok" : strerror(errno));
+  FILE *fp=ps5_save_scope.fopen_slot(num,mode);
+  if (fp || (mode && (strchr(mode,'w') || strchr(mode,'a'))))
+    log_error("PS5 save open %s/save%d.dat mode=%s result=%s",
+        ps5_save_scope.directory().c_str(),num,mode,fp?"ok":strerror(errno));
   return fp;
 }
 
 void paths_quit(void)
 {
+  ps5_save_scope.clear();
   free(pkgdatadir);
   free(fallbackdir);
   free(dmoddir);

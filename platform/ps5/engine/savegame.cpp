@@ -35,6 +35,7 @@
 #include "bgm.h"
 #include "log.h"
 #include "paths.h"
+#include "ps5_save_paths.h"
 #include "input.h"
 #include "gfx.h"
 #include "gfx_palette.h"
@@ -54,21 +55,32 @@ static void mem_num(uint32_t n,int k,FILE *f){unsigned char b[4];for(int i=0;i<k
 static uint32_t mem_get(int k,FILE *f){unsigned char b[4]={};mem_read(b,k,1,f);uint32_t n=0;for(int i=0;i<k;i++)n|=uint32_t(b[i])<<(8*i);return n;}
 static int mem_putc(int n,FILE *f){mem_num(n,1,f);return n;}
 static int mem_getc(FILE *f){return mem_get(1,f);}
-static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);int fd=open(path,O_RDONLY);if(fd<0)return false;save_limit=0;while(save_limit<sizeof(save_buffer)){ssize_t n=read(fd,save_buffer+save_limit,sizeof(save_buffer)-save_limit);if(n<0&&errno==EINTR)continue;if(n<0){close(fd);return false;}if(!n)break;save_limit+=n;}close(fd);save_pos=0;save_bad=false;const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+(GFX_TILES_NB_SETS+1)*50+3000;log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);return save_limit>=minimum&&save_limit<sizeof(save_buffer);}
-static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
+static bool load_buffer(int num) {
+  save_limit=0;save_pos=0;save_bad=false;
+  if (!ps5_save_scope.read_slot(num,save_buffer,sizeof(save_buffer),save_limit))
+    return false;
+  const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+
+      (GFX_TILES_NB_SETS+1)*50+3000;
+  log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);
+  return save_limit>=minimum && save_limit<sizeof(save_buffer);
+}
+static bool store_buffer(int num) {
+  const bool ok=!save_bad && ps5_save_scope.write_slot(num,save_buffer,save_pos);
+  log_error("PS5 save write slot=%d bytes=%zu result=%d",num,save_pos,ok);
+  return ok;
+}
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_controller.h"
 extern const char *hd_current_music();
 // Read-only preflight for the base campaign's ten normal save slots.
 int hd_latest_save()
 {
+  if (!ps5_save_scope.is_base()) return 0;
   int best=0;
   time_t newest=0;
   for(int slot=1;slot<=10;++slot) {
-    char path[128];
-    snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",slot);
     struct stat st;
-    if(stat(path,&st)!=0 || !S_ISREG(st.st_mode) || !load_buffer(slot)) continue;
+    if(!ps5_save_scope.stat_slot(slot,st) || !load_buffer(slot)) continue;
     if(save_limit!=326048 || (save_buffer[0]!=107 && save_buffer[0]!=108) ||
        save_buffer[1] || save_buffer[2] || save_buffer[3]) continue;
     // Validate the global player map before the loader indexes the map array.
@@ -435,7 +447,6 @@ void save_game(int num)
         //reset timer
   time(&time_start);
 
-  last_saved_game = num;
   f = NULL; save_pos=0; save_bad=false;
   /* Portably dump struct player_info play to disk */
   int i = 0;
@@ -567,5 +578,6 @@ void save_game(int num)
 #endif
     mem_write(skipbuf, 750, 1, f);
 
-  if (!store_buffer(num)) log_error("PS5 save failed slot=%d",num);
+  if (store_buffer(num)) last_saved_game=num;
+  else log_error("PS5 save failed slot=%d",num);
 }

@@ -22,7 +22,7 @@ def protected(path):
     for i, n in enumerate(parts):
         if n == "save" and parts[:i+1] == ["graphics", "inter", "save"]:
             continue
-        if (n in {"save", "saves", "dmods", "debug.txt"}
+        if (n in {"save", "saves", "dmods", "dmod-saves", "debug.txt"}
                 or n.endswith(".asset-pack.tmp")
                 or (n.startswith("save") and n.endswith(".dat"))):
             return True

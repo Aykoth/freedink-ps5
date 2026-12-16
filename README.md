@@ -198,12 +198,14 @@ Known limitations include script-null warnings, repeated large mappings and inco
 
 - [x] Detect HD installation folders and optionally stage selected interface files in [development Setup](setup_gui/README.md#hd-installation-discovery-in-rc3).
 - [ ] HD menus, fonts and interface sounds.
+  - Gamepad options and independent audio controls validated on PS5; the full HD interface remains in development.
 - [ ] RTTEX and RTFONT support.
 - [ ] Extended HD 2.08 engine and DinkC compatibility audit, using DinkHD and YeOldeDink as implementation references.
   - Compare scripting commands, semantics, resource limits, graphics formats, audio behavior, map handling and save compatibility.
   - Preserve classic 1.07/1.08 behavior and introduce extended capabilities with regression tests.
   - Validate representative classic and modern D-Mods, including Hack n' Slash and Necromancer, subject to their documented requirements.
 - [ ] D-Mod compatibility, discovery, management and independent saves.
+  - Isolated save namespaces implemented and host-tested; hardware validation and D-Mod launching remain pending.
 - [ ] Quick-save and quick-load support.
 - [ ] Native widescreen with correct sprite proportions.
 - [ ] Performance and startup optimizations.

@@ -145,3 +145,25 @@ Executable SHA-256:
 `3adf623cbe9d6340a046328eea7295173dd0d56051470792bfd3ce1a8eb4bf12`.
 Rollback tag: `rc3-gamepad-options-validated`. D-Mod-specific runtime coverage
 remains pending.
+
+## RC3 save namespace isolation (development)
+
+Run `platform/ps5/tests/run-save-paths.sh` on a host. Tests exercise the
+actual native save I/O implementation in a temporary directory, without
+game assets or private saves:
+
+- Existing base campaign slot and two D-Mods using the same slot number.
+- Buffered reads/writes, slot metadata, read/write stdio, atomic replacement
+  and script slot zero.
+- Distinct external installations with the same basename; canonical aliases
+  and refusal of a D-Mod alias into the base campaign.
+- Rejection of linked slot files and linked save directories.
+- No directory creation while checking absent saves, and no fallback to
+  campaign saves. Existing content survives invalid writes and scope reset.
+
+Hardware validation pending: launch FreeDink, verify Continue and all existing
+save slots, load and transition screens, save to a spare slot, reload that slot,
+restart and verify the saves and playtime remain correct. Recheck map, music,
+Gamepad options and volume settings. Then test two distinct D-Mods once local
+import and launch support are ready. Do not claim D-Mod hardware validation
+from the host fixture alone.
