@@ -12,6 +12,111 @@
 #include "hd_controller.h"
 #ifdef FREEDINK_DMOD_SELECTOR
 #include "../online/dmod_store.h"
+#ifdef FREEDINK_DMOD_ONLINE
+#include "../online/dmod_http.h"
+#include "../online/dmod_archive.h"
+#include <atomic>
+#include <cstdio>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <algorithm>
+#include <fcntl.h>
+#include <unistd.h>
+#include <cstring>
+#include <cstddef>
+#include <cerrno>
+#include <cctype>
+static std::vector<dmod::CatalogEntry> online_entries;
+static dmod::TransferProgress online_progress;
+static std::atomic<bool> online_done{false};
+static SDL_Thread *online_worker=nullptr;
+static bool online_open=false, online_install=false, online_ok=false, local_open=false;
+static std::vector<std::string> local_files;
+static std::string online_error;
+static void scan_local() {
+    local_files.clear();
+    const char *root="/data/freedink/incoming";
+    mkdir(root,0777);
+    int fd=open(root,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd<0){online_error="Cannot open incoming folder";return;}
+    alignas(16384) static char buffer[65536];
+    long base=0;bool valid=true;
+    for(;;){
+        int n=getdirentries(fd,buffer,sizeof(buffer),&base);
+        if(n==0)break;
+        if(n<0||n>static_cast<int>(sizeof(buffer))){valid=false;break;}
+        size_t pos=0;
+        while(pos<static_cast<size_t>(n)){
+            if(static_cast<size_t>(n)-pos<offsetof(struct dirent,d_name)+1){valid=false;break;}
+            auto *e=reinterpret_cast<const struct dirent*>(buffer+pos);
+            size_t rec=e->d_reclen;
+            if(rec<offsetof(struct dirent,d_name)+1||rec>static_cast<size_t>(n)-pos){valid=false;break;}
+            if(memchr(e->d_name,0,rec-off_t(offsetof(struct dirent,d_name)))){
+                std::string name=e->d_name,lower=name;
+                for(char &c:lower)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if(!name.empty()&&name[0]!='.'&&name.find('/')==std::string::npos&&((lower.size()>5&&lower.substr(lower.size()-5)==".dmod")||(lower.size()>8&&lower.substr(lower.size()-8)==".tar.bz2"))){
+                    int f=open((std::string(root)+"/"+name).c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+                    if(f>=0){struct stat st={};if(fstat(f,&st)==0&&S_ISREG(st.st_mode))local_files.push_back(name);close(f);}
+                }
+            }
+            pos+=rec;
+        }
+        if(!valid||local_files.size()>4096)break;
+    }
+    close(fd);
+    if(!valid||local_files.size()>4096){local_files.clear();online_error="Cannot read incoming folder";return;}
+    std::sort(local_files.begin(),local_files.end());
+}
+static int online_row=0,online_top=0;
+extern "C" void fd_checkpoint(const char *);
+static int online_job(void*) {
+    fd_checkpoint("dmod worker entered\n");
+    if(local_open) {
+        fd_checkpoint("dmod local open\n");
+        const auto &name=local_files[online_row];
+        int fd=open(("/data/freedink/incoming/"+name).c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+        struct stat st={};
+        FILE *f=fd>=0&&fstat(fd,&st)==0&&S_ISREG(st.st_mode)?fdopen(fd,"rb"):nullptr;
+        if(!f&&fd>=0)close(fd);
+        dmod::Installed installed;
+        fd_checkpoint(f?"dmod local stream ready\n":"dmod local stream failed\n");
+        online_ok=f&&dmod::install_archive(f,"/data/freedink",name,online_progress.cancelled,installed,online_error);
+        if(f)fclose(f);else online_error="Cannot open archive";
+    } else {
+        dmod::HttpSession http("/data/freedink/ca-certificates.crt");
+        if(!online_install) online_ok=http.catalog(online_entries,online_progress,online_error);
+        else {
+        // Native titles may not have a writable system temporary directory.
+        static unsigned download_serial=0;
+        int fd=-1;std::string staging;
+        for(unsigned attempt=0;attempt<64;++attempt){
+            staging="/data/freedink/.download-"+std::to_string(getpid())+"-"+std::to_string(++download_serial);
+            fd=open(staging.c_str(),O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+            if(fd>=0||errno!=EEXIST)break;
+        }
+        FILE *f=fd>=0?fdopen(fd,"w+b"):nullptr;
+        if(!f) {int saved=errno;if(fd>=0){close(fd);unlink(staging.c_str());}online_error="Cannot create staging file: "+std::to_string(saved);online_ok=false;}
+        else {
+            dmod::Installed installed;
+            auto &entry=online_entries[online_row];
+            online_ok=http.download(entry,f,online_progress,online_error);
+            if(online_ok) {rewind(f);online_ok=dmod::install_archive(f,"/data/freedink",entry.title,online_progress.cancelled,installed,online_error);}
+            fclose(f);
+            unlink(staging.c_str());
+        }
+    }
+    }
+    fd_checkpoint("dmod worker finished\n");
+    if(!online_ok) {FILE *log=fopen("/data/freedink/dmod-http.log","w");if(log){fprintf(log,"%s\n",online_error.c_str());fclose(log);}}
+    online_done.store(true);return 0;
+}
+static void online_start(bool install) {
+    online_install=install;online_error.clear();online_done=false;online_progress.cancelled=false;online_progress.received=0;online_progress.total=0;
+    online_worker=SDL_CreateThreadWithStackSize(online_job,"dmod-worker",1024*1024,nullptr);
+    if(!online_worker) {online_error="Cannot start worker";online_ok=false;online_done=true;}
+}
+#endif
+
 static std::vector<dmod::Installed> installed_mods;
 static std::string mod_status;
 static int mod_row=0, mod_top=0;
@@ -206,6 +311,18 @@ bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
 }
 }
+static int dmod_scroll_direction=0;
+static Uint32 dmod_scroll_at=0;
+static int dmod_scroll_step() {
+    const int direction=int(bool(sjoy.down))-int(bool(sjoy.up));
+    const Uint32 now=SDL_GetTicks();
+    if(!direction){dmod_scroll_direction=0;return 0;}
+    if(direction!=dmod_scroll_direction||sjoy.upd||sjoy.downd){
+        dmod_scroll_direction=direction;dmod_scroll_at=now+350;return direction;
+    }
+    if(SDL_TICKS_PASSED(now,dmod_scroll_at)){dmod_scroll_at=now+100;return direction;}
+    return 0;
+}
 bool hd_title_input(int cursor) {
     int actions[3];
     if(cursor!=1) return false;
@@ -215,14 +332,44 @@ bool hd_title_input(int cursor) {
         volume_direction=0;return false;
     }
     if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
+    if(!dmods_open)dmod_scroll_direction=0;
     if(dmods_open) {
+        const int scroll=dmod_scroll_step();
+#ifdef FREEDINK_DMOD_ONLINE
+        if(online_open) {
+            if(online_worker && online_done.load()) {SDL_WaitThread(online_worker,nullptr);online_worker=nullptr;if(online_install && online_ok) {online_error="Installed successfully";dmod::discover_installed("/data/freedink",installed_mods,mod_status);}}
+            if(online_worker) {if(menu_back()) online_progress.cancelled=true;}
+            else if(menu_back()) {online_open=false;local_open=false;mod_row=mod_top=0;}
+            else if(local_open?!local_files.empty():!online_entries.empty()) {
+                int n=static_cast<int>(local_open?local_files.size():online_entries.size());
+                if(scroll) online_row=(online_row+scroll+n)%n;
+                if(online_row<online_top)online_top=online_row;
+                if(online_row>=online_top+5)online_top=online_row-4;
+                if(hd_cross_pressed)online_start(true);
+            }
+            consume_menu_edges();return true;
+        }
+
+#endif
 #ifdef FREEDINK_DMOD_SELECTOR
-        const int count=static_cast<int>(installed_mods.size())+1;
-        if(sjoy.upd || sjoy.downd) {mod_row=(mod_row+(sjoy.downd?1:count-1))%count;hd_title_click();}
+        const int count=static_cast<int>(installed_mods.size())+1
+#ifdef FREEDINK_DMOD_ONLINE
+        +2
+#endif
+        ;
+        if(scroll) {mod_row=(mod_row+scroll+count)%count;hd_title_click();}
         if(mod_row<mod_top) mod_top=mod_row;
         if(mod_row>=mod_top+5) mod_top=mod_row-4;
         if(menu_back() || (hd_cross_pressed && mod_row==count-1)) {dmods_open=false;hd_title_click();}
-        else if(hd_cross_pressed) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch campaign";}
+#ifdef FREEDINK_DMOD_ONLINE
+        else if(hd_cross_pressed && mod_row>=static_cast<int>(installed_mods.size())) {
+            online_open=true;online_row=online_top=0;online_entries.clear();online_error.clear();
+            local_open=mod_row==static_cast<int>(installed_mods.size())+1;
+            if(local_open) {scan_local();if(local_files.empty()&&online_error.empty())online_error="No archives in incoming folder";}
+            else online_start(false);
+        }
+#endif
+        else if(hd_cross_pressed && mod_row<static_cast<int>(installed_mods.size())) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch campaign";}
 #endif
         consume_menu_edges();
         return true;
@@ -399,12 +546,43 @@ bool hd_title_render(SDL_Surface *target) {
     if(dmods_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+#ifdef FREEDINK_DMOD_ONLINE
+        if(!online_open)
+#endif
         draw_setting_row(85,40,false,"D-Mods");
 #ifdef FREEDINK_DMOD_SELECTOR
-        const int count=static_cast<int>(installed_mods.size())+1;
+        const int count=static_cast<int>(installed_mods.size())+1
+#ifdef FREEDINK_DMOD_ONLINE
+        +2
+#endif
+        ;
+#ifdef FREEDINK_DMOD_ONLINE
+        if(online_open) {
+            draw_setting_row(85,40,false,local_open?"Install from File":"Browse the Dink Network");
+            if(online_worker) {
+                std::string progress=online_install?"Installing: ":"Loading catalog: ";
+                progress+=std::to_string(online_progress.received.load()/1024)+" KiB";
+                draw_setting_row(155,36,false,progress.c_str());
+                draw_setting_row(205,36,false,"Circle: Cancel");
+            } else {
+                for(int i=online_top;i<static_cast<int>(local_open?local_files.size():online_entries.size()) && i<online_top+5;++i) {
+                    std::string label=local_open?local_files[i]:online_entries[i].title;
+                    while(!label.empty() && about_font.text(label.c_str())>420)label.pop_back();
+                    draw_setting_row(130+(i-online_top)*40,36,i==online_row,label.c_str());
+                }
+                std::string status=online_error.empty()?"Cross: Install / Circle: Back":online_error;
+                while(!status.empty() && about_font.text(status.c_str())>420)status.pop_back();
+                draw_setting_row(350,36,false,status.c_str());
+            }
+        } else
+#endif
         for(int i=mod_top;i<count && i<mod_top+5;++i) {
             const int y=130+(i-mod_top)*40;
             if(i==count-1) draw_back(i==mod_row,y,36);
+#ifdef FREEDINK_DMOD_ONLINE
+            else if(i==static_cast<int>(installed_mods.size())) draw_setting_row(y,36,i==mod_row,"Browse the Dink Network");
+            else if(i==static_cast<int>(installed_mods.size())+1) draw_setting_row(y,36,i==mod_row,"Install from File");
+#endif
             else {
                 std::string label=installed_mods[i].title;
                 while(!label.empty() && about_font.text(label.c_str())>420) label.pop_back();

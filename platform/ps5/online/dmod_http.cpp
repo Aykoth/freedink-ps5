@@ -2,6 +2,15 @@
 #include "dmod_http.h"
 #include <curl/curl.h>
 #include <limits>
+#ifdef FREEDINK_PS5
+#include "../runtime/console_curl.h"
+#include <netdb.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+static int native_socket(void*,curl_socket_t fd,curlsocktype) {
+    return console_curl_nonblocking(fd)==0?CURL_SOCKOPT_OK:CURL_SOCKOPT_ERROR;
+}
+#endif
 namespace dmod {
 namespace {
 struct Sink {
@@ -33,11 +42,16 @@ bool request(const std::string &url,const std::string &ca,Sink &sink,std::string
     if (ca.empty()) {error="TLS CA bundle is required";return false;}
     if (sink.progress->cancelled.load()) {error="Transfer cancelled";return false;}
     sink.progress->received.store(0);sink.progress->total.store(0);
+    std::FILE *cert=std::fopen(ca.c_str(),"rb");
+    if(!cert) {error="CA bundle unreadable";return false;}
+    std::fclose(cert);
     CURL *curl=curl_easy_init();
     if (!curl) {error="Cannot initialize HTTPS";return false;}
     bool ok=true;
     // Check every option; never proceed if the security policy cannot be set.
-#define SET_OPTION(option,value) do { if(curl_easy_setopt(curl,option,value)!=CURLE_OK) ok=false; } while(0)
+#define SET_OPTION(option,value) do { CURLcode rc=curl_easy_setopt(curl,option,value); if(rc!=CURLE_OK) { error=std::string(#option)+": "+curl_easy_strerror(rc); curl_easy_cleanup(curl); return false; } } while(0)
+    char detail[CURL_ERROR_SIZE]={};
+    SET_OPTION(CURLOPT_ERRORBUFFER,detail);
     SET_OPTION(CURLOPT_URL,url.c_str());
     SET_OPTION(CURLOPT_CAINFO,ca.c_str());
     SET_OPTION(CURLOPT_SSL_VERIFYPEER,1L);
@@ -49,6 +63,10 @@ bool request(const std::string &url,const std::string &ca,Sink &sink,std::string
     SET_OPTION(CURLOPT_PROXY,"");
     SET_OPTION(CURLOPT_FAILONERROR,1L);
     SET_OPTION(CURLOPT_NOSIGNAL,1L);
+#ifdef FREEDINK_PS5
+    SET_OPTION(CURLOPT_SOCKOPTFUNCTION,native_socket);
+    SET_OPTION(CURLOPT_IPRESOLVE,static_cast<long>(CURL_IPRESOLVE_V4));
+#endif
     SET_OPTION(CURLOPT_CONNECTTIMEOUT,15L);
     SET_OPTION(CURLOPT_TIMEOUT,1800L);
     SET_OPTION(CURLOPT_LOW_SPEED_LIMIT,256L);
@@ -61,14 +79,37 @@ bool request(const std::string &url,const std::string &ca,Sink &sink,std::string
     SET_OPTION(CURLOPT_XFERINFOFUNCTION,transfer_progress);
     SET_OPTION(CURLOPT_XFERINFODATA,&sink);
 #undef SET_OPTION
+#ifdef FREEDINK_PS5
+    // Resolve on the existing SDL worker, not libcurl's nested resolver thread.
+    const auto end=url.find('/',8);
+    const std::string host=url.substr(8,end==std::string::npos?end:end-8);
+    struct addrinfo hints={},*addresses=nullptr;
+    hints.ai_family=AF_INET;hints.ai_socktype=SOCK_STREAM;
+    int dns=getaddrinfo(host.c_str(),"443",&hints,&addresses);
+    char ip[INET_ADDRSTRLEN]={};
+    if(dns!=0||!addresses||!inet_ntop(AF_INET,&reinterpret_cast<struct sockaddr_in*>(addresses->ai_addr)->sin_addr,ip,sizeof(ip))) {
+        if(addresses)freeaddrinfo(addresses);
+        curl_easy_cleanup(curl);error="Native DNS failed: "+std::to_string(dns);return false;
+    }
+    freeaddrinfo(addresses);
+    const std::string mapping=host+":443:"+ip;
+    curl_slist *resolved=curl_slist_append(nullptr,mapping.c_str());
+    if(!resolved||curl_easy_setopt(curl,CURLOPT_RESOLVE,resolved)!=CURLE_OK){
+        curl_easy_cleanup(curl);curl_slist_free_all(resolved);error="Cannot configure native DNS result";return false;
+    }
+#endif
     CURLcode code=ok?curl_easy_perform(curl):CURLE_FAILED_INIT;
     long status=0;
     if(curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status)!=CURLE_OK) ok=false;
     curl_easy_cleanup(curl);
+#ifdef FREEDINK_PS5
+    curl_slist_free_all(resolved);
+#endif
     if(sink.progress->cancelled.load()) {error="Transfer cancelled";return false;}
     if(!ok||code!=CURLE_OK||status!=200||!sink.written) {
         error=std::string("HTTPS transfer failed: ")+curl_easy_strerror(code)+
               " (HTTP "+std::to_string(status)+")";
+        if(detail[0]) error+=std::string(": ")+detail;
         return false;
     }
     error.clear();return true;

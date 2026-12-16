@@ -11,6 +11,16 @@
 #include <unistd.h>
 #include <openssl/evp.h>
 
+#ifdef FREEDINK_PS5
+extern "C" void fd_checkpoint(const char *);
+#endif
+static void archive_trace(const char *s) {
+#ifdef FREEDINK_PS5
+    fd_checkpoint(s);
+#else
+    (void)s;
+#endif
+}
 namespace dmod {
 namespace {
 constexpr std::uint64_t max_file=512ULL*1024*1024, max_total=4ULL*1024*1024*1024;
@@ -78,7 +88,8 @@ struct Entry {
     std::uint64_t size;
 };
 struct Reader {
-    archive *a=archive_read_new();
+    archive *a=nullptr;
+    Reader(){archive_trace("archive before read_new\n");a=archive_read_new();archive_trace("archive after read_new\n");}
     ~Reader(){if(a) archive_read_free(a);}
 };
 bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
@@ -93,14 +104,20 @@ bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
 }
 bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
                      ArchivePlan&out,std::string&error) {
+    archive_trace("archive preflight enter\n");
     if(!source||cancelled.load()||std::fseek(source,0,SEEK_SET)!=0) {
         error="Archive unavailable or cancelled";return false;
     }
     Reader reader;
     auto *a=reader.a;
-    if(!a||archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||
-       archive_read_support_format_tar(a)!=ARCHIVE_OK||
-       archive_read_open_FILE(a,source)!=ARCHIVE_OK) {
+    archive_trace("archive before filter\n");
+    bool ready=a&&archive_read_support_filter_bzip2(a)==ARCHIVE_OK;
+    archive_trace("archive before format\n");
+    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK;
+    archive_trace("archive before open\n");
+    ready=ready&&archive_read_open_fd(a,fileno(source),32768)==ARCHIVE_OK;
+    archive_trace("archive after open\n");
+    if(!ready) {
         error="Cannot open D-Mod tar/bzip2 archive";return false;
     }
     std::map<std::string,Entry> entries;
@@ -109,7 +126,9 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
     archive_entry *entry=nullptr;
     int result;
     char buffer[32768];
+    archive_trace("archive before first header\n");
     while((result=archive_read_next_header(a,&entry))==ARCHIVE_OK) {
+        if(count==0)archive_trace("archive first header ready\n");
         if(cancelled.load()) {error="Archive inspection cancelled";return false;}
         if(++count>max_entries||archive_filter_code(a,0)!=ARCHIVE_FILTER_BZIP2) {
             error="Unsupported archive compression or entry count";return false;
@@ -263,6 +282,7 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
                      const std::atomic<bool>&cancelled,Installed&out,std::string&error) {
     ArchivePlan plan;
     if(!inspect_archive(source,cancelled,plan,error))return false;
+    archive_trace("archive preflight passed\n");
     auto id=slug(plan.wrapper.empty()?title:plan.wrapper);
     if(!managed_id(id)||reserved(id)){error="Invalid D-Mod installation name";return false;}
     const auto mods=data_root+"/dmods",target=mods+"/"+id;
@@ -287,7 +307,7 @@ bool install_archive(std::FILE*source,const std::string&data_root,const std::str
     Reader reader;auto*a=reader.a;
     if(!a||std::fseek(source,0,SEEK_SET)!=0||
        archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||archive_read_support_format_tar(a)!=ARCHIVE_OK||
-       archive_read_open_FILE(a,source)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
+       archive_read_open_fd(a,fileno(source),32768)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
     const std::string prefix=plan.wrapper.empty()?"":plan.wrapper+"/";
     archive_entry*entry=nullptr;int result;std::size_t count=0;
     char buffer[32768];
