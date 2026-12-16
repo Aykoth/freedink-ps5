@@ -290,7 +290,7 @@ bool uninstall_managed(const std::string&root,const std::string&id,
     progress.processed=0;progress.total=0;retained.clear();error.clear();
     Installed mod;std::vector<ManagedFile> files;
     if(!read_installed_impl(root,id,mod,&files)) {
-        error="Installed quest could not be verified";return false;
+        error="Installed D-Mod could not be verified";return false;
     }
     // Atomically remove the selected ID from discovery before deleting any
     // content. A private exclusive directory avoids replacement collisions.
@@ -305,7 +305,7 @@ bool uninstall_managed(const std::string&root,const std::string&id,
     if(retired.empty()){error="Cannot create private uninstall directory";return false;}
     const auto quest=retired+"/quest";
     if(rename(mod.path.c_str(),quest.c_str())!=0) {
-        rmdir(retired.c_str());error="Cannot retire installed quest";return false;
+        rmdir(retired.c_str());error="Cannot uninstall D-Mod";return false;
     }
     trace("quest retired",id);
     // Keep anything not described in the trusted managed manifest, including

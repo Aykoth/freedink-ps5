@@ -387,7 +387,7 @@ bool hd_title_input(int cursor) {
                     management_open=false;
                     dmod::discover_installed("/data/freedink",installed_mods,mod_status);
                     mod_row=mod_top=0;
-                    if(mod_status.empty())mod_status=management_retained.empty()?"Quest uninstalled; saves kept":"Quest uninstalled; extra files kept";
+                    if(mod_status.empty())mod_status=management_retained.empty()?"D-Mod uninstalled; saves kept":"D-Mod uninstalled; extra files kept";
                 }
                 consume_menu_edges();return true;
             }
@@ -403,7 +403,7 @@ bool hd_title_input(int cursor) {
                         switch(management_selection.action(true)) {
                         case DmodInstallAction::Play:
                             if(ps5_request_campaign(management_target.id)){management_open=false;dmods_open=false;entered=false;}
-                            else management_error="Unable to launch campaign";
+                            else management_error="Unable to launch D-Mod";
                             break;
                         case DmodInstallAction::Delete:
                             management_selection.ask_delete();break;
@@ -441,7 +441,7 @@ bool hd_title_input(int cursor) {
                         switch(completion_selection.action(has_file)) {
                         case DmodInstallAction::Play:
                             if(ps5_request_campaign(completed_mod.id)) {leave_success();dmods_open=false;entered=false;}
-                            else online_error="Unable to launch campaign";
+                            else online_error="Unable to launch D-Mod";
                             break;
                         case DmodInstallAction::Delete:
                             completion_selection.ask_delete();break;
@@ -453,7 +453,7 @@ bool hd_title_input(int cursor) {
                             dmod::Installed verify;
                             if(!dmod::read_installed("/data/freedink",completed_mod.id,verify)||
                                verify.path!=completed_mod.path) {
-                                online_error="Quest could not be verified; file kept";
+                                online_error="D-Mod could not be verified; file kept";
                             } else if(completed_archive.erase(online_error)) {
                                 online_error="Installation file deleted";
                             }
@@ -498,7 +498,7 @@ bool hd_title_input(int cursor) {
             management_target=installed_mods[mod_row];management_selection.reset();
             management_error.clear();management_retained.clear();management_open=true;hd_title_click();
         }
-        else if(hd_cross_pressed && mod_row<static_cast<int>(installed_mods.size())) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch campaign";}
+        else if(hd_cross_pressed && mod_row<static_cast<int>(installed_mods.size())) {hd_title_click();if(ps5_request_campaign(installed_mods[mod_row].id)) {dmods_open=false;entered=false;} else mod_status="Unable to launch D-Mod";}
 #endif
         consume_menu_edges();
         return true;
@@ -715,7 +715,7 @@ bool hd_title_render(SDL_Surface *target) {
                     while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
                     draw_setting_row(130,36,false,"Delete installation file?");
                     draw_setting_row(170,36,false,name.c_str());
-                    draw_setting_row(210,36,false,"Installed quest and saves will be kept.");
+                    draw_setting_row(210,36,false,"D-Mod and saves will be kept.");
                     draw_setting_row(255,36,completion_selection.row==0,"Keep File");
                     draw_setting_row(298,36,completion_selection.row==1,"Delete File");
                 } else {
@@ -744,19 +744,19 @@ bool hd_title_render(SDL_Surface *target) {
         } else
 #endif
         if(management_open) {
-            draw_setting_row(85,40,false,"Manage Quest");
+            draw_setting_row(85,40,false,"Manage D-Mod");
             std::string name=management_target.title;
             while(!name.empty()&&about_font.text(name.c_str())>420)name.pop_back();
             draw_setting_row(130,36,false,name.c_str());
             if(management_worker) {
                 const auto total=management_progress.total.load(),done=management_progress.processed.load();
-                draw_setting_row(180,36,false,"Uninstalling quest...");
+                draw_setting_row(180,36,false,"Uninstalling D-Mod...");
                 const auto status=total?std::to_string(done)+" / "+std::to_string(total)+" files":"Preparing...";
                 draw_setting_row(225,36,false,status.c_str());
             } else if(management_selection.confirmation) {
-                draw_setting_row(177,36,false,"Uninstall this quest?");
+                draw_setting_row(177,36,false,"Uninstall this D-Mod?");
                 draw_setting_row(215,36,false,"Saved games will be kept.");
-                draw_setting_row(258,36,management_selection.row==0,"Keep Quest");
+                draw_setting_row(258,36,management_selection.row==0,"Keep D-Mod");
                 draw_setting_row(301,36,management_selection.row==1,"Uninstall");
             } else {
                 draw_setting_row(185,36,management_selection.row==0,"Play Now");
