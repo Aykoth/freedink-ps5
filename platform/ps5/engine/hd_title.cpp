@@ -9,16 +9,18 @@
 #include "paths.h"
 
 void hd_title_click();
+int hd_latest_save();
 
 namespace {
 const char *scripts[]={"start-1","start-2","start-4"};
-const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit"};
-SDL_Surface *images[5]={};
+const char *files[]={"bkgd_stone","logo_dink","main_but_new","main_but_load","main_but_quit","main_but_continue"};
+SDL_Surface *images[6]={};
 SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
-SDL_Surface *glows[3]={};
-float scales[3]={1.15f,1.f,1.f};
+int continue_slot=0;
+SDL_Surface *glows[4]={};
+float scales[4]={1.15f,1.f,1.f,1.f};
 Uint32 last_frame=0;
 
 // Cache a soft alpha-mask halo, rather than a rectangular highlight.
@@ -60,7 +62,7 @@ bool title_bindings(int *out) {
 bool prepare() {
     if(attempted) return ready;
     attempted=true;
-    for(int i=0;i<5;++i) {
+    for(int i=0;i<6;++i) {
         char path[160];
         SDL_snprintf(path,sizeof(path),"/data/freedink/hd/interface/ipad/%s.rttex",files[i]);
         images[i]=hd::texture(path);
@@ -71,7 +73,7 @@ bool prepare() {
     }
     frame=SDL_CreateRGBSurfaceWithFormat(0,640,480,32,SDL_PIXELFORMAT_RGBA32);
     ready=frame!=nullptr;
-    if(ready) for(int i=0;i<3;++i) glows[i]=make_glow(images[i+2]);
+    if(ready) for(int i=0;i<4;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
         SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
         if(fire && fire->w==1024 && fire->h==1024) {
@@ -97,15 +99,30 @@ bool draw(int i, SDL_Rect dst) {
 bool hd_title_input(int cursor) {
     int actions[3];
     if(cursor!=1 || !title_bindings(actions) || !prepare()) {entered=false;return false;}
-    if(!entered) {selected=0;entered=true;}
+    if(!entered) {selected=0;continue_slot=hd_latest_save();entered=true;}
     int previous=selected;
-    if(sjoy.leftd || sjoy.upd) selected=(selected+2)%3;
-    if(sjoy.rightd || sjoy.downd) selected=(selected+1)%3;
+    if(sjoy.leftd || sjoy.upd) selected=(selected+3)%4;
+    if(sjoy.rightd || sjoy.downd) selected=(selected+1)%4;
     if(previous!=selected) hd_title_click();
     if(sjoy.button[ACTION_ATTACK]) {
         hd_title_click();
         sjoy.button[ACTION_ATTACK]=0;
-        if(locate(actions[selected],"CLICK")) run_script(actions[selected]);
+        if(selected==3) {
+            continue_slot=hd_latest_save();
+            if(continue_slot && locate(actions[1],"CLICK")) {
+                run_script(actions[1]);
+                if(game_choice.active && game_choice.last==11 &&
+                   game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
+                   rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
+                   !SDL_strcasecmp(rinfo[game_choice.script]->name,"start-2") &&
+                   game_choice.line_return[continue_slot]==continue_slot) {
+                    int script=game_choice.script;
+                    game_choice_stop();
+                    *presult=continue_slot;
+                    run_script(script);
+                }
+            }
+        } else if(locate(actions[selected],"CLICK")) run_script(actions[selected]);
     }
     return true;
 }
@@ -124,11 +141,11 @@ bool hd_title_render(SDL_Surface *target) {
         SDL_BlitScaled(fire,nullptr,frame,&dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
-    SDL_Rect buttons[]={{64,320,160,50},{240,320,160,50},{456,326,81,40}};
+    SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{280,410,81,40},{416,300,160,50}};
     Uint32 now=SDL_GetTicks();
     float delta=last_frame?SDL_min(now-last_frame,120u)/120.f:1.f;
     last_frame=now;
-    for(int i=0;i<3;++i) {
+    for(int i=0;i<4;++i) {
         SDL_Rect r=buttons[i];
         float goal=(!loading && i==selected)?1.15f:1.f;
         float change=0.15f*delta;
@@ -140,7 +157,7 @@ bool hd_title_render(SDL_Surface *target) {
             SDL_Rect halo={r.x-px,r.y-py,r.w+2*px,r.h+2*py};
             SDL_BlitScaled(glows[i],nullptr,frame,&halo);
         }
-        Uint8 shade=(i==selected || loading)?255:178;
+        Uint8 shade=(i==3 && !continue_slot)?90:((i==selected || loading)?255:178);
         SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
         bool ok=draw(i+2,r);
         SDL_SetSurfaceColorMod(images[i+2],255,255,255);

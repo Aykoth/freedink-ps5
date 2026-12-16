@@ -44,6 +44,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdint.h>
+#include <sys/stat.h>
 static unsigned char save_buffer[400000];
 static size_t save_pos, save_limit;
 static bool save_bad;
@@ -57,6 +58,34 @@ static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/dat
 static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
 #ifdef FREEDINK_HD_INTERFACE
 extern const char *hd_current_music();
+// Read-only preflight for the base campaign's ten normal save slots.
+int hd_latest_save()
+{
+  int best=0;
+  time_t newest=0;
+  for(int slot=1;slot<=10;++slot) {
+    char path[128];
+    snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",slot);
+    struct stat st;
+    if(stat(path,&st)!=0 || !S_ISREG(st.st_mode) || !load_buffer(slot)) continue;
+    if(save_limit!=326048 || (save_buffer[0]!=107 && save_buffer[0]!=108) ||
+       save_buffer[1] || save_buffer[2] || save_buffer[3]) continue;
+    // Validate the global player map before the loader indexes the map array.
+    bool map_ok=false;
+    const size_t vars=796+769*404+76;
+    for(int i=0;i<MAX_VARS-1;++i) {
+      const unsigned char *v=save_buffer+vars+i*32;
+      if(v[28] && !memcmp(v+4,"&player_map",12)) {
+        unsigned map=unsigned(v[0])|(unsigned(v[1])<<8)|(unsigned(v[2])<<16)|(unsigned(v[3])<<24);
+        map_ok=map>=1 && map<=768;
+        break;
+      }
+    }
+    if(!map_ok) continue;
+    if(!best || st.st_mtime>newest) {best=slot;newest=st.st_mtime;}
+  }
+  return best;
+}
 static bool hd_music_save_enabled()
 {
   return paths_getdmoddir() &&
