@@ -32,7 +32,7 @@ See the [Setup guide](setup_gui/README.md) and [console installation guide](docs
 | DualSense, touchpad map, audio and saves | Hardware tested |
 | Windows and Linux Setup | End-to-end build tested |
 | Automatic artwork conversion and FTP deployment | Implemented |
-| HD interface, extended D-Mod support, FFPKG | Planned for RC3 |
+| HD interface, extended D-Mod support, FFPKG builder | Planned for RC3 |
 
 ## RC2 hardware validation
 
