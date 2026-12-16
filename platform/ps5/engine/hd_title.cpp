@@ -106,6 +106,21 @@ bool prepare() {
     }
     return ready;
 }
+void draw_back(bool active) {
+    if(active) {
+        SDL_Rect border={251,332,138,58};
+        SDL_FillRect(frame,&border,SDL_MapRGB(frame->format,224,177,76));
+        SDL_Rect inner={253,334,134,54};
+        SDL_FillRect(frame,&inner,SDL_MapRGB(frame->format,91,55,28));
+    }
+    if(back_arrow) {
+        SDL_Rect arrow=active?SDL_Rect{270,337,48,48}:SDL_Rect{273,340,42,42};
+        SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
+    }
+    SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
+    about_font.text("Back",frame,321,350);
+    SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+}
 bool draw(int i, SDL_Rect dst) {
     return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
 }
@@ -221,16 +236,7 @@ bool hd_title_render(SDL_Surface *target) {
             int w=about_font.text(lines[i]);
             if(w>0 && w<510) about_font.text(lines[i],frame,(640-w)/2,92+i*32);
         }
-        // The only selectable control in About; preserve the title selection.
-        if(back_arrow) {
-            SDL_Rect arrow={273,340,42,42};
-            if(back_glow) {
-                SDL_Rect halo={270,337,48,48};
-                SDL_BlitScaled(back_glow,nullptr,frame,&halo);
-            }
-            SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
-        }
-        about_font.text("Back",frame,321,350);
+        draw_back(true);
 
     }
     if(options_open && about_panel) {
@@ -253,15 +259,7 @@ bool hd_title_render(SDL_Surface *target) {
         about_font.text("Left / Right to adjust",frame,(640-w)/2,220);
         w=about_font.text("Settings apply for this session");
         about_font.text("Settings apply for this session",frame,(640-w)/2,252);
-        if(back_arrow) {
-            SDL_Rect arrow={273,340,42,42};
-            if(option_row==1 && back_glow) {
-                SDL_Rect halo={270,337,48,48};
-                SDL_BlitScaled(back_glow,nullptr,frame,&halo);
-            }
-            SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
-        }
-        about_font.text("Back",frame,321,350);
+        draw_back(option_row==1);
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;
