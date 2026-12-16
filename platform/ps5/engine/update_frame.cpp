@@ -83,8 +83,16 @@ static unsigned long mold;
 /* TODO INPUT: group all input checks here, and switch to events
    processing rather than keystate parsing for 'justpressed' events
    (to avoid having to maintain a fake keyboard state in input.c) */
+#ifdef FREEDINK_HD_INTERFACE
+bool hd_circle_pressed=false;
+static bool hd_circle_held=false;
+#endif
 void check_joystick()
 {
+#ifdef FREEDINK_HD_INTERFACE
+  hd_circle_pressed=false;
+  bool circle=false;
+#endif
   /* Clean-up */
   /* Actions */
   {
@@ -112,6 +120,10 @@ void check_joystick()
       /* SDL counts buttons from 0, not from 1 */
       int i = 0;
       const int num_buttons = SDL_JoystickNumButtons(jinfo);
+#ifdef FREEDINK_HD_INTERFACE
+      // PS5 SDL driver maps SCE_PAD_BUTTON_CIRCLE (0x2000) to raw index 1.
+      circle=num_buttons>1 && SDL_JoystickGetButton(jinfo,1);
+#endif
       for (i = 0; i < NB_BUTTONS && i < num_buttons; i++) {
         if (!SDL_JoystickGetButton(jinfo, i))
           continue;
@@ -141,6 +153,10 @@ void check_joystick()
       }
     }
   
+#ifdef FREEDINK_HD_INTERFACE
+  hd_circle_pressed=circle && !hd_circle_held;
+  hd_circle_held=circle;
+#endif
   if (input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL)) sjoy.joybit[ACTION_ATTACK] = 1;
   if (input_getscancodestate(SDL_SCANCODE_SPACE)) sjoy.joybit[ACTION_TALK] = 1;
   if (input_getscancodestate(SDL_SCANCODE_LSHIFT) || input_getscancodestate(SDL_SCANCODE_RSHIFT)) sjoy.joybit[ACTION_MAGIC] = 1;

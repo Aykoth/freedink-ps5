@@ -10,6 +10,7 @@
 #include "SDL_mixer.h"
 
 void hd_title_click();
+extern bool hd_circle_pressed;
 int hd_latest_save();
 
 namespace {
@@ -24,7 +25,7 @@ bool about_open=false, options_open=false;
 int option_row=0;
 hd::Font about_font={};
 SDL_Surface *about_panel=nullptr;
-SDL_Surface *back_arrow=nullptr,*back_glow=nullptr;
+SDL_Surface *back_arrow=nullptr;
 SDL_Surface *glows[6]={};
 float scales[6]={1.15f,1.f,1.f,1.f,1.f,1.f};
 Uint32 last_frame=0;
@@ -81,7 +82,6 @@ bool prepare() {
     ready=frame!=nullptr;
     if(ready) {
         back_arrow=hd::texture("/data/freedink/hd/interface/large/button_arrow_back.rttex");
-        if(back_arrow) back_glow=make_glow(back_arrow);
         about_panel=hd::texture("/data/freedink/hd/interface/large/pop_up.rttex");
         if(!hd::font("/data/freedink/hd/interface/font_normal.rtfont",about_font)) {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
@@ -108,17 +108,15 @@ bool prepare() {
 }
 void draw_back(bool active) {
     if(active) {
-        SDL_Rect border={251,332,138,58};
-        SDL_FillRect(frame,&border,SDL_MapRGB(frame->format,224,177,76));
-        SDL_Rect inner={253,334,134,54};
-        SDL_FillRect(frame,&inner,SDL_MapRGB(frame->format,91,55,28));
+        SDL_Rect highlight={85,332,470,48};
+        SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
     }
     if(back_arrow) {
-        SDL_Rect arrow=active?SDL_Rect{270,337,48,48}:SDL_Rect{273,340,42,42};
+        SDL_Rect arrow=SDL_Rect{273,335,42,42};
         SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
     }
     SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
-    about_font.text("Back",frame,321,350);
+    about_font.text("Back",frame,321,345);
     SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
 }
 bool draw(int i, SDL_Rect dst) {
@@ -136,7 +134,7 @@ bool hd_title_input(int cursor) {
             Mix_VolumeMusic(SDL_clamp(volume+(sjoy.rightd?16:-16),0,MIX_MAX_VOLUME));
             hd_title_click();
         }
-        if(sjoy.button[ACTION_MENU] || sjoy.button[ACTION_MAGIC] ||
+        if(hd_circle_pressed || sjoy.button[ACTION_MENU] ||
            (option_row==1 && sjoy.button[ACTION_ATTACK])) {
             options_open=false; hd_title_click();
         }
@@ -144,7 +142,7 @@ bool hd_title_input(int cursor) {
         return true;
     }
     if(about_open) {
-        if(sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_MAGIC] || sjoy.button[ACTION_TALK] || sjoy.button[ACTION_MENU]) {
+        if(hd_circle_pressed || sjoy.button[ACTION_ATTACK] || sjoy.button[ACTION_MENU]) {
             sjoy.button[ACTION_ATTACK]=sjoy.button[ACTION_MAGIC]=sjoy.button[ACTION_TALK]=sjoy.button[ACTION_MENU]=0;
             about_open=false; hd_title_click();
         }
