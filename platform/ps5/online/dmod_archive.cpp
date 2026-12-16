@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <openssl/evp.h>
 
 namespace dmod {
 namespace {
@@ -175,5 +180,176 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
         plan.files.push_back({rel,e.size});plan.bytes+=e.size;
     }
     out=std::move(plan);error.clear();return true;
+}
+
+namespace {
+bool dir_ok(const std::string&p,bool create) {
+    int fd=open(p.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd>=0)return close(fd)==0;
+    if(!create||errno!=ENOENT)return false;
+    if(mkdir(p.c_str(),0777)!=0&&errno!=EEXIST)return false;
+    fd=open(p.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    return fd>=0&&close(fd)==0;
+}
+bool missing(const std::string&p) {
+    int fd=open(p.c_str(),O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd>=0){close(fd);return false;}
+    return errno==ENOENT;
+}
+std::string slug(const std::string&input) {
+    std::string result;
+    for(char c:lower(input)) {
+        if((c>='a'&&c<='z')||(c>='0'&&c<='9'))result+=c;
+        else if(!result.empty()&&result.back()!='-')result+='-';
+        if(result.size()==64)break;
+    }
+    while(!result.empty()&&result.back()=='-')result.pop_back();
+    return result;
+}
+std::string display_title(const std::string&input,const std::string&fallback) {
+    std::string out;
+    for(unsigned char c:input) {
+        if(c>=32&&c<127&&c!='`')out+=static_cast<char>(c);
+        if(out.size()==100)break;
+    }
+    return out.find_first_not_of(' ')==std::string::npos?fallback:out;
+}
+struct Stage {
+    std::string lock,root;
+    std::vector<std::string> files,dirs;
+    bool published=false;
+    ~Stage() {
+        if(!published) {
+            for(auto it=files.rbegin();it!=files.rend();++it)unlink(it->c_str());
+            for(auto it=dirs.rbegin();it!=dirs.rend();++it)rmdir(it->c_str());
+            if(!root.empty())rmdir(root.c_str());
+        }
+        if(!lock.empty())rmdir(lock.c_str());
+    }
+    bool parents(const std::string&relative) {
+        for(auto pos=relative.find('/');pos!=std::string::npos;pos=relative.find('/',pos+1)) {
+            const auto path=root+"/"+relative.substr(0,pos);
+            if(mkdir(path.c_str(),0700)==0)dirs.push_back(path);
+            else if(errno!=EEXIST||!dir_ok(path,false))return false;
+        }
+        return true;
+    }
+};
+struct Digest {
+    EVP_MD_CTX *ctx=EVP_MD_CTX_new();
+    ~Digest(){EVP_MD_CTX_free(ctx);}
+    bool init(){return ctx&&EVP_DigestInit_ex(ctx,EVP_sha256(),nullptr)==1;}
+    bool update(const void*p,std::size_t n){return EVP_DigestUpdate(ctx,p,n)==1;}
+    std::string finish() {
+        unsigned char bytes[EVP_MAX_MD_SIZE];unsigned size=0;
+        if(EVP_DigestFinal_ex(ctx,bytes,&size)!=1||size!=32)return {};
+        char hex[65];static const char chars[]="0123456789abcdef";
+        for(unsigned i=0;i<size;++i){hex[i*2]=chars[bytes[i]>>4];hex[i*2+1]=chars[bytes[i]&15];}
+        hex[64]=0;return hex;
+    }
+};
+bool write_all(int fd,const void*data,std::size_t len) {
+    auto *p=static_cast<const unsigned char*>(data);
+    while(len) {
+        ssize_t n=write(fd,p,len);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)return false;
+        p+=n;len-=static_cast<std::size_t>(n);
+    }
+    return true;
+}
+}
+bool install_archive(std::FILE*source,const std::string&data_root,const std::string&title,
+                     const std::atomic<bool>&cancelled,Installed&out,std::string&error) {
+    ArchivePlan plan;
+    if(!inspect_archive(source,cancelled,plan,error))return false;
+    auto id=slug(plan.wrapper.empty()?title:plan.wrapper);
+    if(!managed_id(id)||reserved(id)){error="Invalid D-Mod installation name";return false;}
+    const auto mods=data_root+"/dmods",target=mods+"/"+id;
+    if(data_root.empty()||data_root.front()!='/'||!dir_ok(data_root,false)||!dir_ok(mods,true)) {
+        error="Cannot open D-Mod installation directory";return false;
+    }
+    Stage stage;
+    auto lock=mods+"/.import-"+id+".lock";
+    if(mkdir(lock.c_str(),0700)!=0){error="D-Mod installation busy";return false;}
+    stage.lock=lock;
+    if(!missing(target)){error="D-Mod already installed; no files replaced";return false;}
+    static unsigned serial=0;
+    for(unsigned attempt=0;attempt<64;++attempt){
+        auto candidate=mods+"/.stage-"+id+"-"+std::to_string(++serial);
+        if(mkdir(candidate.c_str(),0700)==0){stage.root=candidate;break;}
+        if(errno!=EEXIST)break;
+    }
+    if(stage.root.empty()){error="Cannot create private D-Mod staging directory";return false;}
+    std::map<std::string,ArchiveFile> expected;
+    for(const auto&f:plan.files)expected.emplace(f.path,f);
+    std::map<std::string,std::string> records; // lower-case sort, same as Setup ASCII paths
+    Reader reader;auto*a=reader.a;
+    if(!a||std::fseek(source,0,SEEK_SET)!=0||
+       archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||archive_read_support_format_tar(a)!=ARCHIVE_OK||
+       archive_read_open_FILE(a,source)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
+    const std::string prefix=plan.wrapper.empty()?"":plan.wrapper+"/";
+    archive_entry*entry=nullptr;int result;std::size_t count=0;
+    char buffer[32768];
+    while((result=archive_read_next_header(a,&entry))==ARCHIVE_OK) {
+        if(cancelled.load()){error="Installation cancelled";return false;}
+        const bool dir=archive_entry_filetype(entry)==AE_IFDIR;
+        std::vector<std::string> parts;
+        if(++count>max_entries||archive_filter_code(a,0)!=ARCHIVE_FILTER_BZIP2||
+           (!dir&&archive_entry_filetype(entry)!=AE_IFREG)||archive_entry_symlink(entry)||
+           archive_entry_hardlink(entry)||archive_entry_sparse_count(entry)>0||
+           !path_parts(archive_entry_pathname(entry),dir,parts)){
+            error="Archive changed after inspection";return false;
+        }
+        std::string name;
+        for(const auto&p:parts){if(!name.empty())name+='/';name+=p;}
+        if(dir||!begins(name,prefix)||protected_path(name.substr(prefix.size()))) {
+            if(archive_read_data_skip(a)!=ARCHIVE_OK){error="Archive read failed";return false;}
+            continue;
+        }
+        auto rel=name.substr(prefix.size());
+        auto item=expected.find(rel);
+        if(item==expected.end()||archive_entry_size(entry)<0||
+           static_cast<std::uint64_t>(archive_entry_size(entry))!=item->second.bytes||
+           records.count(lower(rel))||!stage.parents(rel)){
+            error="Archive plan mismatch or staging directory error";return false;
+        }
+        const auto path=stage.root+"/"+rel;
+        int fd=open(path.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+        if(fd<0){error="Cannot create staged file";return false;}
+        stage.files.push_back(path);
+        Digest hash;bool ok=hash.init();std::uint64_t read=0;la_ssize_t n=0;
+        while(ok&&(n=archive_read_data(a,buffer,sizeof(buffer)))>0) {
+            read+=static_cast<std::uint64_t>(n);
+            if(cancelled.load()||read>item->second.bytes||
+               !write_all(fd,buffer,static_cast<std::size_t>(n))||
+               !hash.update(buffer,static_cast<std::size_t>(n)))ok=false;
+        }
+        std::string digest=ok?hash.finish():std::string();
+        if(close(fd)!=0)ok=false;
+        if(!ok||n<0||read!=item->second.bytes||digest.empty()){
+            error="Cancelled, truncated archive or write failure";return false;
+        }
+        records.emplace(lower(rel),digest+"\t"+std::to_string(read)+"\t"+rel+"\n");
+    }
+    if(result!=ARCHIVE_EOF||archive_read_close(a)!=ARCHIVE_OK||
+       records.size()!=plan.files.size()||cancelled.load()) {
+        error="Incomplete or cancelled D-Mod extraction";return false;
+    }
+    const std::string name=display_title(title,id);
+    const auto marker=stage.root+"/freedink-dmod-v1.txt";
+    int fd=open(marker.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+    if(fd<0){error="Cannot create D-Mod manifest";return false;}
+    stage.files.push_back(marker);
+    std::string header="FDD1\n"+id+"\n"+name+"\nunknown\n"+std::to_string(records.size())+"\n"+std::to_string(plan.bytes)+"\n";
+    bool ok=write_all(fd,header.data(),header.size());
+    for(const auto&row:records)if(ok)ok=write_all(fd,row.second.data(),row.second.size());
+    if(close(fd)!=0)ok=false;
+    if(!ok||cancelled.load()||!missing(target)||rename(stage.root.c_str(),target.c_str())!=0) {
+        error="Could not publish complete D-Mod installation";return false;
+    }
+    stage.published=true;
+    out.id=id;out.title=name;out.path=target;out.bytes=plan.bytes;out.files=static_cast<unsigned>(records.size());
+    error.clear();return true;
 }
 }

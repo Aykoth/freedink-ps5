@@ -9,7 +9,7 @@ T=$SYOBON/build/host/ps5-native-tool
 TRACE=${FREEDINK_HEART_TRACE:-OFF}
 case "$TRACE" in ON|OFF) ;; *) echo 'FREEDINK_HEART_TRACE must be ON or OFF' >&2; exit 2 ;; esac
 echo "Heart rendering diagnostics: $TRACE"
-cmake -S "$ROOT" -B "$D" -DCMAKE_TOOLCHAIN_FILE="$SDK/toolchain/prospero.cmake" -DFREEDINK_NATIVE_PS5=ON -DFREEDINK_HEART_TRACE="$TRACE" -DFREEDINK_HD_INTERFACE="${FREEDINK_HD_INTERFACE:-OFF}" -DFREEDINK_DMOD_SELECTOR="${FREEDINK_DMOD_SELECTOR:-OFF}"
+cmake -S "$ROOT" -B "$D" -DCMAKE_TOOLCHAIN_FILE="$SDK/toolchain/prospero.cmake" -DFREEDINK_NATIVE_PS5=ON -DFREEDINK_HEART_TRACE="$TRACE" -DFREEDINK_HD_INTERFACE="${FREEDINK_HD_INTERFACE:-OFF}" -DFREEDINK_DMOD_SELECTOR="${FREEDINK_DMOD_SELECTOR:-OFF}" -DFREEDINK_DMOD_ONLINE="${FREEDINK_DMOD_ONLINE:-OFF}"
 cmake --build "$D" -j "${JOBS:-4}"
 "$T" link --in "$D/freedink" --out "$D/converted.elf" --stub-dir "$SDK/target/lib" --module-sdk 0x02000009 --companion-sdk 0x08050001 --file-name eboot.elf
 "$T" self --sign --in "$D/converted.elf" --out "$D/eboot.bin" --magic 0x1D3D154F

@@ -14,6 +14,7 @@ list(FILTER ALL_SRC EXCLUDE REGEX "[^/]*([Ff]ree[Dd]inkedit|[Tt]est|SDL_android_
 
 option(FREEDINK_NATIVE_PS5 "Build native PS5 application" OFF)
 option(FREEDINK_HD_INTERFACE "Enable experimental HD pause interface" OFF)
+option(FREEDINK_DMOD_ONLINE "Enable experimental in-game catalog and downloads" OFF)
 option(FREEDINK_DMOD_SELECTOR "Enable experimental D-Mod startup selector" OFF)
 option(FREEDINK_HEART_TRACE "Enable bounded PS5 heart rendering diagnostics" OFF)
 if(FREEDINK_HEART_TRACE AND NOT FREEDINK_NATIVE_PS5)
@@ -45,6 +46,14 @@ if(FREEDINK_DMOD_SELECTOR)
     endif()
     target_sources(freedink PRIVATE platform/ps5/online/dmod_store.cpp platform/ps5/online/dmod_selector.cpp)
     target_compile_definitions(freedink PRIVATE FREEDINK_DMOD_SELECTOR=1)
+endif()
+if(FREEDINK_DMOD_ONLINE)
+    if(NOT FREEDINK_DMOD_SELECTOR)
+        message(FATAL_ERROR "Online D-Mods require the D-Mod selector")
+    endif()
+    target_sources(freedink PRIVATE platform/ps5/online/dmod_catalog.cpp
+        platform/ps5/online/dmod_http.cpp platform/ps5/online/dmod_archive.cpp)
+    target_compile_definitions(freedink PRIVATE FREEDINK_DMOD_ONLINE=1)
 endif()
 
 

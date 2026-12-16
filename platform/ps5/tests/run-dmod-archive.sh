@@ -10,8 +10,8 @@ if [[ -z ${DMOD_ARCHIVE_LIBS+x} ]]; then
     DMOD_ARCHIVE_LIBS=$(pkg-config --libs libarchive)
 fi
 "${CXX:-c++}" -std=c++11 -Wall -Wextra -Werror $DMOD_ARCHIVE_CFLAGS \
-    platform/ps5/tests/test_dmod_archive.cpp platform/ps5/online/dmod_archive.cpp \
-    $DMOD_ARCHIVE_LIBS -o "$out/test"
+    platform/ps5/tests/test_dmod_archive.cpp platform/ps5/online/dmod_archive.cpp platform/ps5/online/dmod_store.cpp \
+    $DMOD_ARCHIVE_LIBS -lcrypto -o "$out/test"
 python3 - "$out" <<'PY'
 import io,sys,tarfile
 from pathlib import Path
@@ -41,4 +41,6 @@ create('31-incomplete.dmod',{'map.dat':b'x'})
 create('32-plain-tar.dmod',core,compression='w')
 (root/'33-truncated.dmod').write_bytes((root/'01-wrapped.dmod').read_bytes()[:40])
 PY
-"$out/test" "$out"/*.dmod
+mkdir "$out/data"
+"$out/test" "$out/data" "$out"/*.dmod
+python3 -B setup_gui/dmod_import.py verify demo --data-root "$out/data"

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "dmod_store.h"
 namespace dmod {
 struct ArchiveFile {
     std::string path; // relative to the selected game root
@@ -20,4 +21,9 @@ struct ArchivePlan {
 // The caller retains ownership of the archive stream, positioned at start.
 bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
                      ArchivePlan &out,std::string &error);
+// Extract the verified stream into an exclusive private directory and publish
+// only after complete extraction and a compatible SHA-256 manifest.
+bool install_archive(std::FILE *source,const std::string &data_root,
+                     const std::string &title,const std::atomic<bool>&cancelled,
+                     Installed &out,std::string &error);
 }
