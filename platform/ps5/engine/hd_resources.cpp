@@ -53,7 +53,7 @@ struct Pack {
     }
 };
 
-SDL_Surface *rgba(const Uint8 *p, unsigned n) {
+SDL_Surface *rgba(const Uint8 *p, unsigned n, bool straight_alpha = false) {
     if (n < 124 || SDL_memcmp(p, "RTTXTR\0", 8)) return nullptr;
     unsigned h = u32(p+8), w = u32(p+12), oh = u32(p+20), ow = u32(p+24);
     if (!ow || !oh || ow > w || oh > h || h > 2048 || w > 2048 ||
@@ -70,7 +70,7 @@ SDL_Surface *rgba(const Uint8 *p, unsigned n) {
         for (unsigned x = 0; x < ow; ++x, src += 4, dst += 4) {
             unsigned a = dst[3] = src[3];
             for (int c = 0; c < 3; ++c) {
-                unsigned value = a ? (src[c] * 255u + a/2) / a : 0;
+                unsigned value = straight_alpha ? src[c] : a ? (src[c] * 255u + a/2) / a : 0;
                 dst[c] = value > 255 ? 255 : value;
             }
         }
@@ -124,11 +124,11 @@ static SDL_Surface *jpeg(const Uint8 *p, unsigned n) {
     return out;
 }
 
-SDL_Surface *texture(const char *path) {
+SDL_Surface *texture(const char *path, bool straight_alpha) {
     Pack pack;
     if (!pack.load(path)) return nullptr;
     return pack.size>=124 && u32(pack.bytes+16)==20000000
-        ? jpeg(pack.bytes,pack.size) : rgba(pack.bytes,pack.size);
+        ? jpeg(pack.bytes,pack.size) : rgba(pack.bytes,pack.size,straight_alpha);
 }
 
 bool font(const char *path, Font &out) {

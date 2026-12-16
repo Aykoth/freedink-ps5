@@ -20,6 +20,6 @@ struct Font {
 };
 
 // Caller owns returned surfaces. Font output must be empty on entry.
-SDL_Surface *texture(const char *path);
+SDL_Surface *texture(const char *path, bool straight_alpha = false);
 bool font(const char *path, Font &out);
 }

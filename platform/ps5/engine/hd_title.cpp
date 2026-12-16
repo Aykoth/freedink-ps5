@@ -73,7 +73,7 @@ bool prepare() {
     ready=frame!=nullptr;
     if(ready) for(int i=0;i<3;++i) glows[i]=make_glow(images[i+2]);
     if(ready) {
-        SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex");
+        SDL_Surface *fire=hd::texture("/data/freedink/hd/interface/ipad/bkgd_anim_fire.rttex",true);
         if(fire && fire->w==1024 && fire->h==1024) {
             SDL_SetSurfaceBlendMode(fire,SDL_BLENDMODE_NONE);
             for(int i=0;i<4;++i) {
