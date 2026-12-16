@@ -57,6 +57,10 @@
 #include "text.h"
 #include "game_choice.h"
 #include "game_choice_renderer.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_title.h"
+#include "IOGfxSurfaceSW.h"
+#endif
 #include "status.h"
 
 /* For printing strings in process_talk */
@@ -344,7 +348,12 @@ void updateFrame() {
 		if (spr[h].brain == 10) dragon_brain(h);
 		if (spr[h].brain == 11) missile_brain(h, /*true*/1);
 		if (spr[h].brain == 12) scale_brain(h);
-		if (spr[h].brain == 13) mouse_brain(h);
+		if (spr[h].brain == 13) {
+#ifdef FREEDINK_HD_INTERFACE
+            if (!hd_title_input(h))
+#endif
+                mouse_brain(h);
+        }
 		if (spr[h].brain == 14) button_brain(h);
 		if (spr[h].brain == 15) shadow_brain(h);
 		if (spr[h].brain == 16) people_brain(h);
@@ -417,6 +426,10 @@ void updateFrame() {
     
 	game_choice_logic(); // after brain_keyboard(), otherwise choice triggers Attack
 	game_choice_renderer_render();
+#ifdef FREEDINK_HD_INTERFACE
+    auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+    if (hd_target) hd_title_render(hd_target->image);
+#endif
 	
 	kill_scripts_with_inactive_sprites();
 	process_callbacks(thisTickCount);
