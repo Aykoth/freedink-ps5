@@ -206,6 +206,7 @@ Known limitations include script-null warnings, repeated large mappings and inco
   - Validate representative classic and modern D-Mods, including Hack n' Slash and Necromancer, subject to their documented requirements.
 - [ ] D-Mod compatibility, discovery, management and independent saves.
   - Isolated save namespaces implemented and host-tested; base-game hardware regression passed, D-Mod launching and runtime validation remain pending.
+  - In-game Dink Network catalog, direct HTTPS package downloads, verification and installation, local management, and launching without a separate PC. Local importer, native catalog/HTTPS foundation and archive preflight implemented; PS5 integration and hardware validation pending.
 - [ ] Quick-save and quick-load support.
 - [ ] Native widescreen with correct sprite proportions.
 - [ ] Performance and startup optimizations.

@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+namespace dmod {
+struct ArchiveFile {
+    std::string path; // relative to the selected game root
+    std::uint64_t bytes;
+};
+struct ArchivePlan {
+    std::string wrapper; // empty for a flat tar
+    std::vector<ArchiveFile> files;
+    std::uint64_t bytes=0;
+};
+// Inspect the complete private bzip2/tar download before any installation.
+// Reject unsafe paths and ambiguous roots; no filesystem writes here.
+// The caller retains ownership of the archive stream, positioned at start.
+bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
+                     ArchivePlan &out,std::string &error);
+}

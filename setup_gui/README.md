@@ -39,3 +39,23 @@ The output contains `homebrew/PPSA89215` and `freedink`, with verification refer
 Both installer workers completed end-to-end HD builds and produced identical native executables. The final executable passed nine console regression tests. Extended HD gameplay reached the purple Bonkas dungeon without reported gameplay or audio breakage. Fresh-host coverage, full campaign completion and D-Mod compatibility are not certified.
 
 For Linux development, run `python3 setup_gui/gui.py` with PyQt6 and Pillow installed. See `make_appimage.sh` for the committed-source packaging process. See [rebuild instructions](../docs/QT-REBUILD.md) for both installers.
+
+
+## Local D-Mod import (RC3 development)
+
+The standalone development tool accepts a player-supplied extracted D-Mod
+folder or a DFArc-style tar archive (including bzip2-compressed .dmod files).
+Run these commands from setup_gui, selecting a separate local data directory
+that already exists:
+
+```sh
+python3 dmod_import.py import --help
+python3 dmod_import.py list --help
+python3 dmod_import.py verify --help
+```
+
+The importer creates a managed dmods/<id> installation and a versioned
+manifest. Existing installs are never overwritten, save files and runtime
+state are excluded, and unsupported archives are rejected. This is a
+host development tool, not yet a replacement for the in-game browser.
+No D-Mod assets or personal artwork are included.

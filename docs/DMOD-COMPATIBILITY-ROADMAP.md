@@ -79,7 +79,12 @@ and add an explicitly versioned extension only if needed.
   D-Mod namespaces on physical PS5 hardware before exposing D-Mod launching.
 - Add validated, bounded local .dmod import (archive traversal/symlink and
   extraction limits), independent install directories and a controller-
-  friendly in-game selector. No automatic content download initially.
+  friendly in-game selector. Local folder/archive import is host-tested.
+- Approved RC3 online support: browse the live Dink Network catalog, sort and
+  search by title/author, select a package, explicitly confirm downloading,
+  show progress/cancellation, validate and install into a private staged
+  directory, then list/manage installed mods and launch with isolated saves.
+  Keep existing installs and saves intact on failure; never bundle packages.
 - Define base-game fallback precedence per resource and per sequence.
   Do not combine frames from an incomplete custom sequence with unrelated
   base-game sprites.
@@ -97,7 +102,7 @@ and add an explicitly versioned extension only if needed.
   reads. Profile a script-heavy D-Mod before optimizing.
 - Add a repeatable compatibility matrix with permitted user-supplied
   D-Mods or synthetic reproductions of the reported issues.
-- Defer full engine-state save states, external online catalogs, broad
+- Defer full engine-state save states, broad
   rendering redesign and timing changes until base functionality is stable.
 
 RC2 still prioritizes the stable HD-first campaign release, missing heart,

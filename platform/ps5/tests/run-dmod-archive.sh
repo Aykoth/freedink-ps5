@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+if [[ -z ${DMOD_ARCHIVE_CFLAGS+x} ]]; then
+    DMOD_ARCHIVE_CFLAGS=$(pkg-config --cflags libarchive)
+fi
+if [[ -z ${DMOD_ARCHIVE_LIBS+x} ]]; then
+    DMOD_ARCHIVE_LIBS=$(pkg-config --libs libarchive)
+fi
+"${CXX:-c++}" -std=c++11 -Wall -Wextra -Werror $DMOD_ARCHIVE_CFLAGS \
+    platform/ps5/tests/test_dmod_archive.cpp platform/ps5/online/dmod_archive.cpp \
+    $DMOD_ARCHIVE_LIBS -o "$out/test"
+python3 - "$out" <<'PY'
+import io,sys,tarfile
+from pathlib import Path
+root=Path(sys.argv[1])
+core={name:b'x' for name in ('dink.dat','dink.ini','map.dat','story/main.c','graphics/inter/save/dir.ff','saves/save1.dat','debug.txt')}
+def create(filename,entries,prefix='',compression='w:bz2'):
+    with tarfile.open(root/filename,compression) as t:
+        for name,val in entries.items():
+            info=tarfile.TarInfo(prefix+name)
+            if isinstance(val,tuple):
+                info.type=val[0]
+                info.linkname='/outside'
+                t.addfile(info)
+            else:
+                info.size=len(val)
+                t.addfile(info,io.BytesIO(val))
+create('01-wrapped.dmod',core,'demo/')
+create('02-flat.dmod',core)
+for i,(name,val) in enumerate([
+    ('../outside',b'x'),('/absolute',b'x'),('story/link',(tarfile.SYMTYPE,)),
+    ('story/hardlink',(tarfile.LNKTYPE,)),('device',(tarfile.CHRTYPE,)),
+    ('MAP.DAT',b'x'),('story',b'x'),('CON.txt',b'x'),
+    ('bad\\name',b'x'),('bad\x1fname',b'x'),('a/../../outside',b'x')],10):
+    create(f'{i}-bad.dmod',{**core,name:val})
+create('30-two-roots.dmod',{'a/'+k:v for k,v in core.items()}|{'b/'+k:v for k,v in core.items()})
+create('31-incomplete.dmod',{'map.dat':b'x'})
+create('32-plain-tar.dmod',core,compression='w')
+(root/'33-truncated.dmod').write_bytes((root/'01-wrapped.dmod').read_bytes()[:40])
+PY
+"$out/test" "$out"/*.dmod

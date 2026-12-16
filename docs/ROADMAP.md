@@ -22,6 +22,10 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
 3. Extended HD scripting and D-Mod compatibility, discovery, management and independent saves.
    - Independent native save namespaces implemented and host-tested;
      base-campaign hardware regression passed, D-Mod runtime checks pending.
+   - Add an in-game Dink Network browser (title/author, ratings, date and size),
+     HTTPS downloading with progress/cancel, safe local installation and
+     management, then launch and return to the base campaign. Local import and
+     catalog transport and archive preflight foundations are implemented; PS5 integration pending.
 4. Quick-save and quick-load.
 5. Native widescreen with preserved sprite proportions.
 6. Performance and startup optimization.
