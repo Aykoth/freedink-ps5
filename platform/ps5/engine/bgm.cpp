@@ -124,8 +124,7 @@ int PlayMidi(char *name) {
   // HD base campaign music is continuous; preserve classic/D-Mod policy.
   if(hd_menu || (paths_getdmoddir() &&
       !strcmp(paths_getdmoddir(),"/data/freedink/dink") &&
-      exist("/data/freedink/hd/interface/ipad/bkgd_stone.rttex") &&
-      Mix_GetMusicType(music_data)==MUS_OGG)) loops=-1;
+      exist("/data/freedink/hd/interface/ipad/bkgd_stone.rttex"))) loops=-1;
 #endif
   audio_log("music_loop_count=%d",loops);
   int rc=Mix_PlayMusic(music_data,loops);
