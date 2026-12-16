@@ -13,3 +13,7 @@ apt-get install -y --no-install-recommends ca-certificates python3 python3-pil c
 The resulting image contains `/etc/freedink-builder-image` with value `freedink-ps5-rc2-v1`. The tested gzip archive SHA-256 is `b108e952b18d11364d44ba9d6c5f6dded2878ea2dc295abbf7c0e0e464407e14`.
 
 The final package inventory contains 217 records. Recreating the image requires exact package versions, archived repositories or equivalent verified package artifacts, and confirmation of export/cleanup steps. The command above alone is not a reproducible build or a corresponding-source offer. Do not export an existing personal WSL environment for public distribution.
+
+## Historical source index audit
+
+The signed Ubuntu snapshot source indexes for `20261215T220000Z` (release, updates and security) contain 126 of the 129 exact source/version pairs. See `rootfs-source-index-audit.json`. Index membership does not establish that every source archive is downloadable. Three older versions (base-files 14ubuntu6.2, libgcrypt20 1.12.0-2ubuntu1, pam 1.7.0-5ubuntu3.1) require an earlier snapshot or alternative archive. Binary publication remains pending.
