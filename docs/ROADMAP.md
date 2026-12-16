@@ -60,6 +60,12 @@ The RC2 engine stays frozen. Testing covers the documented hardware and local bu
   have not been hardware-tested. Temporary distinct test application IDs
   avoid ShadowMountPlus conflicts without changing the production title ID
   or selected data root.
+- Startup polish (1e67389): HD glow preparation is pixel-identical in 27
+  host cases; successful asset verification now continues automatically.
+  The internal PS5 build launched, but the player reported that the visible
+  startup delay remains noticeable; deeper startup profiling/optimization
+  is deferred rather than delaying RC3. Final Setup validation still needs
+  to confirm automatic transition on first extraction.
 - [ ] Automatic CA provisioning in the final Linux AppImage and Windows Setup.
 - [ ] FFPKG/UFS2 package, directory package, corresponding source and final
   distribution validation; no bundled personal or proprietary game assets.
