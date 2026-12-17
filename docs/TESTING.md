@@ -84,3 +84,111 @@ SHA-256:
 No console transfers performed. Windows Setup, fresh Linux hosts and
 physical PS5 playback still need validation. The Linux developer
 AppImage currently requires host Python 3.14 and compatible libraries.
+
+## RC3 controller settings (development)
+
+The validated audio/volume checkpoint remains `c3323a0`
+(`rc3-volume-repeat-validated`). The controller build preserves the released
+RC2 source and the existing campaign save format.
+
+Host regression:
+`platform/ps5/tests/run-controller-settings.sh` uses an SDL virtual joystick
+and the native PS5 input, controller-profile and choice implementations.
+It covers direct physical button capture, collision-free swaps, reserved controls,
+the legacy pause mapper, write-error rollback, invalid profiles, restarting,
+old save bindings, D-pad/analog movement, physical Cross/Circle edges, native
+choice cancellation and D-Mod script mapping behavior. Run the existing
+`run-touchpad-map.sh` and Setup unit tests as well.
+
+Hardware checklist (validated on PS5, commit `3604941`):
+
+- In title Options, open Gamepad options. Check the parchment, full-row
+  selection highlight, Back, Circle navigation and movement of the selection.
+- Restore Defaults, select Map and press Cross to open the prompt. Release
+  Cross and press Cross again. Map must become Cross and Attack must become
+  Touchpad, without duplicate assignments.
+- Select each other action with Cross and press a new physical button;
+  verify Circle can be assigned while capture is active. Left/Right must not
+  cycle assignments. Holding the opening Cross must not trigger a capture.
+- During capture, test unsupported buttons and simultaneous button presses
+  (no change), and Options to cancel (no change). Circle goes back when
+  capture is inactive.
+- Start or load a game. Confirm the selected gameplay mappings, reserved
+  Options and both movement inputs work. Verify inventory uses physical Cross
+  for selection and Circle to close, even if gameplay actions are swapped.
+- Open the pause and load choices. Cross must select, Circle must cancel
+  recognized native menus; a remapped Attack button must not select a choice.
+- Restart the application and load an older save; the chosen profile should
+  remain effective. Restore Defaults, then restart and confirm all defaults.
+- Recheck the previously validated music/effects levels, hold-to-repeat,
+  background music, map, save/load and main menu controls.
+- If testing a D-Mod, confirm its script-assigned buttons are unaffected.
+  Broad D-Mod compatibility and independent D-Mod saves are separate RC3 tasks.
+
+The optional base-game profile is stored separately at
+`/data/freedink/controller-settings-v1.cfg` (versioned, validated and saved
+via temporary-file rename). Options, D-pad/analog movement and legacy
+secondary input remain reserved. Without an explicit saved profile, existing
+save bindings are retained. No game data, user artwork or save files should be
+committed or distributed with this test build.
+
+### Gamepad options hardware checkpoint — 2026-12-16
+
+User reported **27/27 checks passed** with no unexpected behavior:
+6 interface/navigation, 8 direct-capture, 6 gameplay/native-menu and
+7 persistence/regression checks. This includes full parchment containment,
+Map-to-Cross/Attack-to-Touchpad swaps, cancellation without changes,
+persistent assignments and restoration, existing saves, audio repeat,
+background music, sound effects and saving/loading.
+
+Executable SHA-256:
+`3adf623cbe9d6340a046328eea7295173dd0d56051470792bfd3ce1a8eb4bf12`.
+Rollback tag: `rc3-gamepad-options-validated`. D-Mod-specific runtime coverage
+remains pending.
+
+## RC3 save namespace isolation (development)
+
+Run `platform/ps5/tests/run-save-paths.sh` on a host. Tests exercise the
+actual native save I/O implementation in a temporary directory, without
+game assets or private saves:
+
+- Existing base campaign slot and two D-Mods using the same slot number.
+- Buffered reads/writes, slot metadata, read/write stdio, atomic replacement
+  and script slot zero.
+- Distinct external installations with the same basename; canonical aliases
+  and refusal of a D-Mod alias into the base campaign.
+- Rejection of linked slot files and linked save directories.
+- No directory creation while checking absent saves, and no fallback to
+  campaign saves. Existing content survives invalid writes and scope reset.
+
+Hardware validation pending: launch FreeDink, verify Continue and all existing
+save slots, load and transition screens, save to a spare slot, reload that slot,
+restart and verify the saves and playtime remain correct. Recheck map, music,
+Gamepad options and volume settings. Then test two distinct D-Mods once local
+import and launch support are ready. Do not claim D-Mod hardware validation
+from the host fixture alone.
+
+### Save-isolation startup correction
+
+Hardware result for `ef4b2dc`: startup failed before SDL initialization.
+The console debug log reported that the save namespace could not be
+established for `/data/freedink/dink`. The base scope now uses the existing
+campaign directory validation and preserves the previously tested base
+file-open/read/write/rename sequence. D-Mod directory and file probes use
+the same no-follow open and fstat pattern as the console asset extractor
+instead of the new lstat probe. Host coverage includes selecting the base
+namespace without creating or probing its data directory, writing a spare
+base slot, and retaining the independent D-Mod namespace protections.
+Repeat startup and save/load testing on hardware before accepting this fix.
+
+### Save isolation base-campaign hardware checkpoint — 2026-12-16
+
+User confirmed that `f6c2a2d` launches and the requested save/load
+regression works as intended. The previous startup rejection is resolved.
+Preserve this build at `rc3-save-isolation-base-validated`. The signed
+executable SHA-256 is
+`ad996680c67c7a234fef7b4afc4a9d449690c411849924e05bea9e8d1f46d2ec`.
+Automated FTP deployment was also verified; the server stores an ELF
+representation whose loadable contents match the built executable. The
+user did not provide individual new per-check measurements; actual
+D-Mod runtime and save isolation on PS5 remain unvalidated.

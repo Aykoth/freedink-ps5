@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /**
  * Load and save game progress
 
@@ -35,6 +36,7 @@
 #include "bgm.h"
 #include "log.h"
 #include "paths.h"
+#include "ps5_save_paths.h"
 #include "input.h"
 #include "gfx.h"
 #include "gfx_palette.h"
@@ -44,6 +46,9 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdint.h>
+#include <vector>
+#include <limits>
+#include <sys/stat.h>
 static unsigned char save_buffer[400000];
 static size_t save_pos, save_limit;
 static bool save_bad;
@@ -53,10 +58,80 @@ static void mem_num(uint32_t n,int k,FILE *f){unsigned char b[4];for(int i=0;i<k
 static uint32_t mem_get(int k,FILE *f){unsigned char b[4]={};mem_read(b,k,1,f);uint32_t n=0;for(int i=0;i<k;i++)n|=uint32_t(b[i])<<(8*i);return n;}
 static int mem_putc(int n,FILE *f){mem_num(n,1,f);return n;}
 static int mem_getc(FILE *f){return mem_get(1,f);}
-static bool load_buffer(int num){char path[128];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);int fd=open(path,O_RDONLY);if(fd<0)return false;save_limit=0;while(save_limit<sizeof(save_buffer)){ssize_t n=read(fd,save_buffer+save_limit,sizeof(save_buffer)-save_limit);if(n<0&&errno==EINTR)continue;if(n<0){close(fd);return false;}if(!n)break;save_limit+=n;}close(fd);save_pos=0;save_bad=false;const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+(GFX_TILES_NB_SETS+1)*50+3000;log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);return save_limit>=minimum&&save_limit<sizeof(save_buffer);}
-static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(path),"/data/freedink/dink/saves/save%d.dat",num);snprintf(tmp,sizeof(tmp),"%s.tmp",path);if(save_bad)return false;int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0666);if(fd<0)return false;size_t off=0;while(off<save_pos){ssize_t n=write(fd,save_buffer+off,save_pos-off);if(n<0&&errno==EINTR)continue;if(n<=0)break;off+=n;}int rc=close(fd);bool ok=off==save_pos&&rc==0&&rename(tmp,path)==0;log_error("PS5 save write slot=%d bytes=%zu/%zu result=%d",num,off,save_pos,ok);return ok;}
+static bool load_buffer(int num) {
+  save_limit=0;save_pos=0;save_bad=false;
+  if (!ps5_save_scope.read_slot(num,save_buffer,sizeof(save_buffer),save_limit))
+    return false;
+  const size_t minimum=796+769*404+72+(MAX_VARS-1)*32+32+500+150+
+      (GFX_TILES_NB_SETS+1)*50+3000;
+  log_error("PS5 save read slot=%d bytes=%zu minimum=%zu",num,save_limit,minimum);
+  return save_limit>=minimum && save_limit<sizeof(save_buffer);
+}
+static bool store_buffer(int num) {
+  const bool ok=!save_bad && ps5_save_scope.write_slot(num,save_buffer,save_pos);
+  log_error("PS5 save write slot=%d bytes=%zu result=%d",num,save_pos,ok);
+  return ok;
+}
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_controller.h"
+extern const char *hd_current_music();
+// Read-only preflight for the base campaign's ten normal save slots.
+int hd_latest_save()
+{
+  if (!ps5_save_scope.is_base()) return 0;
+  int best=0;
+  time_t newest=0;
+  for(int slot=1;slot<=10;++slot) {
+    struct stat st;
+    if(!ps5_save_scope.stat_slot(slot,st) || !load_buffer(slot)) continue;
+    if(save_limit!=326048 || (save_buffer[0]!=107 && save_buffer[0]!=108) ||
+       save_buffer[1] || save_buffer[2] || save_buffer[3]) continue;
+    // Validate the global player map before the loader indexes the map array.
+    bool map_ok=false;
+    const size_t vars=796+769*404+76;
+    for(int i=0;i<MAX_VARS-1;++i) {
+      const unsigned char *v=save_buffer+vars+i*32;
+      if(v[28] && !memcmp(v+4,"&player_map",12)) {
+        unsigned map=unsigned(v[0])|(unsigned(v[1])<<8)|(unsigned(v[2])<<16)|(unsigned(v[3])<<24);
+        map_ok=map>=1 && map<=768;
+        break;
+      }
+    }
+    if(!map_ok) continue;
+    if(!best || st.st_mtime>newest) {best=slot;newest=st.st_mtime;}
+  }
+  return best;
+}
+static bool hd_music_save_enabled()
+{
+  return paths_getdmoddir() &&
+      !strcmp(paths_getdmoddir(), FD_DATA_PATH("/dink"));
+}
+static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
+#endif
+
 /*bool*/int add_time_to_saved_game(int num)
 {
+  if (!ps5_save_scope.is_base()) {
+    // Do not alter the inode behind an isolated save in place when kernel
+    // link-count metadata is unknown. Avoid the shared save_buffer: load_game
+    // may already have read a different slot into it.
+    std::vector<unsigned char> metadata(sizeof(save_buffer));
+    size_t length=0;
+    if (!ps5_save_scope.read_slot(num,metadata.data(),metadata.size(),length) ||
+        length<204 || length>=metadata.size()) return 0;
+    uint32_t minutes=uint32_t(metadata[200])|(uint32_t(metadata[201])<<8)|
+        (uint32_t(metadata[202])<<16)|(uint32_t(metadata[203])<<24);
+    time_t ct;time(&ct);
+    const double elapsed=difftime(ct,time_start)/60;
+    if(elapsed>0) {
+      const double maximum=double(std::numeric_limits<int32_t>::max());
+      const double sum=double(minutes)+elapsed;
+      minutes=static_cast<uint32_t>(sum>maximum?maximum:sum);
+    }
+    for(int i=0;i<4;++i)metadata[200+i]=static_cast<unsigned char>(minutes>>(8*i));
+    return ps5_save_scope.write_slot(num,metadata.data(),length)?1:0;
+  }
   FILE *f = NULL;
 
   f = paths_savegame_fopen(num, "rb");
@@ -202,6 +277,9 @@ static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(p
   // play.button[10], writing 10 play.button entries:
   for (i = 0; i < 10; i++) // use fixed 10 rather than NB_BUTTONS
     input_set_button_action(i, (int)mem_get(4, f));
+#ifdef FREEDINK_HD_INTERFACE
+  hd_controller_apply();
+#endif
   // skip the rest of first unused play.var entry
   mem_read(skipbuf, 32-4, 1, f);
 
@@ -253,7 +331,23 @@ static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(p
       play.func[i].func[20-1] = '\0'; // safety
     }
   /* Remains 750 unused chars at the end of the file. */
-  /* mem_read(play.cbuff, 750, 1, f); */
+#ifdef FREEDINK_HD_INTERFACE
+  char saved_music[241] = {};
+  bool saved_music_known = false;
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      if (save_limit - save_pos >= sizeof(record) &&
+          mem_read(record, 1, sizeof(record), f) == sizeof(record) &&
+          !memcmp(record, hd_music_magic, sizeof(hd_music_magic)) &&
+          memchr(record + 8, 0, sizeof(saved_music)))
+        {
+          memcpy(saved_music, record + 8, sizeof(saved_music));
+          saved_music_known = !strchr(saved_music, '/') &&
+              !strchr(saved_music, 92) && !strstr(saved_music, "..");
+        }
+    }
+#endif
 
   if (save_bad) return 0;
 
@@ -343,6 +437,18 @@ static bool store_buffer(int num){char path[128],tmp[140];snprintf(path,sizeof(p
   log_info("Loaded map.");
   draw_screen_game();
   log_info("Map drawn.");
+#ifdef FREEDINK_HD_INTERFACE
+  // Restore only inherited music; explicit map and script music wins.
+  if (hd_music_save_enabled() && *pplayer_map >= 1 && *pplayer_map <= 768)
+    {
+      log_info("HD music restore: map=%d track=%d last_map=%d known=%d playing=%d",
+          *pplayer_map, g_dmod.map.music[*pplayer_map], play.last_map,
+          saved_music_known, something_playing());
+      if (saved_music_known && saved_music[0] && midi_active &&
+          !something_playing() && g_dmod.map.music[*pplayer_map] == 0)
+        PlayMidi(saved_music);
+    }
+#endif
   
   last_saved_game = num;
   
@@ -364,7 +470,6 @@ void save_game(int num)
         //reset timer
   time(&time_start);
 
-  last_saved_game = num;
   f = NULL; save_pos=0; save_bad=false;
   /* Portably dump struct player_info play to disk */
   int i = 0;
@@ -484,7 +589,18 @@ void save_game(int num)
       mem_write(play.func[i].file, 10, 1, f);
       mem_write(play.func[i].func, 20, 1, f);
     }
-  mem_write(skipbuf, 750, 1, f);
+#ifdef FREEDINK_HD_INTERFACE
+  if (hd_music_save_enabled())
+    {
+      char record[750] = {};
+      memcpy(record, hd_music_magic, sizeof(hd_music_magic));
+      snprintf(record + 8, 241, "%s", hd_current_music());
+      mem_write(record, sizeof(record), 1, f);
+    }
+  else
+#endif
+    mem_write(skipbuf, 750, 1, f);
 
-  if (!store_buffer(num)) log_error("PS5 save failed slot=%d",num);
+  if (store_buffer(num)) last_saved_game=num;
+  else log_error("PS5 save failed slot=%d",num);
 }

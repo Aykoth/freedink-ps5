@@ -10,7 +10,12 @@ trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/AppDir"
 SRC="$APP/usr/share/freedink"
 mkdir -p "$SRC"
-if [[ "${2:-}" == "--rc2" ]]; then
+if [[ "${2:-}" == "--rc3" ]]; then
+    test "$#" -eq 3 || { echo "Expected output path, --rc3, and wheel directory" >&2; exit 2; }
+    test ! -e "$OUT" || { echo "Output already exists" >&2; exit 1; }
+    git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$SRC"
+    python3 setup_gui/release/stage_linux.py "$3" "$SRC/_pydeps"
+elif [[ "${2:-}" == "--rc2" ]]; then
     test "$#" -eq 3 || { echo "Expected output path, --rc2, and wheel directory" >&2; exit 2; }
     test ! -e "$OUT" || { echo "Output already exists" >&2; exit 1; }
     python3 setup_gui/release/stage_rc2.py "$ROOT" "$STAGE/source"
@@ -41,8 +46,11 @@ ROOT="$(cd "$(dirname "$0")" && pwd)/usr/share/freedink"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/_pydeps"
 export PYTHONNOUSERSITE=1
+if [[ "${1:-}" == --prepare-ca || "${1:-}" == --refresh-ca || "${1:-}" == --verify-ca ]]; then
+    exec python3 "$ROOT/setup_gui/ca_bundle.py" "$@"
+fi
 if ! python3 -c 'import sys; assert sys.version_info[:2] == (3,14); import PyQt6, PIL' 2>/dev/null; then
-    echo "This development AppImage requires Python 3.14 and compatible Linux runtime libraries." >&2
+    echo "This AppImage requires Python 3.14 and compatible Linux runtime libraries." >&2
     exit 1
 fi
 if [[ "${1:-}" == --workflow ]]; then
@@ -60,5 +68,6 @@ fi
 exec python3 "$ROOT/setup_gui/gui.py" "$@"
 RUN
 chmod +x "$APP/AppRun"
+chmod -R a+rX "$APP"
 ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APP" "$OUT"
 (cd "$(dirname "$OUT")" && sha256sum -- "$(basename "$OUT")") > "$OUT.sha256"

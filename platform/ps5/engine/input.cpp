@@ -32,6 +32,9 @@
 #include "log.h"
 #include "input.h"
 #include "gfx.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_controller.h"
+#endif
 
 /* Input state */
 struct seth_joy sjoy;
@@ -143,7 +146,9 @@ void input_init(void)
 
   /* Define default button->action mapping */
   input_set_default_buttons();
-
+#ifdef FREEDINK_HD_INTERFACE
+  hd_controller_load();
+#endif
 
   /* JOY */
   /* Joystick initialization never makes Dink fail for now. */
@@ -255,6 +260,9 @@ void input_set_default_buttons(void)
   input_set_button_action( 8-1, ACTION_BUTTON8);
   input_set_button_action( 9-1, ACTION_BUTTON9);
   input_set_button_action(10-1, ACTION_BUTTON10);
+#ifdef FREEDINK_HD_INTERFACE
+  hd_controller_apply();
+#endif
 }
 
 int input_get_button_action(int button_index)

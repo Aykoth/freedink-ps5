@@ -1,0 +1,6 @@
+Mozilla public root certificates, from Ubuntu ca-certificates 20261130ubuntu0.26.04.1.
+Only package-owned Mozilla certificates; no locally configured trust roots.
+Source: https://launchpad.net/ubuntu/+source/ca-certificates/20261130ubuntu0.26.04.1
+Certificate count: 112
+SHA-256: b918b8b1a591680e401da3b0d4226d6fad4dada17e1e0186520da2b4b9e88355
+Copyright and license information: ca-certificates.COPYRIGHT.txt.

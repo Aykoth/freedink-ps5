@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /*
  * ps5-native-app-boilerplate - Native application startup.
  * Copyright (C) 2026 BlackBearReloaded
@@ -11,7 +12,7 @@
 #include <cstdint>
 #include <fcntl.h>
 #include <unistd.h>
-extern "C" void fd_checkpoint(const char *s) { unsigned n=0; while(s[n]) ++n; (void)write(2,s,n); int fd=open("/data/freedink/startup.log",O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){ (void)write(fd,s,n); (void)close(fd); } }
+extern "C" void fd_checkpoint(const char *s) { unsigned n=0; while(s[n]) ++n; (void)write(2,s,n); int fd=open(FD_DATA_PATH("/startup.log"),O_WRONLY|O_CREAT|O_APPEND,0666); if(fd>=0){ (void)write(fd,s,n); (void)close(fd); } }
 
 using Destructor = void (*)();
 using Initializer = void (*)();
@@ -21,6 +22,7 @@ extern "C"
     void _init_env(void *process_parameters);
     int atexit(Destructor callback);
     [[noreturn]] void exit(int status);
+    int sceSystemServiceLoadExec(const char *path, const char **arguments);
     int application_main(int argc, char **argv, char **envp) __asm__("main");
 
     extern Initializer __preinit_array_start[] __attribute__((weak));
@@ -77,6 +79,7 @@ _start(void *process_parameters, Destructor loader_teardown)
 
     _init_env(process_parameters);
     fd_checkpoint("03 after init_env\n");
+    fd_checkpoint("FreeDink data root: " FREEDINK_DATA_ROOT "\n");
     if (loader_teardown != nullptr)
         (void)atexit(loader_teardown);
     (void)atexit(_fini);
@@ -89,5 +92,11 @@ _start(void *process_parameters, Destructor loader_teardown)
     const int status = application_main(argc, argv, nullptr);
     fd_checkpoint("06 main returned\n");
     catchReturnFromMain(status);
-    exit(status);
+    // Native titles must ask the shell to close them after application cleanup.
+    fd_checkpoint("07 requesting native shell exit\n");
+    (void)sceSystemServiceLoadExec("exit", nullptr);
+    // A successful request may return before the shell finishes closing us.
+    // Do not enter the known-faulting libc exit path.
+    fd_checkpoint("08 shell exit request returned; waiting for closure\n");
+    for (;;) sleep(1);
 }

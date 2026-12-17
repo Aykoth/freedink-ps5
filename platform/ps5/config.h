@@ -6,8 +6,9 @@
 #define VERSION "109.6"
 #define PACKAGE_STRING "GNU FreeDink 109.6"
 #define PACKAGE_BUGREPORT "bug-freedink@gnu.org"
-#define LOCALEDIR "/data/freedink/locale"
-#define BUILD_DATA_DIR "/data/freedink"
+#include "data_root.h"
+#define LOCALEDIR FD_DATA_PATH("/locale")
+#define BUILD_DATA_DIR FREEDINK_DATA_ROOT
 
 #define HAVE_UNISTD_H 1
 #define HAVE_STDLIB_H 1

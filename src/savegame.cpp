@@ -334,6 +334,8 @@
   log_info("Loaded map.");
   draw_screen_game();
   log_info("Map drawn.");
+
+
   
   last_saved_game = num;
   

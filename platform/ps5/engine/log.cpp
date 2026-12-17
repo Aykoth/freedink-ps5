@@ -1,3 +1,4 @@
+#include "../data_root.h"
 /**
  * Different ways to give information to the user
 
@@ -44,7 +45,7 @@ static char* init_error_msg = NULL;
 void log_output(void *userdata,
 		int category, SDL_LogPriority priority,
 		const char *message) {
-	FILE *diag = fopen("/data/freedink/debug.log", "a");
+	FILE *diag = fopen(FD_DATA_PATH("/debug.log"), "a");
     if (diag) { fputs(message, diag); fputc(10, diag); fclose(diag); }
     sdlLogger(userdata, category, priority, message);
 	lastLog = message;

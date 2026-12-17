@@ -27,7 +27,9 @@ proprietary campaign or D-Mod assets.
 5. Maps and saves: map formats, save layouts, version migration, corruption
    handling, independent D-Mod saves and classic save regression tests.
 6. D-Mod discovery: metadata, declared engine requirements, capability checks,
-   installation validation, launch and return-to-menu lifecycle.
+   installation validation, launch and return-to-menu lifecycle. Include the
+   Dink Network in-game catalog and verified HTTPS package transfers,
+   bounded unpacking, cancellation and local storage.
 7. Verification: host unit tests, reproducible script fixtures, native PS5
    builds, hardware tests and performance measurements.
 

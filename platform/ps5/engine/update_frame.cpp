@@ -57,6 +57,46 @@
 #include "text.h"
 #include "game_choice.h"
 #include "game_choice_renderer.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_title.h"
+#include "hd_controller.h"
+#include "ps5_menu_pointer.h"
+#include "brain.h"
+#include "paths.h"
+#include "dinkc.h"
+#include "SDL_mixer.h"
+extern void game_pause_clock(bool);
+static bool hd_game_paused = false;
+static bool hd_music_paused = false;
+static unsigned hd_paused_channels = 0;
+static bool hd_pause_choice() {
+    const auto &c = game_choice;
+    return c.active && c.script > 0 && c.script < MAX_SCRIPTS &&
+        rinfo[c.script] && rinfo[c.script]->name &&
+        !SDL_strcasecmp(rinfo[c.script]->name, "escape");
+}
+static void hd_pause_set(bool now) {
+    if (now == hd_game_paused) return;
+    extern void hd_interface_sound(int);
+    game_pause_clock(now);
+    if (now) {
+        hd_music_paused = Mix_PlayingMusic() && !Mix_PausedMusic();
+        if (hd_music_paused) Mix_PauseMusic();
+        hd_paused_channels = 0;
+        for (int i=0; i<20; ++i) if (Mix_Playing(i) && !Mix_Paused(i)) {
+            Mix_Pause(i); hd_paused_channels |= 1u << i;
+        }
+    } else {
+        if (hd_music_paused) Mix_ResumeMusic();
+        for (int i=0; i<20; ++i) if (hd_paused_channels & (1u << i)) Mix_Resume(i);
+        hd_paused_channels = 0; hd_music_paused = false;
+    }
+    hd_game_paused = now;
+    log_info("HD gameplay pause: %s (mode=%d)", now ? "entered" : "left", mode);
+    hd_interface_sound(now ? 1 : 2);
+}
+#include "IOGfxSurfaceSW.h"
+#endif
 #include "status.h"
 
 /* For printing strings in process_talk */
@@ -69,8 +109,20 @@ static unsigned long mold;
 /* TODO INPUT: group all input checks here, and switch to events
    processing rather than keystate parsing for 'justpressed' events
    (to avoid having to maintain a fake keyboard state in input.c) */
+#ifdef FREEDINK_HD_INTERFACE
+bool hd_cross_pressed=false;
+bool hd_circle_pressed=false;
+bool hd_options_pressed=false;
+bool hd_any_button_pressed=false;
+uint32_t hd_physical_held=0;
+uint32_t hd_physical_pressed=0;
+static bool hd_keyboard_confirm_held=false;
+#endif
 void check_joystick()
 {
+#ifdef FREEDINK_HD_INTERFACE
+  Uint32 raw=0;
+#endif
   /* Clean-up */
   /* Actions */
   {
@@ -98,6 +150,11 @@ void check_joystick()
       /* SDL counts buttons from 0, not from 1 */
       int i = 0;
       const int num_buttons = SDL_JoystickNumButtons(jinfo);
+#ifdef FREEDINK_HD_INTERFACE
+      // Poll physical button edges before applying any gameplay mapping.
+      for(int b=0;b<num_buttons && b<32;++b)
+          if(SDL_JoystickGetButton(jinfo,b)) raw|=Uint32(1)<<b;
+#endif
       for (i = 0; i < NB_BUTTONS && i < num_buttons; i++) {
         if (!SDL_JoystickGetButton(jinfo, i))
           continue;
@@ -106,7 +163,7 @@ void check_joystick()
         // legacy value as Map at runtime, but respect explicit remaps.
         if (i == 4 && action == ACTION_NOOP)
           action = ACTION_MAP;
-        sjoy.joybit[action] = 1;
+        if (action>=ACTION_FIRST && action<ACTION_LAST) sjoy.joybit[action] = 1;
       }
 
       if (SDL_JoystickGetButton(jinfo, 11)) sjoy.up = 1;
@@ -127,6 +184,17 @@ void check_joystick()
       }
     }
   
+#ifdef FREEDINK_HD_INTERFACE
+  const Uint32 pressed=raw & ~hd_physical_held;
+  hd_physical_pressed=pressed;
+  const bool keyboard_confirm=input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL);
+  hd_cross_pressed=(pressed & 1u) || (keyboard_confirm && !hd_keyboard_confirm_held);
+  hd_circle_pressed=(pressed & (1u<<1))!=0;
+  hd_options_pressed=(pressed & (1u<<6))!=0;
+  hd_any_button_pressed=pressed!=0;
+  hd_keyboard_confirm_held=keyboard_confirm;
+  hd_physical_held=raw;
+#endif
   if (input_getscancodestate(SDL_SCANCODE_LCTRL) || input_getscancodestate(SDL_SCANCODE_RCTRL)) sjoy.joybit[ACTION_ATTACK] = 1;
   if (input_getscancodestate(SDL_SCANCODE_SPACE)) sjoy.joybit[ACTION_TALK] = 1;
   if (input_getscancodestate(SDL_SCANCODE_LSHIFT) || input_getscancodestate(SDL_SCANCODE_RSHIFT)) sjoy.joybit[ACTION_MAGIC] = 1;
@@ -218,6 +286,25 @@ void check_joystick()
 
 void updateFrame() {
 	check_joystick();
+#ifdef FREEDINK_HD_INTERFACE
+    static SDL_Surface *pause_scene = nullptr;
+    auto *pause_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+    if (hd_pause_choice()) {
+        if (!hd_game_paused && pause_target) {
+            SDL_FreeSurface(pause_scene);
+            pause_scene = SDL_ConvertSurface(pause_target->image, pause_target->image->format, 0);
+        }
+        hd_pause_set(true);
+        abort_this_flip = 0;
+        if (pause_scene && pause_target) SDL_BlitSurface(pause_scene, nullptr, pause_target->image, nullptr);
+        game_choice_logic();
+        if (hd_pause_choice()) game_choice_renderer_render();
+        else { hd_pause_set(false); SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+        return;
+    }
+    if (hd_game_paused) hd_pause_set(false);
+    if (pause_scene) { SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+#endif
 	
 	int move_result ;
     
@@ -280,7 +367,11 @@ void updateFrame() {
 	if (stop_entire_game == 1) {
 		if (game_choice.active) {
 			game_choice_logic();
-			game_choice_renderer_render();
+#ifdef FREEDINK_HD_INTERFACE
+            auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+            if (hd_target) hd_title_render(hd_target->image);
+#endif
+            game_choice_renderer_render();
 		} else {
 			stop_entire_game = 0;
 			
@@ -344,7 +435,38 @@ void updateFrame() {
 		if (spr[h].brain == 10) dragon_brain(h);
 		if (spr[h].brain == 11) missile_brain(h, /*true*/1);
 		if (spr[h].brain == 12) scale_brain(h);
-		if (spr[h].brain == 13) mouse_brain(h);
+		if (spr[h].brain == 13) {
+#ifdef FREEDINK_HD_INTERFACE
+            if (!hd_title_input(h)) {
+                if (h==1 && mode==1 && !game_choice.active) {
+                    // A D-Mod retains its custom scripted title and cursor.
+                    // Unlike player walking, free menu motion must not depend
+                    // on previous direction/mx/my or gameplay hardness.
+                    if (!hd_base_campaign() && !spr[h].move_active) {
+                        const auto next=ps5_menu_pointer_step(spr[h].x,spr[h].y,spr[h].speed,
+                            sjoy.left,sjoy.right,sjoy.up,sjoy.down);
+                        if(next.direction)changedir(next.direction,h,spr[h].base_walk);
+                        spr[h].x=next.x;spr[h].y=next.y;
+                        spr[h].moveman=0;
+                        // Reuse the original DinkC click callback path without
+                        // running legacy walking movement a second time.
+                        const auto left=sjoy.left,right=sjoy.right,up=sjoy.up,down=sjoy.down;
+                        sjoy.left=sjoy.right=sjoy.up=sjoy.down=0;
+                        sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
+                        hd_cross_pressed=false;
+                        mouse_brain(h);
+                        sjoy.left=left;sjoy.right=right;sjoy.up=up;sjoy.down=down;
+                    } else {
+                        sjoy.button[ACTION_ATTACK]=hd_cross_pressed;
+                        hd_cross_pressed=false;
+                        mouse_brain(h);
+                    }
+                } else mouse_brain(h);
+            }
+#else
+            mouse_brain(h);
+#endif
+        }
 		if (spr[h].brain == 14) button_brain(h);
 		if (spr[h].brain == 15) shadow_brain(h);
 		if (spr[h].brain == 16) people_brain(h);
@@ -381,6 +503,9 @@ void updateFrame() {
 	} /* for 0->max_s */
 	
 	apply_mode();
+#ifdef FREEDINK_HD_INTERFACE
+    ps5_dmod_ini_music_tick();
+#endif
 
 	/* Screen transition? */
 	if (spr[1].active && spr[1].brain == 1) {
@@ -416,7 +541,11 @@ void updateFrame() {
     
     
 	game_choice_logic(); // after brain_keyboard(), otherwise choice triggers Attack
-	game_choice_renderer_render();
+	 #ifdef FREEDINK_HD_INTERFACE
+    auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+    if (hd_target) hd_title_render(hd_target->image);
+#endif
+    game_choice_renderer_render();
 	
 	kill_scripts_with_inactive_sprites();
 	process_callbacks(thisTickCount);

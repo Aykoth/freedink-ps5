@@ -1,46 +1,49 @@
 # GNU FreeDink — PS5 Native Port
 
-![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![RC2](https://img.shields.io/badge/RC2-Hardware%20tested-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-8957e5)
+![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![v0.8.0 Beta](https://img.shields.io/badge/v0.8.0-Beta-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-8957e5)
 
-Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emulator required. HD-first asset compatibility, DualSense input and ShadowMountPlus folder deployment.
+Native PlayStation 5 port of the GNU FreeDink engine for Dink Smallwood. No emulator required. HD-first asset compatibility, DualSense input and ShadowMountPlus directory and FFPKG deployment.
 
-**[Quick start](#quick-start) · [Compatibility](#rc2-hardware-validation) · [Architecture](#native-port-architecture) · [Build from source](#step-by-step-build-guide) · [RC3 roadmap](#rc3-roadmap) · [Contribute](#contributing)**
+**[Quick start](#quick-start) · [Compatibility](#beta-hardware-validation) · [Architecture](#native-port-architecture) · [Build from source](#step-by-step-build-guide) · [Roadmap](#roadmap-to-v100) · [Contribute](#contributing)**
 
 > Bring your own game assets and artwork. No original campaign data, personal artwork, firmware or console keys are distributed. This is an independent, unofficial native engine port, not a static recompilation.
 
 ## Quick start
 
-| Host | RC2 Setup | Requirements |
+| Host | v0.8.0 Beta Setup | Requirements |
 | --- | --- | --- |
-| Windows x86-64 | [Online EXE · 36.9 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-Windows-x64.exe) | WSL 2 enabled and Visual C++ x64 runtime |
-| Linux x86-64 | [AppImage · 39.8 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-Setup-RC2-x86_64.AppImage) | Python 3.14 and compatible desktop libraries |
+| Windows x86-64 | [Online EXE · 37.4 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/FreeDink-PS5-Setup-v0.8.0-Windows-x64.exe) | WSL 2 enabled and Visual C++ x64 runtime |
+| Linux x86-64 | [AppImage · 40.1 MB](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/FreeDink-PS5-Setup-v0.8.0-x86_64.AppImage) | Python 3.14 and compatible desktop libraries |
 
 1. Obtain your own Dink Smallwood HD or classic campaign files.
-2. Select the campaign folder, your own icon and background, and an output directory in Setup.
+2. Select the campaign folder, your own icon and background, an output directory, target storage and directory or FFPKG format in Setup.
 3. Build the application, then connect to your PS5 using ftpsrv.
 4. Close any running FreeDink instance, preserve saves, deploy and launch through ShadowMountPlus.
 
-See the [Setup guide](setup_gui/README.md) and [console installation guide](docs/INSTALLATION.md). The [RC2 release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) includes [checksums](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/SHA256SUMS.txt), [third-party notices](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-RC2-Third-Party-Notices.zip) and source archives.
+See the [Setup guide](setup_gui/README.md) and [console installation guide](docs/INSTALLATION.md). The [v0.8.0 Beta release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.8.0) includes [checksums](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/SHA256SUMS.txt), [third-party notices](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/FreeDink-PS5-v0.8.0-Third-Party-Notices.zip) and source archives.
 
 ## Features and compatibility
 
-| Feature | RC2 status |
+| Feature | v0.8.0 Beta status |
 | --- | --- |
-| Native PS5 execution | Hardware tested |
-| Dink Smallwood HD campaign | Extended gameplay tested |
-| Classic 1.08 assets | Compatibility retained; limited coverage |
-| DualSense, touchpad map, audio and saves | Hardware tested |
-| Windows and Linux Setup | End-to-end build tested |
-| Automatic artwork conversion and FTP deployment | Implemented |
-| HD interface, extended D-Mod support, FFPKG builder | Planned for RC3 |
+| Native PS5 gameplay with HD and original FreeDink assets | Hardware tested; complete playthroughs pending |
+| HD title, pause and save menus; RTTEX/RTFONT | Implemented and tested |
+| DualSense remapping and independent audio controls | Persistent; hardware tested |
+| Continue, campaign switching and isolated saves | Hardware tested |
+| Dink Network catalog, HTTPS downloads and offline D-Mod installation | Hardware tested |
+| Managed D-Mod removal and reinstall preserving saves | Hardware tested |
+| Internal SSD, M.2 and USB0 | Hardware tested |
+| USB1–7 | Implemented; individual ports untested |
+| Directory and UFS2 FFPKG generation | Hardware tested |
+| Windows and Linux Setup, automatic CA and .NET provisioning | Implemented; candidate workflows validated |
 
-## RC2 hardware validation
+## Beta hardware validation
 
-RC2 prioritizes Dink Smallwood HD assets while retaining original 1.08 compatibility. The final release executable passed nine hardware regression checks: startup, existing save loading, music and effects, combat, heart healing, touchpad map, save-machine graphics, saving/reloading and exit/relaunch. Extended HD gameplay reached the purple Bonkas in the dungeon without reported gameplay-breaking or audio-breaking issues.
+Setup regression: 59/59; controller checks: 27/27; internal, M.2 and USB0 storage checks: 6/6 each. Native shutdown validated on firmware 13.60. Full-feature source, Windows and Linux candidate workflows produced the same internal executable SHA-256 `d81eb2fa1c35b4d22ad5495940d09f330c645d4e3f595f78d5033560cacd3b40`. Whole FFPKG byte reproducibility is not claimed. The published installers preserve the validated RC3 build identity; internal labels may still say RC3.
 
-Windows and Linux Setup generated byte-identical signed executables (`eboot.bin`, SHA-256 `c633ba4b0a10411a9afd8194068b1fec82082c3d42ce4888a8b9945d727bbafd`). This is not full campaign, firmware or D-Mod certification. Historical RC1 performance evidence remains available in the repository history.
+**Community testing is welcome**, especially complete original campaign playthroughs with both asset editions. Report bugs, crashes and progression blockers through [GitHub Issues](https://github.com/Aykoth/freedink-ps5/issues). Ogg decoding, broad D-Mod compatibility and full campaign certification remain open.
 
-See [HD compatibility audit](docs/HD-COMPATIBILITY-AUDIT.md).
+[Technical changelog](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/TECHNICAL-CHANGELOG.md) · [Hardware acceptance](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/RC3-ACCEPTANCE.md) · [Source archive](https://github.com/Aykoth/freedink-ps5/releases/download/v0.8.0/FreeDink-PS5-v0.8.0-Source.tar.gz)
 
 ## Setup installers
 
@@ -69,7 +72,7 @@ See [architecture](docs/ARCHITECTURE.md) for implementation details.
 
 ## Required game assets
 
-Supply a lawful copy of Dink Smallwood data. Dink Smallwood HD is recommended for RC2; original version 1.08 remains a compatibility target. An authorized distribution is linked from the [original publisher](https://www.rtsoft.com/wiki/doku.php?id=dink).
+Supply a lawful copy of Dink Smallwood data. Dink Smallwood HD is recommended for v0.8.0 Beta; original version 1.08 remains a compatibility target. An authorized distribution is linked from the [original publisher](https://www.rtsoft.com/wiki/doku.php?id=dink).
 
 The console data layout is:
 
@@ -92,7 +95,7 @@ The console data layout is:
 
 Directory names above are illustrative; preserve original asset names and case. Copy the contents of the original `dink` folder directly into `/data/freedink/dink`, without another nested `dink` directory. The font is an upstream engine resource. MIDI playback requires a separately obtained compatible patch set (tested with FreePats) and a configuration referencing its console paths.
 
-See [game asset preparation](docs/GAME_ASSETS.md). Setup automates supported asset preparation and configuration; full HD interface resource import is planned for RC3.
+See [game asset preparation](docs/GAME_ASSETS.md). Setup automates supported asset preparation and configuration; HD interface resource import is supported.
 
 ---
 
@@ -167,10 +170,10 @@ Requires a PS5 environment already configured to launch native homebrew using Sh
 | Deployment mode | Status |
 | --- | --- |
 | Loose application folder | Verified on real hardware |
-| Single-file FFPKG (UFS2) | Planned; not available in RC2 |
-| External storage discovery | Not verified |
+| Single-file FFPKG (UFS2) | Verified on real hardware |
+| External storage | M.2 and USB0 verified; USB1–7 implemented |
 
-See [installation](docs/INSTALLATION.md).
+Setup can also generate and deploy an FFPKG, with writable game data at `/mnt/ext1/freedink` or `/mnt/usb0/freedink` on the selected external drive. See [installation](docs/INSTALLATION.md).
 
 ## DualSense controls
 
@@ -184,32 +187,23 @@ See [installation](docs/INSTALLATION.md).
 | Options | Menu |
 | Touchpad | Map |
 
-Keyboard support remains disabled in RC2.
+Controller mappings can be customized in Gamepad options. Keyboard support remains disabled.
 
 ## Diagnostics & bug reports
 
-Runtime logs are stored in `/data/freedink/`: `startup.log`, `debug.log`, `audio.log`, `memory-performance.log`. When reporting an issue, include the version, reproduction steps, campaign area and relevant sanitized log excerpts. Do not share personal saves, game files or private network details.
+Runtime logs are stored in the selected game data root (for example `/data/freedink/`): `startup.log`, `debug.log`, `audio.log`, `memory-performance.log`. When reporting an issue, include the version, reproduction steps, campaign area and relevant sanitized log excerpts. Do not share personal saves, game files or private network details.
 
 Known limitations include script-null warnings, repeated large mappings and incomplete extended-campaign coverage. See [known issues](docs/KNOWN_ISSUES.md).
 
 ---
 
-## RC3 roadmap
+## Roadmap to v1.0.0
 
-- [ ] Detect complete HD installations and selectively import supported resources.
-- [ ] HD menus, fonts and interface sounds.
-- [ ] RTTEX and RTFONT support.
-- [ ] Extended HD 2.08 engine and DinkC compatibility audit, using DinkHD and YeOldeDink as implementation references.
-  - Compare scripting commands, semantics, resource limits, graphics formats, audio behavior, map handling and save compatibility.
-  - Preserve classic 1.07/1.08 behavior and introduce extended capabilities with regression tests.
-  - Validate representative classic and modern D-Mods, including Hack n' Slash and Necromancer, subject to their documented requirements.
-- [ ] D-Mod compatibility, discovery, management and independent saves.
-- [ ] Quick-save and quick-load support.
-- [ ] Native widescreen with correct sprite proportions.
-- [ ] Performance and startup optimizations.
-- [ ] Single-file ShadowMountPlus FFPKG/UFS2 packaging.
+- **v0.8.0 Beta (published):** HD interface, configurable controls, independent audio and saves, integrated D-Mod management, storage-aware Setup, FFPKG and clean shutdown.
+- **v0.9.0 (planned):** complete campaign playthroughs with original and HD assets; address community-reported compatibility issues.
+- **v1.0.0 (planned):** stable release after validation and regression review.
 
-These are development goals, not promised release features.
+Further work: extended DinkC and D-Mod compatibility, true color, quick save/load, additional bindings, widescreen, startup optimization, audio decoder improvements and catalog search/sort. These are development goals, not guaranteed release features.
 
 ## Contributing
 

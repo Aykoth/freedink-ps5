@@ -33,6 +33,12 @@
 #include "input.h"
 #include "sfx.h"
 
+#ifdef FREEDINK_HD_INTERFACE
+#include "paths.h"
+#include "dinkc.h"
+#include "hd_controller.h"
+#endif
+
 struct game_choice_struct game_choice;
 
 void game_choice_start(int script, int nb_choices) {
@@ -72,6 +78,33 @@ void game_choice_logic() {
 	if (!game_choice.active)
 		return;
 
+#ifdef FREEDINK_HD_INTERFACE
+    // Only known base-campaign choices; preserve arbitrary D-Mod scripts.
+    if(hd_circle_pressed && hd_base_campaign() &&
+       game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
+       rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
+       !game_choice.buffer[0]) {
+        const char *name=rinfo[game_choice.script]->name;
+        int cancel=0;
+        if((!SDL_strcasecmp(name,"start-2") || !SDL_strcasecmp(name,"escape")) &&
+           game_choice.last==11 && !SDL_strcasecmp(game_choice.line[11],"Nevermind") &&
+           game_choice.line_return[11]==11) cancel=11;
+        else if(!SDL_strcasecmp(name,"escape") && game_choice.last==6 &&
+                !SDL_strcasecmp(game_choice.line[5],"Continue") &&
+                game_choice.line_return[5]==5) cancel=5;
+        if(cancel) {
+            hd_circle_pressed=false;
+            hd_cross_pressed=false;
+            sjoy.button[ACTION_ATTACK]=0;
+            int script=game_choice.script;
+            game_choice_stop();
+            *presult=game_choice.line_return[cancel];
+            SoundPlayEffect(17,22050,0,0,0);
+            run_script(script);
+            return;
+        }
+    }
+#endif
 	int talk_hold = game_choice.cur;
 #ifdef FREEDINK_PS5
     static Uint32 next = 0;
@@ -181,7 +214,18 @@ void game_choice_logic() {
 	if (game_choice.curf > 7) game_choice.curf = 1;
 
 	// Return to script on choice
-	if (sjoy.button[ACTION_ATTACK] || mouse1) {
+#ifdef FREEDINK_HD_INTERFACE
+    const bool confirm=hd_base_campaign()?hd_cross_pressed:bool(sjoy.button[ACTION_ATTACK]);
+#else
+    const bool confirm=sjoy.button[ACTION_ATTACK];
+#endif
+    if (confirm || mouse1) {
+#ifdef FREEDINK_HD_INTERFACE
+        if(hd_base_campaign()) {
+            hd_cross_pressed=false;
+            sjoy.button[ACTION_ATTACK]=0;
+        }
+#endif
 		mouse1 = /*false*/0;
 		game_choice_stop();
 		*presult = game_choice.line_return[game_choice.cur];

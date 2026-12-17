@@ -39,3 +39,22 @@ The separate notices archive includes upstream licenses and attribution records.
 The [release page](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) provides the installer checksums, notices, Qt and runtime source packages. The [rebuild guide](QT-REBUILD.md) explains how to replace Qt and build Setup. The notices preserve the upstream terms for each component. See the [Qt licensing guidance](https://www.qt.io/development/open-source-lgpl-obligations) and [PyQt terms](https://riverbankcomputing.com/software/pyqt/).
 
 Keep game data, generated applications, artwork, saves, WSL disks, logs and credentials private. The nine hardware checks apply to the frozen executable. A matching digest verifies that executable only.
+
+## RC3 release candidate verification
+
+RC3 adds storage-aware directory and FFPKG generation, bundled UFS2Tool,
+and official Microsoft .NET 10 runtime provisioning on demand. See
+[UFS2Tool notices](../setup_gui/vendor/ufs2tool/NOTICE.md) for dependency
+provenance and license texts. Windows uses the dedicated online WSL builder
+with ICU installed through Ubuntu APT; Linux requires host Python 3.14.
+
+Full HD builds from source, Linux AppImage candidate 3 and Windows online
+candidate 3 all generated the frozen executable SHA-256:
+
+`d81eb2fa1c35b4d22ad5495940d09f330c645d4e3f595f78d5033560cacd3b40`
+
+The Linux source and AppImage outputs matched in 168 of 169 files; only
+the UFS2 container differed. Container byte reproducibility is not claimed.
+All generated Linux directories had mode 0777. These are candidate results,
+not a claim of validation of every final installer or storage configuration.
+Game assets and personal artwork remain bring-your-own-assets inputs.

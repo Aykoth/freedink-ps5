@@ -9,8 +9,10 @@ import posixpath
 import uuid
 import tempfile
 import zipfile
+import hd_resources
 from assets import MAX_TOTAL, protected
 from asset_identity import NAME, encode, from_payload, from_zip
+from storage import DEFAULT, STORAGES, check_mount, verify_build
 
 APP = "homebrew/PPSA89215"
 APP_FILES = {"eboot.bin", "sce_module/libc.prx", "sce_sys/param.json",
@@ -22,7 +24,7 @@ def plan(output):
     for p in sorted(root.rglob("*")):
         if p.relative_to(root).parts[0] == ".verification":
             continue
-        if p.is_symlink():
+        if p.is_symlink() or p.is_junction():
             raise ValueError("Symlink in output: " + str(p))
         if not p.is_file():
             continue
@@ -32,10 +34,15 @@ def plan(output):
             raise ValueError("Protected or invalid path: " + rel)
         if rel.startswith(APP+"/") and rel[len(APP)+1:] in APP_FILES:
             result.append((p,rel,False))
+        elif rel == "PPSA89215.ffpkg":
+            result.append((p,rel,False))
         elif rel.startswith("freedink/"):
             name = rel[len("freedink/"):]
-            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf",NAME} or name.startswith(("timidity/","licenses/","dink/")):
+            if name in {"freedink-assets.zip","LiberationSans-Regular.ttf","ca-certificates.crt",NAME} or name.startswith(("timidity/","licenses/","dink/")):
                 result.append((p,rel,name.startswith("dink/")))
+            elif name.startswith("hd/"):
+                hd_resources.validate(p, name[3:])
+                result.append((p, rel, False))
             else:
                 raise ValueError("Unexpected resource: "+rel)
         else:
@@ -44,18 +51,39 @@ def plan(output):
         raise ValueError("Incomplete application")
     # Publish the identity before campaign files, so interrupted publishing is
     # bound to the same asset set. eboot.bin remains last.
+    if any(r == "PPSA89215.ffpkg" for _,r,_ in result):
+        result = [(p,r,k) for p,r,k in result if not r.startswith(APP+"/")]
+        return sorted(result, key=lambda x: (x[1] != "freedink/"+NAME, x[1] == "PPSA89215.ffpkg", x[1]))
     return sorted(result,key=lambda x: (x[1] != "freedink/"+NAME,
                                         x[1].startswith(APP+"/"), x[1] == APP+"/eboot.bin", x[1]))
 
-def ensure_dir(ftp,path):
-    current=""
-    for part in path.strip("/").split("/"):
+def ensure_dir(ftp,path,storage=DEFAULT):
+    if path == storage:
+        ftp.cwd(storage)
+        return
+    if not path.startswith(storage + "/"):
+        raise ValueError("Directory outside selected storage: " + path)
+    ftp.cwd(storage)
+    current=storage
+    for part in path[len(storage)+1:].split("/"):
+        parent=current
         current+="/"+part
-        try:
+        if storage != DEFAULT:
+            # Do not follow an alias from removable storage into /data or
+            # any other device. Check the exact spelling and file type.
+            entries=directory_entries(ftp,parent)
+            entry=entries.get(part.casefold())
+            if entry is None:
+                ftp.mkd(current)
+            elif entry != (part,"d"):
+                raise ValueError("Invalid external deployment directory: "+current)
             ftp.cwd(current)
-        except error_perm:
-            ftp.mkd(current)
-            ftp.cwd(current)
+        else:
+            try:
+                ftp.cwd(current)
+            except error_perm:
+                ftp.mkd(current)
+                ftp.cwd(current)
 
 def existing(ftp,path):
     # LIST parent rather than treating arbitrary SIZE failures as absence.
@@ -117,11 +145,14 @@ def guard_campaign(ftp, output, files, storage):
     campaign = [(p, r) for p,r,_ in files
                 if r.startswith("freedink/dink/") or r == "freedink/freedink-assets.zip"]
     marker = next((p for p,r,_ in files if r == manifest_rel), None)
-    if not campaign and marker is None:
+    has_hd = any(r.startswith("freedink/hd/") for _, r, _ in files)
+    if not campaign and marker is None and not has_hd:
         return
     if marker is None or not campaign:
         raise ValueError("Build has no campaign identity; rebuild it with the updated Setup")
     identity = from_payload(Path(output) / "freedink")
+    if has_hd:
+        hd_resources.require_hd(identity)
     payload = encode(identity)
     if marker.read_bytes() != payload:
         raise ValueError("Local campaign identity does not match the packaged assets; rebuild")
@@ -221,6 +252,8 @@ def matches(ftp, remote, local, reference=None):
     if reference is not None:
         received=io.BytesIO()
         ftp.retrbinary("RETR "+remote,received.write)
+        if hashlib.sha256(received.getvalue()).digest() == hashlib.sha256(local.read_bytes()).digest():
+            return True
         try:
             verify(received.getvalue(),reference.read_bytes())
         except (ValueError, IOError):
@@ -239,9 +272,8 @@ def publish(ftp, staged, token):
             ftp.rename(tmp,dest)
         print("Published "+dest,flush=True)
 
-def deploy(output,host,port=2121,storage="/data"):
-    if storage!="/data":
-        raise ValueError("External storage deployment is not validated yet")
+def deploy(output,host,port=2121,storage=DEFAULT):
+    verify_build(output, storage)
     files=plan(output)
     for local,rel,_ in files:
         if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
@@ -253,12 +285,14 @@ def deploy(output,host,port=2121,storage="/data"):
     with FTP() as ftp:
         ftp.connect(host,port,timeout=30)
         ftp.login()
-        ftp.cwd(storage)
+        check_mount(ftp, storage)
+        total = sum(local.stat().st_size for local, _, _ in files)
+        print(f"Storage capacity cannot be verified via FTP; ensure {total / (1024**2):.1f} MiB of free space for staged files on {storage}, plus extraction space.", flush=True)
         guard_campaign(ftp, output, files, storage)
         try:
             for local,rel,preserve in files:
                 dest=storage+"/"+rel
-                ensure_dir(ftp,posixpath.dirname(dest))
+                ensure_dir(ftp,posixpath.dirname(dest),storage)
                 if preserve and existing(ftp,dest):
                     print("Preserved "+rel,flush=True)
                     continue
@@ -298,5 +332,5 @@ if __name__=="__main__":
     p.add_argument("--output",required=True)
     p.add_argument("--host",required=True)
     p.add_argument("--port",type=int,default=2121)
-    p.add_argument("--storage",default="/data")
+    p.add_argument("--storage",choices=STORAGES,default=DEFAULT)
     deploy(**vars(p.parse_args()))

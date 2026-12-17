@@ -1,10 +1,12 @@
-"""FreeDink PS5 Setup — Linux prototype."""
+"""FreeDink PS5 Setup for Linux and Windows."""
 import sys
 import os
 from pathlib import Path
 from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QPixmap
 from assets import inspect
+import hd_resources
+from storage import STORAGES
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QPlainTextEdit,
     QProgressBar, QCheckBox, QMessageBox, QGroupBox, QSpinBox, QScrollArea, QComboBox)
@@ -12,7 +14,7 @@ from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
 class Setup(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("FreeDink PS5 Setup — PPSA89215")
+        self.setWindowTitle("FreeDink PS5 Setup — RC3 development · PPSA89215")
         self.resize(790, 900)
         self.setStyleSheet("""
             QWidget { background: #121826; color: #e8edf5; font-size: 14px; }
@@ -47,7 +49,8 @@ class Setup(QWidget):
         self.browse = []
         self.previews = {}
         for key, label, hint, helper in (
-            ("assets", "Game assets folder", "Select your Dink game directory", "Dink Smallwood HD recommended; classic / FreeDink data also supported."),
+            ("assets", "Game assets folder", "Select the HD installation or the dink folder",
+             "Select the installation for HD extras, or select dink for campaign files only."),
             ("icon", "Icon image", "Select image file", "Square image recommended · Used for icon0.png"),
             ("background", "Background image", "Select image file", "16:9 image recommended · Used for pic0.dds and pic1.dds"),
             ("output", "Output directory", "Select destination folder", "Location where the generated application will be saved.")):
@@ -63,6 +66,15 @@ class Setup(QWidget):
             group.setContentsMargins(0, 0, 0, 10)
             group.addLayout(row)
             group.addWidget(QLabel(helper))
+            if key == "assets":
+                self.hd_interface = QCheckBox("Enable HD interface and D-Mod features (recommended)")
+                self.hd_interface.setEnabled(False)
+                self.hd_status = QLabel("Optional files are staged for RC3. The in-game interface is unchanged.")
+                self.hd_status.setWordWrap(True)
+                group.addWidget(self.hd_interface)
+                group.addWidget(self.hd_status)
+                field.textChanged.connect(self.reset_hd)
+                field.editingFinished.connect(self.detect_hd)
             if key in ("icon", "background"):
                 preview = QLabel("No image selected")
                 preview.setFixedHeight(76)
@@ -90,7 +102,7 @@ class Setup(QWidget):
         intro.setWordWrap(True)
         ftp_form.addRow(intro)
         self.auto_ftp = QCheckBox("Automatically transfer to PS5 after building")
-        self.auto_ftp.setToolTip("Internal SSD deployment only; close the game before transferring.")
+        self.auto_ftp.setToolTip("Transfer to the selected storage target; close the game before transferring.")
         self.auto_ftp.setEnabled(True)
         self.ftp_host = QLineEdit()
         self.ftp_host.setPlaceholderText("192.0.2.10")
@@ -110,15 +122,19 @@ class Setup(QWidget):
         self.storage = QComboBox()
         self.storage.addItem("Internal SSD (/data)", "/data")
         self.storage.addItem("M.2 NVMe (/mnt/ext1)", "/mnt/ext1")
-        self.storage.addItem("USB (/mnt/usb0)", "/mnt/usb0")
-        self.storage.currentIndexChanged.connect(self.storage_changed)
+        for mount in STORAGES[2:]:
+            self.storage.addItem(f"USB {mount[-1]} ({mount})", mount)
         storage.addWidget(self.storage, 3)
         self.ftp_test = QPushButton("Connect to PS5")
         self.ftp_test.clicked.connect(self.test_ftp)
         storage.addWidget(self.ftp_test, 1)
         ftp_form.addRow(storage)
+        self.app_format = QComboBox()
+        self.app_format.addItem("Directory installation", "directory")
+        self.app_format.addItem("FFPKG installation", "ffpkg")
+        ftp_form.addRow("Application format", self.app_format)
         ftp_form.addRow(self.auto_ftp)
-        note = QLabel("Automatic transfer is available for Internal SSD only. Close FreeDink before deploying.")
+        note = QLabel("Build and transfer use the selected storage. Connect the device and close FreeDink before deploying. Existing saves are not migrated.")
         note.setWordWrap(True)
         ftp_form.addRow(note)
         self.pending_deployment = None
@@ -138,12 +154,6 @@ class Setup(QWidget):
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.error)
-    def storage_changed(self):
-        supported = self.storage.currentData() == "/data"
-        if not supported:
-            self.auto_ftp.setChecked(False)
-        self.auto_ftp.setEnabled(supported)
-
     def start_worker(self, args):
         if getattr(sys, 'frozen', False):
             self.process.start(sys.executable, ['--worker', Path(args[1]).stem, *args[2:]])
@@ -151,11 +161,11 @@ class Setup(QWidget):
             self.process.start(sys.executable, args)
 
     def deploy(self):
-        output, host, port = self.pending_deployment
+        output, host, port, storage = self.pending_deployment
         self.busy(True)
         self.progress.setRange(0, 0)
         self.task = "deploy"
-        self.start_worker(["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port)])
+        self.start_worker(["-u", str(Path(__file__).with_name("ftp_deploy.py")), "--output", output, "--host", host, "--port", str(port), "--storage", storage])
 
     def test_ftp(self):
         host = self.ftp_host.text().strip()
@@ -177,6 +187,36 @@ class Setup(QWidget):
                 path = str(Path(path) / "FreeDink-PS5-output")
         if path:
             field.setText(path)
+            if key == "assets":
+                self.detect_hd()
+
+    def reset_hd(self):
+        self.hd_interface.setChecked(False)
+        self.hd_interface.setEnabled(False)
+        self.hd_status.setText("Choose a full installation to check for HD interface files.")
+
+    def detect_hd(self):
+        selected = self.fields["assets"].text().strip()
+        if not selected:
+            self.reset_hd()
+            return
+        try:
+            campaign = hd_resources.campaign_path(selected)
+            found = hd_resources.discover(selected, campaign)
+        except (OSError, ValueError) as exc:
+            self.reset_hd()
+            self.hd_status.setText(f"HD detection unavailable. {exc}")
+            return
+        self.hd_interface.setEnabled(bool(found))
+        if found:
+            self.hd_interface.setChecked(True)
+            self.hd_status.setText(
+                f"Found {len(found)} of {len(hd_resources.FILES)} HD interface files. "
+                "HD interface and D-Mod features are available.")
+        else:
+            self.hd_interface.setChecked(False)
+            self.hd_status.setText("Campaign only. No supported HD interface files detected.")
+
     def preview(self, key):
         pix = QPixmap(self.fields[key].text())
         label = self.previews[key]
@@ -187,23 +227,33 @@ class Setup(QWidget):
             label.show()
             label.setPixmap(pix.scaled(220, 76, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     def busy(self, value):
-        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.ftp_test, *self.fields.values(), *self.browse]:
+        for widget in [self.start, self.compress, self.ftp_host, self.ftp_port, self.storage, self.app_format, self.ftp_test, *self.fields.values(), *self.browse]:
             widget.setEnabled(not value)
-        self.auto_ftp.setEnabled(not value and self.storage.currentData() == "/data")
+        self.auto_ftp.setEnabled(not value)
+        if value:
+            self.hd_interface.setEnabled(False)
+        else:
+            self.detect_hd()
     def run(self):
         if any(not f.text().strip() for f in self.fields.values()):
             QMessageBox.warning(self, "Missing path", "Select all required files and directories.")
             return
         try:
-            _, _, warnings = inspect(self.fields["assets"].text())
+            selected = self.fields["assets"].text()
+            campaign = hd_resources.campaign_path(selected)
+            _, _, warnings = inspect(campaign)
+            if self.hd_interface.isChecked() and not hd_resources.discover(selected, campaign):
+                raise ValueError("HD interface files are unavailable. Check the installation folder.")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Invalid game assets", str(exc))
             return
         if warnings and QMessageBox.question(self, "Missing sound data assets", "\n".join(warnings)+"\nBuild anyway?") != QMessageBox.StandardButton.Yes:
             return
-        args = ["-u", str(Path(__file__).with_name("workflow.py"))]
+        args = ["-u", str(Path(__file__).with_name("workflow.py")), "--storage", self.storage.currentData(), "--format", self.app_format.currentData()]
         for key, field in self.fields.items():
             args += ["--"+key, field.text()]
+        if self.hd_interface.isChecked():
+            args.append("--hd-interface")
         if not self.compress.isChecked():
             args.append("--uncompressed")
         if warnings:
@@ -228,7 +278,7 @@ class Setup(QWidget):
             return
         success = code == 0 and status == QProcess.ExitStatus.NormalExit
         if self.task == "build" and success and self.auto_ftp.isChecked():
-            self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value())
+            self.pending_deployment = (str(Path(self.fields["output"].text()).expanduser().resolve()), self.ftp_host.text().strip(), self.ftp_port.value(), self.storage.currentData())
             self.deploy()
             return
         if self.task == "deploy":

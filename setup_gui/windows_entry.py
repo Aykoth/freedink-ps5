@@ -5,11 +5,15 @@ import traceback
 import runpy
 from pathlib import Path
 import gui
+import ca_bundle
 import windows_worker
 import ftp_deploy
 import ftp_test
 
-if len(sys.argv)>2 and sys.argv[1]=="--worker":
+if len(sys.argv)>1 and sys.argv[1] in ("--prepare-ca","--refresh-ca","--verify-ca"):
+    ca_bundle.main(sys.argv[1:])
+    sys.exit(0)
+elif len(sys.argv)>2 and sys.argv[1]=="--worker":
     # Windowed bootloader has no Python stdio; QProcess supplies inherited pipes.
     for attr, handle_id in (("stdout", -11), ("stderr", -12)):
         if getattr(sys, attr) is None:

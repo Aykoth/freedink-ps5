@@ -185,12 +185,27 @@ void game_compute_speed() {
  * Fake SDL_GetTicks if the player is in high-speed mode.  Make sure
  * you call it once per frame.
  */
+#ifdef FREEDINK_PS5
+static bool gameplay_clock_paused = false;
+static Uint32 gameplay_pause_start = 0, gameplay_pause_total = 0;
+void game_pause_clock(bool paused) {
+  if (paused == gameplay_clock_paused) return;
+  Uint32 now = SDL_GetTicks();
+  if (paused) gameplay_pause_start = now;
+  else gameplay_pause_total += now - gameplay_pause_start;
+  gameplay_clock_paused = paused;
+}
+#endif
+
 Uint32 game_GetTicks()
 {
   static Uint32 last_sdl_ticks = 0;
   static Uint32 high_ticks = 0;
 
   Uint32 cur_sdl_ticks = SDL_GetTicks();
+#ifdef FREEDINK_PS5
+  cur_sdl_ticks = (gameplay_clock_paused ? gameplay_pause_start : cur_sdl_ticks) - gameplay_pause_total;
+#endif
   /* Work-around incorrect initial value */
   if (last_sdl_ticks == 0)
     last_sdl_ticks = cur_sdl_ticks - 1;

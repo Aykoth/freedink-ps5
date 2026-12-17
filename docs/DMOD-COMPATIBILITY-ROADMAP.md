@@ -14,13 +14,23 @@ FreeDink already provides load_tile, map_tile, load_map, preload_seq,
 sound_set_vol, comparison operators >=, <= and !=, and guards many invalid
 sprite arguments. These do not need wholesale reimplementation.
 
-The PS5 port hardcodes the main campaign save directory in both
-platform/ps5/engine/paths.cpp and platform/ps5/engine/savegame.cpp (including
-buffered reads and atomic temporary-file writes). Starting a D-Mod today
-could read or overwrite the campaign's saves. Do not expose D-Mod launching
-until all save operations use the same canonical, isolated save namespace.
-Preserve the existing base-game location and file format. Use a per-mod
-stable identifier and avoid path traversal or name collisions.
+The shared native save namespace is now implemented on RC3. All save
+reads, writes, slot existence/metadata checks and Continue lookup route
+through the same selected scope. The base campaign retains
+`/data/freedink/dink/saves` and the legacy file layout. Managed D-Mods at
+`/data/freedink/dmods/<id>` use `/data/freedink/dmod-saves/installed/<id>`
+for stable lowercase installation IDs. Other explicitly launched directories
+use a collision-free encoding of their canonical installation path under
+`dmod-saves/external`. Moving an external installation changes its save
+namespace; no automatic migration is attempted.
+
+The host tests prove namespace separation with two toy mods and the
+campaign, metadata access, atomic replacement, no read-side directory
+creation, path aliases and symlink/hardlink rejection. The base campaign
+passed PS5 regression testing at `f6c2a2d`; actual D-Mod launching and saves
+require subsequent hardware validation. Do not expose the D-Mod selector
+until that validation and import constraints are in place. Setup excludes
+the separate D-Mod save tree from payloads.
 
 The default DinkC version is 108, while the inspected HD reference reports
 114. Do not advertise version 114 wholesale: scripts may branch into
@@ -64,12 +74,17 @@ and add an explicitly versioned extension only if needed.
 
 ## Priority 2: isolated D-Mod support
 
-- Route every save read/write through the same per-campaign/per-mod path.
-  Test campaign and two toy mods with overlapping slot numbers; no
-  cross-load/overwrite, and legacy campaign saves continue to work.
+- Per-campaign/per-mod save routing implemented and host tested with
+  overlapping slots. Legacy campaign hardware regression passed; confirm
+  D-Mod namespaces on physical PS5 hardware before exposing D-Mod launching.
 - Add validated, bounded local .dmod import (archive traversal/symlink and
   extraction limits), independent install directories and a controller-
-  friendly in-game selector. No automatic content download initially.
+  friendly in-game selector. Local folder/archive import is host-tested.
+- Approved RC3 online support: browse the live Dink Network catalog, sort and
+  search by title/author, select a package, explicitly confirm downloading,
+  show progress/cancellation, validate and install into a private staged
+  directory, then list/manage installed mods and launch with isolated saves.
+  Keep existing installs and saves intact on failure; never bundle packages.
 - Define base-game fallback precedence per resource and per sequence.
   Do not combine frames from an incomplete custom sequence with unrelated
   base-game sprites.
@@ -87,7 +102,7 @@ and add an explicitly versioned extension only if needed.
   reads. Profile a script-heavy D-Mod before optimizing.
 - Add a repeatable compatibility matrix with permitted user-supplied
   D-Mods or synthetic reproductions of the reported issues.
-- Defer full engine-state save states, external online catalogs, broad
+- Defer full engine-state save states, broad
   rendering redesign and timing changes until base functionality is stable.
 
 RC2 still prioritizes the stable HD-first campaign release, missing heart,

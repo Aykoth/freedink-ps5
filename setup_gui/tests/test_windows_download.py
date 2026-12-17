@@ -57,7 +57,7 @@ class OnlineInstallerTests(unittest.TestCase):
         self.assertFalse(list(self.home.iterdir()))
 
     def test_cached_corruption_stops_before_import(self):
-        folder = self.home / "freedink-rc2-online"
+        folder = self.home / "freedink-rc3-online"
         folder.mkdir()
         (folder / worker.FILE).write_bytes(b"!" + self.payload[1:])
         self.checked.return_value = ""
@@ -75,7 +75,7 @@ class OnlineInstallerTests(unittest.TestCase):
 
     def test_refuse_occupied_directory(self):
         self.checked.return_value = ""
-        folder = self.home / "freedink-rc2-online/builder"
+        folder = self.home / "freedink-rc3-online/builder"
         folder.mkdir(parents=True)
         (folder / "existing").touch()
         with self.assertRaisesRegex(RuntimeError, "overwritten"):
@@ -89,6 +89,14 @@ class OnlineInstallerTests(unittest.TestCase):
         worker.ensure_builder(self.home)
         self.get.assert_not_called()
         self.stream.assert_not_called()
+
+    def test_legacy_builder_receives_icu(self):
+        self.checked.side_effect = [worker.DISTRO, worker.LEGACY_READY, "", ""]
+        with patch.object(worker, "set_marker") as marker:
+            worker.ensure_builder(self.home)
+            marker.assert_called_once_with(worker.READY)
+        self.assertIn("libicu78", self.stream.call_args.args)
+        self.get.assert_not_called()
 
     def test_incomplete_install_retries_without_reimport(self):
         self.checked.side_effect = [worker.DISTRO, worker.PENDING]

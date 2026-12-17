@@ -30,6 +30,7 @@
 
 #include "io_util.h"
 #include "paths.h"
+#include "ps5_save_paths.h"
 #include "log.h"
 
 #if defined _WIN32 || defined __WIN32__ || defined __CYGWIN__
@@ -225,10 +226,19 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
 #else
     lookup[2] = br_build_path(BUILD_DATA_DIR, "dink");
 #endif
+#if defined(FREEDINK_PS5)
+    if (refdir_opt && strcmp(refdir_opt,BUILD_DATA_DIR)!=0) {
+      log_error("Selected PS5 storage must be %s",BUILD_DATA_DIR);
+      free(lookup[1]); free(lookup[2]); return false;
+    }
+    // Do not look for another installation when the selected one is missing.
+    lookup[3] = lookup[4] = lookup[5] = lookup[6] = NULL;
+#else
     lookup[3] = "/usr/local/share/games/dink";
     lookup[4] = "/usr/local/share/dink";
     lookup[5] = "/usr/share/games/dink";
     lookup[6] = "/usr/share/dink";
+#endif
 
     for (; i < nb_dirs; i++)
       {
@@ -263,6 +273,10 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
       }
     else
       {
+#if defined(FREEDINK_PS5)
+        log_error("Cannot find campaign assets at selected storage %s", BUILD_DATA_DIR);
+        free(lookup[1]); free(lookup[2]);
+#else
         log_error("Error: cannot find reference directory (--refdir). I looked in:\n"
         // lookup[0] already treated above
         "- %s [current dir]\n"
@@ -274,6 +288,7 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
         "The reference directory contains among others the "
         "'dink/graphics/' and 'dink/tiles/' directories (as well as D-Mods)."
         , lookup[1], lookup[2], lookup[3], lookup[4], lookup[5], lookup[6]);
+#endif
         return false;
       }
 
@@ -324,6 +339,14 @@ bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
     /* Strip slashes */
     while (strlen(dmoddir) > 0 && dmoddir[strlen(dmoddir) - 1] == '/')
       dmoddir[strlen(dmoddir) - 1] = '\0';
+  }
+
+  // All native save operations must resolve to one namespace before
+  // starting the campaign. Never fall back to base saves for a D-Mod.
+  if (!ps5_save_scope.configure(BUILD_DATA_DIR,dmoddir)) {
+    log_error("Cannot establish isolated save namespace for %s",dmoddir);
+    free(refdir);
+    return false;
   }
 
   /** dmodname (e.g. "island") **/
@@ -455,20 +478,34 @@ FILE* paths_pkgdatafile_fopen(const char *file, const char *mode)
 
 FILE *paths_savegame_fopen(int num, const char *mode)
 {
-  char fullpath[128];
-  snprintf(fullpath, sizeof(fullpath), "/data/freedink/dink/saves/save%d.dat", num);
-  FILE *fp = fopen(fullpath, mode);
-  if (!fp && (strchr(mode, 'w') || strchr(mode, 'a'))) {
-    mkdir("/data/freedink/dink/saves", 0777);
-    fp = fopen(fullpath, mode);
-  }
-  if (fp || strchr(mode, 'w') || strchr(mode, 'a'))
-    log_error("PS5 save open %s mode=%s result=%s", fullpath, mode, fp ? "ok" : strerror(errno));
+  FILE *fp=ps5_save_scope.fopen_slot(num,mode);
+  if (fp || (mode && (strchr(mode,'w') || strchr(mode,'a'))))
+    log_error("PS5 save open %s/save%d.dat mode=%s result=%s",
+        ps5_save_scope.directory().c_str(),num,mode,fp?"ok":strerror(errno));
   return fp;
 }
 
+#ifdef FREEDINK_DMOD_SELECTOR
+#include "../online/dmod_store.h"
+// Called before game-specific resources or scripts have been loaded.
+bool paths_select_managed_dmod(const std::string &id) {
+  dmod::Installed mod;
+  if (id.empty()) {mod.path=BUILD_DATA_DIR "/dink";}
+  else if (!dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
+  Ps5SaveScope scope;
+  if (!scope.configure(BUILD_DATA_DIR,mod.path.c_str())) return false;
+  char *dir=strdup(mod.path.c_str()), *name=strdup(id.empty()?"dink":id.c_str());
+  if (!dir || !name) {free(dir);free(name);return false;}
+  free(dmoddir);free(dmodname);dmoddir=dir;dmodname=name;
+  ps5_save_scope=scope;
+  log_info("Selected D-Mod directory '%s'; save scope '%s'",dmoddir,scope.directory().c_str());
+  return true;
+}
+#endif
+
 void paths_quit(void)
 {
+  ps5_save_scope.clear();
   free(pkgdatadir);
   free(fallbackdir);
   free(dmoddir);

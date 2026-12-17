@@ -13,10 +13,19 @@
 #include "log.h"
 #include "game_engine.h"
 
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_pause.h"
+#include "IOGfxSurfaceSW.h"
+#endif
+
 void game_choice_renderer_render() {
 	if (!game_choice.active)
 		return;
 
+#ifdef FREEDINK_HD_INTERFACE
+    auto *surface = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
+    if (surface && (hd_pause_render(surface->image) || hd_load_render(surface->image))) return;
+#endif
 	int sx = 184;
 	int x_depth = 335;
 

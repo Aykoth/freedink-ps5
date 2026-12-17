@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from storage import DEFAULT, STORAGES, validate, verify_build
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,7 +21,8 @@ def preflight(sdk, reference, artwork):
         if not path.is_file() or not path.stat().st_size:
             raise RuntimeError(f"Missing required file: {path}")
 
-def build(sdk, reference, artwork, output, jobs, build_env=None, verification=None, heart_trace=False):
+def build(sdk, reference, artwork, output, jobs, build_env=None, verification=None, heart_trace=False, hd_interface=False, storage=DEFAULT):
+    validate(storage)
     sdk, reference, artwork, output = (Path(p).expanduser().resolve() for p in (sdk, reference, artwork, output))
     preflight(sdk, reference, artwork)
     if not 1 <= jobs <= 64:
@@ -35,7 +37,11 @@ def build(sdk, reference, artwork, output, jobs, build_env=None, verification=No
                    FREEDINK_BUILD_DIR=str(work / "build"), JOBS=str(jobs),
                    FREEDINK_ARTWORK=str(artwork), FREEDINK_EBOOT=str(work / "build/eboot.bin"),
                    FREEDINK_DIST_DIR=str(work / "dist"),
-                   FREEDINK_HEART_TRACE="ON" if heart_trace else "OFF")
+                   FREEDINK_HEART_TRACE="ON" if heart_trace else "OFF",
+                   FREEDINK_STORAGE=storage,
+                   FREEDINK_HD_INTERFACE="ON" if hd_interface else "OFF",
+                   FREEDINK_DMOD_SELECTOR="ON" if hd_interface else "OFF",
+                   FREEDINK_DMOD_ONLINE="ON" if hd_interface else "OFF")
         print("STAGE 1/3: Compile, convert and sign", flush=True)
         subprocess.run(["bash", str(ROOT / "packaging/ps5/build-native.sh")], env=env, check=True)
         print("STAGE 2/3: Validate and package", flush=True)
@@ -47,6 +53,8 @@ def build(sdk, reference, artwork, output, jobs, build_env=None, verification=No
             verification = Path(verification)
             verification.mkdir(parents=True, exist_ok=False)
             shutil.copyfile(work / "build/converted.elf", verification / "eboot.elf")
+            shutil.copyfile(work / "build/storage.txt", verification / "storage.txt")
+            verify_build(verification.parent, storage)
             shutil.copyfile(reference / "build/runtime-shim/libc-a.raw.elf", verification / "libc.elf")
         (work / "dist/PPSA89215").rename(destination)
     print(f"SUCCESS: {destination}", flush=True)
@@ -56,6 +64,7 @@ def main():
     for name in ("sdk", "reference", "artwork", "output"):
         p.add_argument("--"+name, required=True)
     p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--storage", choices=STORAGES, default=DEFAULT)
     p.add_argument("--heart-trace", action="store_true", help="Build with bounded PS5 heart rendering diagnostics")
     args = p.parse_args()
     build(**vars(args))

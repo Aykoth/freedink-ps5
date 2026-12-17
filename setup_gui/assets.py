@@ -6,6 +6,8 @@ import shutil
 import tempfile
 import zipfile
 
+import hd_resources
+
 MAX_FILE = 512 * 1024**2
 MAX_TOTAL = 4 * 1024**3
 MAX_ENTRIES = 20000
@@ -20,7 +22,7 @@ def protected(path):
     for i, n in enumerate(parts):
         if n == "save" and parts[:i+1] == ["graphics", "inter", "save"]:
             continue
-        if (n in {"save", "saves", "dmods", "debug.txt"}
+        if (n in {"save", "saves", "dmods", "dmod-saves", "debug.txt"}
                 or n.endswith(".asset-pack.tmp")
                 or (n.startswith("save") and n.endswith(".dat"))):
             return True
@@ -37,7 +39,7 @@ def inspect(root):
         dirs[:] = sorted(d for d in dirs
                          if not protected((Path(folder) / d).relative_to(root).as_posix()))
         for d in dirs:
-            if (Path(folder) / d).is_symlink():
+            if (Path(folder) / d).is_symlink() or (Path(folder) / d).is_junction():
                 raise ValueError(f"Symbolic link not supported: {d}")
         for name in sorted(names):
             p = Path(folder) / name
@@ -70,8 +72,9 @@ def inspect(root):
         warnings.append("Missing music assets (MIDI/OGG)")
     return files, total, warnings
 
-def package(root, output, compress=True, allow_missing_audio=False):
-    files, total, warnings = inspect(root)
+def package(root, output, compress=True, allow_missing_audio=False, hd_interface=False):
+    campaign = hd_resources.campaign_path(root)
+    files, total, warnings = inspect(campaign)
     if warnings and not allow_missing_audio:
         raise ValueError("; ".join(warnings) + ". Explicit confirmation required.")
     output = Path(output).expanduser().resolve()
@@ -82,6 +85,9 @@ def package(root, output, compress=True, allow_missing_audio=False):
     dest = output / ("freedink-assets.zip" if compress else "dink")
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(dest)
+    extra = output / "hd"
+    if hd_interface and (extra.exists() or extra.is_symlink()):
+        raise FileExistsError(extra)
     from asset_identity import NAME, encode, from_zip, from_directory
     manifest = output / NAME
     if manifest.exists() or manifest.is_symlink():
@@ -105,10 +111,15 @@ def package(root, output, compress=True, allow_missing_audio=False):
         if dest.exists() or dest.is_symlink():
             raise FileExistsError(dest)
         identity = from_zip(staged) if compress else from_directory(staged)
+        if hd_interface:
+            hd_resources.require_hd(identity)
+            hd_resources.stage(root, campaign, Path(tmp) / "hd")
         manifest_stage = Path(tmp) / NAME
         manifest_stage.write_bytes(encode(identity))
         staged.rename(dest)
         manifest_stage.rename(manifest)
+        if hd_interface:
+            (Path(tmp) / "hd").rename(extra)
     print("Detected assets: " + identity["edition"], flush=True)
     print(f"Packaged {len(files)} files, {total} original bytes: {dest}", flush=True)
     if compress:
@@ -121,5 +132,7 @@ if __name__ == "__main__":
     parser.add_argument("output")
     parser.add_argument("--uncompressed", action="store_true")
     parser.add_argument("--allow-missing-audio", action="store_true")
+    parser.add_argument("--hd-interface", action="store_true",
+                        help="Stage selected menu files from a full HD installation")
     args = parser.parse_args()
-    package(args.source, args.output, not args.uncompressed, args.allow_missing_audio)
+    package(args.source, args.output, not args.uncompressed, args.allow_missing_audio, args.hd_interface)

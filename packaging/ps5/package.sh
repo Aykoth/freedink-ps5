@@ -134,6 +134,7 @@ print("Metadata validation: PASSED")
 PY
 
 chmod -R u+rwX,go+rX "$TMP"
+find "$TMP" -type d -exec chmod 0777 {} +
 
 rm -rf "$APP"
 mv "$TMP" "$APP"
