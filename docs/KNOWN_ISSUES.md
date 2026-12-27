@@ -1,10 +1,13 @@
-# Known issues and troubleshooting
+# Known issues (0.9.0)
 
-- RC3: Quit requests exit status 0 but the console reports SIGSYS (12), with RIP in libkernel.sprx at module offset 0x3ac. Exact syscall and runtime cause remain unconfirmed. Deferred to the final RC3 pre-release task; verify clean termination without a crash dialog or save regression.
-- DinkC script-null warnings remain; no crash observed in RC1 regression.
-- Repeated large memory mappings remain an optimization opportunity.
-- Extended gameplay, D-Mods, keyboard and additional firmware are unverified.
-- If startup fails, check app folder, runtime checksum, asset directory layout and font.
-- If audio is absent, check original WAV/MIDI files and TiMidity config/patch paths.
-- If saves fail, check writable saves directory and free storage; preserve backups.
-- Fresh-host dependency reproduction remains to be tested. Folder packaging with existing locally supplied artwork passed on the prepared host.
+- Tested on one PS5 with firmware 13.60. A complete play-through of the campaign has not been confirmed.
+- The FFPKG form of 0.9.0 and USB drives have not been tried on a PS5 with this version. The folder form on internal storage and M.2 has.
+- 7 of 305 tested D-Mods do not install: 6 archives are damaged and 1 holds no complete D-Mod. D-Mods above 3 MB were not tested as a group.
+- D-Mods made for true color need Options > Colors > True color. Those with palette effects need Original.
+- Three small quest rewards ignore the experience cheat. Deaths that belong to the story happen even with invincibility.
+- No keyboard or text entry.
+- Dink Smallwood HD for Windows and for Linux differ; do not mix their files on one drive.
+- The Windows Setup is not signed, so Windows may warn about it. The Linux Setup needs Python 3.14.
+
+## When something goes wrong
+Report it on [GitHub](https://github.com/Aykoth/freedink-ps5/issues) with the version, firmware, game edition, D-Mod and steps. Useful files in `<drive>/freedink`: `startup.log`, `graphics.log`, `audio.log`, `debug.log`. Remove private details and do not attach game files.

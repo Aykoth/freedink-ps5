@@ -30,7 +30,7 @@ def build_ffpkg(title_dir, output, tool, dotnet=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.freedink-ffpkg-', dir=output.parent) as tmp:
         stage = Path(tmp) / 'app0'
-        for name in FILES:
+        for name in sorted(p.relative_to(title_dir).as_posix() for p in title_dir.rglob('*') if p.is_file()):
             dst = stage / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(title_dir / name, dst)

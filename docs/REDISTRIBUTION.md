@@ -1,4 +1,6 @@
 # RC2 installer distribution review
+> Record of RC2 and RC3 (up to 0.8.0). For 0.9.0 see the release page and `THIRD_PARTY_NOTICES.md`.
+
 
 The [RC2 release](https://github.com/Aykoth/freedink-ps5/releases/tag/v0.1.0-rc2) includes Windows and Linux Setup. The original tag is preserved. The [installer source](https://github.com/Aykoth/freedink-ps5/tree/3f5ebaf39e91be4b9d25806c0961f039a508bf39) includes the build scripts for these binaries.
 
@@ -30,7 +32,7 @@ The installer source tree is exported from `e4cb88b` with the example FTP addres
 | Bundle format | PyInstaller 6.22.3 | Type 2 runtime revision `fedfad5` |
 | Additional runtime components | OpenSSL 3.5.9, Mesa 11.2.2, LLVM 3.6.2 | ICU 73.2, libfuse 3.15.0, SquashFUSE 0.5.2 |
 
-The Windows build uses the system Visual C++ runtime and downloads Ubuntu Base at first use. No Ubuntu filesystem, MSVCP140 or VCRUNTIME140 binaries are in the online EXE. The AppImage packages selected Qt libraries and plugins from pinned wheels. It excludes pip installation paths, cached bytecode, PDF and multimedia modules. See the [Qt rebuild guide](QT-REBUILD.md) and the [Windows setup guide](../setup_gui/windows/README.md).
+The Windows build uses the system Visual C++ runtime and downloads Ubuntu Base at first use. No Ubuntu filesystem, MSVCP140 or VCRUNTIME140 binaries are in the online EXE. The AppImage packages selected Qt libraries and plugins from pinned wheels. It excludes pip installation paths, cached bytecode, PDF and multimedia modules. See the [Qt rebuild guide](QT-REBUILD.md) and the Windows setup guide in the RC2 source.
 
 The separate notices archive includes upstream licenses and attribution records. The Qt source archive contains both upstream Qt versions, both PyQt6 versions and SIP. The historical Ubuntu archive covers only the older bundled builder. Current online installs use APT and may have different versions.
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import bz2
 from dataclasses import dataclass
 import hashlib
 import os
@@ -54,6 +55,10 @@ def safe_parts(name: str, directory: bool = False) -> tuple[str, ...]:
         name = name.rstrip("/")
     if directory and name in ("", "."):
         return ()
+    # Old Windows tools add an empty folder entry named only "\\".
+    if directory and name.split("/")[-1] == "\\":
+        safe_parts(name[:-1].rstrip("/") or ".", True)
+        return ()
     if not name or len(name.encode("utf-8")) > MAX_PATH_BYTES or name.startswith("/"):
         raise ValueError(f"Invalid D-Mod path: {name!r}")
     parts = tuple(name.split("/"))
@@ -90,18 +95,63 @@ class Inventory:
             self.names[key] = (name, is_dir)
 
 
+class TarReader:
+    """A bzip2 tar stream, with the zeros that old D-Mod tools leave out after the last file.
+
+    They are added only after bzip2 has verified the whole stream. complete()
+    then tells whether only filler was missing, never a byte of the last file.
+    The PS5 installer (dmod_archive.cpp) follows the same rule.
+    """
+    def __init__(self, stream):
+        self.stream = stream
+        self.total = 0
+        self.padding = None
+
+    def read(self, size):
+        if self.padding is None:
+            try:
+                data = self.stream.read(size)
+            except OSError as exc:
+                raise ValueError("Damaged D-Mod archive") from exc
+            self.total += len(data)
+            if data or not size:
+                return data
+            self.padding = -self.total % 512
+        n = min(size, self.padding)
+        self.padding -= n
+        return bytes(n)
+
+    def complete(self, last_size):
+        rest = self.total % 512
+        return rest == 0 or (last_size % 512 != 0 and rest >= last_size % 512)
+
+
 def unpack(source: Path, destination: Path):
+    with source.open("rb") as f:
+        bzip2 = f.read(3) == b"BZh"
+    if not bzip2:
+        return unpack_tar(source, destination, None)
+    with bz2.open(source) as stream:
+        return unpack_tar(source, destination, TarReader(stream))
+
+
+def unpack_tar(source: Path, destination: Path, reader: TarReader | None):
     if source.stat().st_size > MAX_TOTAL:
         raise ValueError("D-Mod archive exceeds size limit")
     inv = Inventory()
     try:
         # DFArc .dmod files are tar+bzip2; streaming also accepts other
         # common tar compressions without unpacking header lists in memory.
-        with tarfile.open(source, mode="r|*") as archive:
+        opened = tarfile.open(fileobj=reader, mode="r|") if reader else tarfile.open(source, mode="r|*")
+        last_size = 0
+        with opened as archive:
             for member in archive:
                 if not (member.isdir() or member.isreg()) or member.issparse():
                     raise ValueError("Links, devices, sparse files and special archive entries are not allowed")
                 parts = safe_parts(member.name, member.isdir())
+                last_size = member.size
+                if not parts and not member.isdir():
+                    raise ValueError("Invalid D-Mod path")
                 inv.register(parts, member.isdir(), member.size)
                 if not parts:
                     continue
@@ -121,6 +171,11 @@ def unpack(source: Path, destination: Path):
                             raise ValueError("Truncated D-Mod archive entry")
                         out.write(data)
                         remaining -= len(data)
+        if reader:
+            while reader.read(1024 * 1024):  # to the end, so that bzip2 checks everything
+                pass
+            if not reader.complete(last_size):
+                raise ValueError("Truncated D-Mod archive")
     except (tarfile.TarError, EOFError) as exc:
         raise ValueError("Invalid or truncated D-Mod tar archive") from exc
 
@@ -282,7 +337,7 @@ def import_mod(source: Path, data_root: Path, install_id: str | None = None,
                     records.append(f"{digest}\t{size}\t{rel}")
                     total += size
                 header = [MAGIC, install_id, title, engine, str(len(records)), str(total)]
-                (staged / MARKER).write_text("\n".join(header + records) + "\n", encoding="utf-8")
+                (staged / MARKER).write_text("\n".join(header + records) + "\n", encoding="utf-8", newline="\n")
                 if target.exists() or linked(target):
                     raise FileExistsError(f"D-Mod already installed: {install_id}")
                 staged.rename(target)

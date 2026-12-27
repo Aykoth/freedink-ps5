@@ -122,6 +122,7 @@ static char* br_build_path (const char *dir, const char *file)
 }
 
 
+#ifndef FREEDINK_PSG_RUNTIME // test-only code; its fork() would need libkernel_sys.prx, which titles do not load
 /**
  * Allow using paths in test suite until we implement in-memory mocked
  * filesystem, using std::stream rather than hard-to-mock FILE*
@@ -176,6 +177,8 @@ void ts_paths_init() {
   FILE* in = paths_dmodfile_fopen("map.dat", "w");
   fclose(in);
 }
+
+#endif
 
 bool paths_init(char *argv0, char *refdir_opt, char *dmoddir_opt)
 {
@@ -490,7 +493,7 @@ FILE *paths_savegame_fopen(int num, const char *mode)
 // Called before game-specific resources or scripts have been loaded.
 bool paths_select_managed_dmod(const std::string &id) {
   dmod::Installed mod;
-  if (id.empty()) {mod.path=BUILD_DATA_DIR "/dink";}
+  if (id.empty()) {mod.path=FD_DATA_PATH("/dink");}
   else if (!dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
   Ps5SaveScope scope;
   if (!scope.configure(BUILD_DATA_DIR,mod.path.c_str())) return false;

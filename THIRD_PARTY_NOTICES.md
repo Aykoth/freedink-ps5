@@ -1,3 +1,11 @@
 # Third-party notices
 
-GNU FreeDink: see AUTHORS, COPYING, upstream README and per-file copyright notices (GPL). Reference native application tooling and clean-room runtime: https://github.com/kvaps/syobon-action-ps5.git, pinned revision in BUILDING.md; preserve GPL-3.0-or-later notices. Ghostknight FreeDink fixes: https://codeberg.org/crts/freedink, commits b9977fe0406e12eee15a9e2e94ba96b72ac656d3 and 7bc24ac96d429c05d853c669611289cd7351ea79. PS5 Payload SDK and linked SDL and codec libraries retain their own licenses. See the [RC2 installer inventory](docs/REDISTRIBUTION.md) and [third-party notices archive](https://github.com/Aykoth/freedink-ps5/releases/download/v0.1.0-rc2/FreeDink-PS5-RC2-Third-Party-Notices.zip). Upstream engine resources retain their existing notices; see share/README and share/README.fonts. Original game data, third-party artwork and MIDI patches are not added to this repository.
+GNU FreeDink: see AUTHORS, COPYING, the original README and the notices in each file (GPL-3.0-or-later).
+
+- **PS5 app**: every part, with its licence text, is listed in `assets/licences/NOTICES.md` inside the app (`packaging/app-assets/licences` in the source package).
+- **Setup programs**: Qt, PyQt6, SIP, Python and others. Their notices are in `FreeDink-PS5-v0.9.0-Third-Party-Notices.zip` on the release page.
+- **Fonts**: `share/README.fonts`. **FreePats** instruments: GPL with exception, text inside its package. **CA certificates**: MPL-2.0, `setup_gui/resources`.
+- Ghostknight FreeDink fixes: https://codeberg.org/crts/freedink, commits b9977fe0406e12eee15a9e2e94ba96b72ac656d3 and 7bc24ac96d429c05d853c669611289cd7351ea79.
+- Earlier versions used https://github.com/kvaps/syobon-action-ps5.git (GPL-3.0-or-later).
+
+Dink Smallwood game files are not included.

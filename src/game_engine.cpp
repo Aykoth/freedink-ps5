@@ -28,6 +28,7 @@
 #include <stdlib.h>  /* srand */
 #include <time.h>  /* time */
 #include <string.h>  /* memset */
+#include "cheats.h"
 #include "game_engine.h"
 #include "live_sprites_manager.h"
 #include "live_screen.h"
@@ -257,6 +258,7 @@ void add_exp_force(int num, int source_sprite)
 {
   if (num > 0)
     {
+      num = cheats().experience(num);
       //add experience
       *pexp += num;
 
@@ -350,13 +352,21 @@ void check_midi(void)
       /* Try to play a CD track (unsupported) - fall back to MIDI */
       {
 	sprintf(midi_filename, "%d.mid", g_dmod.map.music[*pplayer_map] - 1000);
-	PlayMidi(midi_filename);
+	#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+        PlayMapMidi(midi_filename, g_dmod.map.music[*pplayer_map] == 1016);
+#else
+        PlayMidi(midi_filename);
+#endif
       }
     else
       {
 	/* Just play the specified MIDI */
 	sprintf(midi_filename, "%d.mid", g_dmod.map.music[*pplayer_map]);
-	PlayMidi(midi_filename);
+	#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+        PlayMapMidi(midi_filename);
+#else
+        PlayMidi(midi_filename);
+#endif
       }
   }
 }
@@ -563,7 +573,11 @@ void game_place_sprites()
 		{
 		  //make looping sound
 		  log_debug("making sound with sprite %d..", sprite);
-		  SoundPlayEffect( spr[sprite].sound,22050, 0,sprite, 1);
+		#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+          sfx_set_sprite_ambient(sprite, spr[sprite].sound);
+#else
+          SoundPlayEffect( spr[sprite].sound,22050, 0,sprite, 1);
+#endif
 		}
 	      if (spr[sprite].brain == 3)
 		{

@@ -1,5 +1,4 @@
-"""Explicit PS5 storage selection shared by Setup, build and FTP workers."""
-from pathlib import Path
+"""PS5 storage targets. The order is the one in which the game looks for its files (data_root.cpp)."""
 
 STORAGES = ("/data", "/mnt/ext1", *(f"/mnt/usb{i}" for i in range(8)))
 DEFAULT = STORAGES[0]
@@ -11,32 +10,6 @@ def validate(storage):
 
 def data_root(storage):
     return validate(storage) + "/freedink"
-
-def verify_build(output, storage):
-    """Legacy unmarked internal builds remain usable; external builds do not."""
-    validate(storage)
-    verification = Path(output) / ".verification"
-    marker = verification / "storage.txt"
-    reference = verification / "eboot.elf"
-    if marker.is_symlink() or verification.is_symlink():
-        raise ValueError("Invalid build storage marker")
-    if not marker.exists():
-        if storage != DEFAULT:
-            raise ValueError("External storage requires a matching build; rebuild for " + storage)
-        if reference.is_file() and b"FreeDink data root: " in reference.read_bytes():
-            raise ValueError("Build storage marker missing; rebuild")
-        return
-    if not marker.is_file() or marker.read_text() != storage + "\n":
-        raise ValueError("Build storage does not match selected target; rebuild for " + storage)
-    if not reference.is_file() or reference.is_symlink():
-        raise ValueError("Missing executable storage verification reference")
-    expected = ("FreeDink data root: " + data_root(storage) + "\n").encode()
-    image = reference.read_bytes()
-    if expected not in image or any(
-        ("FreeDink data root: " + data_root(other) + "\n").encode() in image
-        for other in STORAGES if other != storage
-    ):
-        raise ValueError("Executable storage does not match selected target")
 
 def check_mount(ftp, storage):
     """Read-only checks. Never create /mnt or a missing device mountpoint."""

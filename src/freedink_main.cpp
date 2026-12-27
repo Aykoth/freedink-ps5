@@ -28,11 +28,28 @@
 #include "AppFreeDink.h"
 #include "SDL.h"
 
+#ifdef FREEDINK_PSG_RUNTIME
+extern "C" void freedink_native_exit(void);
+#endif
+
 /**
  * Bootstrap
  */
 int main(int argc, char* argv[])
 {
+#ifdef FREEDINK_PSG_RUNTIME
+	/* The PSG start-up code idles after main() (PSG-008), so request the
+	   native shutdown here, once the application has cleaned up. */
+	SDL_SetMainReady();
+	int status;
+	{
+		AppFreeDink freedink;
+		status = freedink.main(argc, argv);
+	}
+	freedink_native_exit();
+	return status;
+#else
 	AppFreeDink freedink;
 	return freedink.main(argc, argv);
+#endif
 }

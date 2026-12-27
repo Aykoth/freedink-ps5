@@ -41,6 +41,7 @@
 #include "gfx.h"
 #include "gfx_palette.h"
 #include "ImageLoader.h"
+#include "cheats.h"
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -550,6 +551,7 @@ void save_game(int num)
   mem_write(skipbuf, 32-4, 1, f);
 
   // writing the rest of play.var
+  cheats().before_save(*pgold);
   for (i = 1; i < MAX_VARS; i++)
     {
       mem_num(play.var[i].var, 4, f);
@@ -558,6 +560,7 @@ void save_game(int num)
       mem_putc(play.var[i].active, f);
       mem_write(skipbuf, 3, 1, f); // reproduce memory alignment
     }
+  cheats().after_save(*pgold);
 
   mem_putc(play.push_active, f);
   mem_write(skipbuf, 3, 1, f); // reproduce memory alignment

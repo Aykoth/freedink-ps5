@@ -3,10 +3,9 @@ import os
 import ctypes
 import traceback
 import runpy
-from pathlib import Path
 import gui
 import ca_bundle
-import windows_worker
+import workflow
 import ftp_deploy
 import ftp_test
 
@@ -25,15 +24,13 @@ elif len(sys.argv)>2 and sys.argv[1]=="--worker":
                 setattr(sys, attr, os.fdopen(fd, "w", encoding="utf-8", errors="replace", buffering=1))
     name=sys.argv[2]
     args=sys.argv[3:]
-    if name=="workflow":
+    if name in ("workflow","ftp_test","ftp_deploy"):
+        sys.argv=[name,*args]
         try:
-            windows_worker.build(args,Path(sys._MEIPASS),Path(sys.executable).parent)
+            runpy.run_module(name,run_name="__main__")
         except Exception:
             traceback.print_exc()
             sys.exit(1)
-    elif name in ("ftp_test","ftp_deploy"):
-        sys.argv=[name,*args]
-        runpy.run_module(name,run_name="__main__")
     else:
         raise SystemExit("Unknown worker")
 else:

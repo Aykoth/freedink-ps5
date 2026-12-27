@@ -34,7 +34,7 @@
 			   change! */
 
   extern void ciconvert (char *filename);
-  extern /*bool*/int exist(char *name);
+  extern /*bool*/int exist(const char *name);
   extern int is_directory(const char *name);
   extern char* pdirname(const char *filename);
 

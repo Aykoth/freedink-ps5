@@ -24,7 +24,10 @@ class CaBundleTests(unittest.TestCase):
             root = Path(tmp)
             outside = root / "outside"
             outside.write_bytes(b"private")
-            (root / ca.NAME).symlink_to(outside)
+            try:
+                (root / ca.NAME).symlink_to(outside)
+            except OSError:
+                self.skipTest("Windows allows links only to administrators")
             for refresh in (False, True):
                 with self.assertRaises(ValueError):
                     ca.prepare(root, refresh=refresh)

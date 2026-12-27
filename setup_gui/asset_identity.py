@@ -5,6 +5,7 @@ from pathlib import Path
 import zipfile
 
 NAME = "asset-manifest.json"
+STATE = "continue_state.dat"  # the PC game's "Continue"; Setup 0.8.0 packed it by mistake
 HD_TEXTBOX = "324c2035c19f416f7b6f82ce957961b5a43ce51828117a220009410a28fd0a04"
 
 def digest(stream):
@@ -54,6 +55,15 @@ def encode(identity):
     return (json.dumps(identity, sort_keys=True, separators=(",",":"),
                        ensure_ascii=False) + "\n").encode("utf-8")
 
+def same_campaign(received, payload):
+    """Compares a console's identity marker with ours, without the state file that 0.8.0 included."""
+    try:
+        identity = json.loads(received)
+        identity["files"] = {n: r for n, r in identity["files"].items() if n.casefold() != STATE}
+        return encode(identity) == payload
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
+
 def from_directory(root):
     from assets import inspect
     files, _, _ = inspect(root)
@@ -72,6 +82,8 @@ def from_zip(source):
             raise ValueError("Invalid campaign archive limits")
         def records():
             for info in infos:
+                if info.filename.casefold() == STATE:
+                    continue
                 with archive.open(info) as stream:
                     yield info.filename, info.file_size, digest(stream)
         return build(records())

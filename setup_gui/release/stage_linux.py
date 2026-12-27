@@ -6,7 +6,6 @@ import sys
 import zipfile
 
 WHEELS = {
-    "pillow-12.1.1": "a37691702ed687799de29a518d63d4682d9016932db66d4e90c345831b02fb4e",
     "pyqt6-6.10.2": "78e1b3d5763e4cbc84485aef600e0aba5e1932fd263b716f92cd1a40dfa5e924",
     "pyqt6_qt6-6.10.2": "19c10b5f0806e9f9bac2c9759bd5d7d19a78967f330fd60a2db409177fa76e49",
     "pyqt6_sip-13.13.1": "c3bbc6d119c581d3f90a5c3cfc97025e6ae2ccc5bfc87a2fa68fe3d72ec2e631",
@@ -34,11 +33,10 @@ def stage(wheels, dst):
             for name in z.namelist():
                 if name.endswith("/"):
                     continue
-                if (QT.fullmatch(name) or name.startswith(("PIL/", "pillow.libs/"))
-                        or re.fullmatch(r"[^/]+\.dist-info/(?:licenses/)?(?:LICENSE|METADATA|WHEEL)", name)):
+                if (QT.fullmatch(name) or re.fullmatch(r"[^/]+\.dist-info/(?:licenses/)?(?:LICENSE|METADATA|WHEEL)", name)):
                     z.extract(name, dst)
     for file in ("PyQt6/QtCore.abi3.so", "PyQt6/Qt6/lib/libQt6Core.so.6",
-                 "PyQt6/Qt6/plugins/platforms/libqxcb.so", "PIL/Image.py"):
+                 "PyQt6/Qt6/plugins/platforms/libqxcb.so"):
         if not (dst / file).is_file():
             raise ValueError("Missing " + file)
 

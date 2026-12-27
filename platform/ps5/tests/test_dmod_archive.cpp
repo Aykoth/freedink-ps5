@@ -3,6 +3,17 @@
 #include <cassert>
 #include <iostream>
 int main(int argc,char**argv) {
+    if(argc==4&&std::string(argv[1])=="--padding") {
+        std::atomic<bool> no{false};dmod::Installed installed;std::string why;
+        std::FILE *f=std::fopen(argv[3],"rb");assert(f);
+        if(!dmod::install_archive(f,argv[2],"Cut",no,installed,why)){std::cerr<<why<<"\n";return 1;}
+        std::fclose(f);
+        assert(installed.id=="cut"&&installed.files==6&&installed.bytes==705);
+        f=std::fopen((std::string(argv[2])+"/dmods/cut/last.bin").c_str(),"rb");assert(f);
+        for(int i=0;i<700;++i)assert(std::fgetc(f)=='L');
+        assert(std::fgetc(f)==EOF);std::fclose(f);
+        std::cout<<"Missing tar filler accepted\n";return 0;
+    }
     assert(argc>=4);
     std::atomic<bool> cancel{false};
     dmod::ArchivePlan plan;

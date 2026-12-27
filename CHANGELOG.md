@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.9.0
+
+- Presentation uses the accelerated OpenGL driver. The game picture itself is still drawn by the CPU; upload, scaling and presentation are accelerated.
+- The CPU renderer is gone. If OpenGL cannot start, the reason is in `graphics.log`.
+- MIDI music can use the original instruments (FluidSynth 2.4.8) from `/data/freedink/soundfont/dink.sf2`. Without that file, or with a damaged one, music plays as before. `audio.log` names the player (`midi_player=`).
+- Duck Island (map music 1016) plays the original `16.mid` instead of the different HD recording `16.ogg`. Everywhere else recordings still win over MIDI.
+- The MIDI instruments are made automatically on first start from the player's own Dink HD files. An existing `soundfont/dink.sf2` is never replaced.
+- Cheats, in Options and in the pause menu: Invincibility, Instant Magic, Infinite Gold, Experience 2x/5x/10x. Off at every start; saves keep the player's own gold.
+- Setup accepts the Flatpak edition of Dink HD, whose files are dated 1970.
+- New `/data/freedink/graphics.log`: requested and actual renderer, frame times, errors, heap use.
+- The first-run installer screen draws through the same renderer.
+- Sound effect fixes since 0.8.0.
+- Colors option: Original or True color.
+- D-Mods from older packing tools install (298 of 305 tested, 247 before).
+- One program finds the game files on internal storage, M.2 or USB; a screen explains what to do without them; first-time setup waits for Cross.
+- OpenSSL 3.5.10, curl 8.24.0, libarchive 3.8.12.
+- Setup delivers the ready-made app; WSL builder and downloads removed. It leaves out the PC game's "Continue" state.
+
 ## v0.1.0-RC1 (internal)
 
 Native PS5 startup, controller and software rendering; original asset layout; buffered saves; MIDI and sound effect fixes; Ghostknight argument and soundbank corrections; expandable memory pool and pool-first routing; clean CMake native build. Initial console regression passed. D-Mods and FFPKG/UFS2 remain planned.

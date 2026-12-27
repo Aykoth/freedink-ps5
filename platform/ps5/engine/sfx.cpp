@@ -69,8 +69,9 @@ static struct
   int owner;
   int survive;
   int cur_sound; /* Sound currently played in that channel */
-  int looping;
-  int finished;
+  bool ambient; /* managed by sp_sound/map placement, not generic playsound */
+  std::atomic<int> looping;
+  std::atomic<int> finished;
 } channelinfo[NUM_CHANNELS];
 
 
@@ -84,6 +85,8 @@ static struct
   int pos_end; /* upper bound (pre-calculated for efficiency&simplicity) */
   SDL_AudioCVT cvt;
   Uint32 cvt_buf_len;
+  Uint8 *loop_buf;
+  bool save_machine_wav;
 } registered_sounds[MAX_SOUNDS
 #ifdef FREEDINK_HD_INTERFACE
     + 3
@@ -98,6 +101,7 @@ static Uint16 hw_format;
 /* Fake buffer */
 static Uint8* fake_buf = NULL;
 static Uint32 fake_buf_len = 0;
+static Mix_Chunk *fake_chunk = NULL;
 
 static int SetVolume(int channel, int dx_volume);
 static int SetPan(int channel, int dx_panning);
@@ -145,6 +149,10 @@ struct callback_data
   int sound; /* sound index */
   int channel; /* channel index */
 };
+static Uint8 *playback_buffer(int sound, int channel)
+{
+  return channelinfo[channel].looping && registered_sounds[sound].loop_buf ? registered_sounds[sound].loop_buf : registered_sounds[sound].cvt.buf;
+}
 static void callback_samplerate_cleanup(int chan, void *udata)
 {
   free(udata);
@@ -167,7 +175,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
       if (hw_channels == 1)
 	{
 	  /* Unsigned 8bit mono */
-	  Uint8 *buf = (Uint8*) registered_sounds[data->sound].cvt.buf;
+	  Uint8 *buf = (Uint8*) playback_buffer(data->sound, data->channel);
 	  Uint8 *pstream = (Uint8*)stream;
 	  short silence = 128;
 	  int bytesPerFrame = 1;
@@ -183,7 +191,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 	      if (data->pos < pos_lastframe)
 		  v2 = *(pbuf++);
 	      else
-		  v2 = silence;
+		  v2 = channelinfo[data->channel].looping ? buf[0] : silence;
 	      
 	      /* Compute interpolation based on progress (subpos) between v1
 		 and v2 (measured between 0 and (1<<8)-1) */
@@ -199,14 +207,14 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		      channelinfo[data->channel].finished = 1;
 		      break;
 		    }
-		  data->pos = 0;
+		  data->pos %= pos_end;
 		}
 	    }
  	}
       else if (hw_channels == 2)
 	{
 	  /* Unsigned 8bit stereo */
-	  Uint8 *buf = (Uint8*) registered_sounds[data->sound].cvt.buf;
+	  Uint8 *buf = (Uint8*) playback_buffer(data->sound, data->channel);
 	  Uint8 *pstream = (Uint8*)stream;
 	  short silence = 128;
 	  int bytesPerFrame = 2;
@@ -227,7 +235,8 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		}
 	      else
 		{
-		  v2l = v2r = silence;
+		  v2l = channelinfo[data->channel].looping ? buf[0] : silence;
+		  v2r = channelinfo[data->channel].looping ? buf[1] : silence;
 		}
 	      
 	      /* Compute interpolation based on progress (subpos) between v1
@@ -246,7 +255,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		      channelinfo[data->channel].finished = 1;
 		      break;
 		    }
-		  data->pos = 0;
+		  data->pos %= pos_end;
 		}
 	    }
 	}
@@ -255,7 +264,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
       if (hw_channels == 1)
 	{
 	  /* Signed 16bit mono */
-	  Sint16 *buf = (Sint16*) registered_sounds[data->sound].cvt.buf;
+	  Sint16 *buf = (Sint16*) playback_buffer(data->sound, data->channel);
 	  Sint16 *pstream = (Sint16*)stream;
 	  short silence = 0;
 	  int bytesPerFrame = 2;
@@ -271,7 +280,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 	      if (data->pos < pos_lastframe)
 		  v2 = *(pbuf++);
 	      else
-		  v2 = silence;
+		  v2 = channelinfo[data->channel].looping ? buf[0] : silence;
 	      
 	      /* Compute interpolation based on progress (subpos) between v1
 		 and v2 (measured between 0 and (1<<8)-1) */
@@ -287,14 +296,14 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		      channelinfo[data->channel].finished = 1;
 		      break;
 		    }
-		  data->pos = 0;
+		  data->pos %= pos_end;
 		}
 	    }
 	}
       else if (hw_channels == 2)
 	{
 	  /* Signed 16bit stereo */
-	  Sint16 *buf = (Sint16*) registered_sounds[data->sound].cvt.buf;
+	  Sint16 *buf = (Sint16*) playback_buffer(data->sound, data->channel);
 	  Sint16 *pstream = (Sint16*)stream;
 	  short silence = 0;
 	  int bytesPerFrame = 4;
@@ -315,7 +324,8 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		}
 	      else
 		{
-		  v2l = v2r = silence;
+		  v2l = channelinfo[data->channel].looping ? buf[0] : silence;
+		  v2r = channelinfo[data->channel].looping ? buf[1] : silence;
 		}
 	      
 	      /* Compute interpolation based on progress (subpos) between v1
@@ -334,7 +344,7 @@ static void callback_samplerate(int chan, void *stream, int len, void *udata)
 		      channelinfo[data->channel].finished = 1;
 		      break;
 		    }
-		  data->pos = 0;
+		  data->pos %= pos_end;
 		}
 	    }
 	}
@@ -364,6 +374,31 @@ void sfx_cleanup_finished_channels()
  * current hardware (soundcard) format so that sound rate can be
  * altered with minimal overhead when playing the sound.
  */
+// Prepare only named save-machine assets, outside the audio callback.
+static void prepare_save_loop(int index)
+{
+  auto &sound = registered_sounds[index];
+  if (sound.cvt.dst_format != AUDIO_S16SYS || hw_channels < 1 || hw_channels > 2) return;
+  const int frames = sound.pos_end >> 8;
+  const int n = (int)round(sound.orig_spec.freq * .005);
+  if (n < 2 || frames < 2*n || sound.cvt.len_cvt < frames*hw_channels*2) return;
+  Uint8 *copy = (Uint8*)malloc(sound.cvt.len_cvt);
+  if (!copy) return;
+  memcpy(copy, sound.cvt.buf, sound.cvt.len_cvt);
+  Sint16 *pcm = (Sint16*)copy;
+  for (int c=0; c<hw_channels; ++c) {
+    double delta = (pcm[(frames-1)*hw_channels+c] - pcm[c]) / 2.0;
+    for (int i=0; i<n; ++i) {
+      double w = (1+cos(3.141592653589793*i/(n-1)))/2;
+      int a=i*hw_channels+c, b=(frames-1-i)*hw_channels+c;
+      long x=lround(pcm[a]+w*delta), y=lround(pcm[b]-w*delta);
+      pcm[a]=(Sint16)(x < -32768 ? -32768 : x > 32767 ? 32767 : x);
+      pcm[b]=(Sint16)(y < -32768 ? -32768 : y > 32767 ? 32767 : y);
+    }
+  }
+  sound.loop_buf=copy;
+}
+
 int CreateBufferFromWaveFile(char* filename, int index)
 {
   /* Open the wave file */
@@ -384,7 +419,7 @@ int CreateBufferFromWaveFile(char* filename, int index)
 
   SDL_RWops* rwops = SDL_RWFromFP(in, /*autoclose=*/SDL_TRUE);
   if(!rwops){audio_log("rw_failed index=%d error=%s",index,SDL_GetError()); fclose(in); return 0;}
-  int result=CreateBufferFromWaveFile_RW(rwops, 1, index); audio_log("load_result index=%d file=%s result=%d",index,filename,result); return result;
+  int result=CreateBufferFromWaveFile_RW(rwops, 1, index); audio_log("load_result index=%d file=%s result=%d",index,filename,result); if(result && SDL_strcasecmp(filename,"save.wav")==0) { registered_sounds[index].save_machine_wav = true; prepare_save_loop(index); } return result;
 }
 static int load_wave_internal(SDL_RWops* rwops, int rwfreesrc, int index);
 int CreateBufferFromWaveFile_RW(SDL_RWops* rwops, int rwfreesrc, int index)
@@ -497,7 +532,7 @@ int get_channel(int sound) {
   /* Check all channels to see if it is playing the sound */
   for (i = 0; i < NUM_CHANNELS; i++)
     {
-      if (channelinfo[i].cur_sound == sound)
+      if (channelinfo[i].cur_sound == sound && Mix_Playing(i))
         return i;
     }
   return -1;
@@ -654,6 +689,49 @@ int SoundPlayEffect(int sound, int min, int plus, int sound3d, /*bool*/int repea
   if(sound<0 || sound>=MAX_SOUNDS) return 0;
   return SoundPlayEffectChannel(sound, min, plus, sound3d, repeat, -1);
 }
+// The sprite's ambient property has one owned stream. Generic DinkC
+// playsound calls are independent and must not be coalesced.
+void sfx_set_sprite_ambient(int sprite, int sound)
+{
+  if (!sound_on || !SDL_WasInit(SDL_INIT_AUDIO) ||
+      !lsm_isValidSprite(sprite) || !spr[sprite].active)
+    return;
+  // FD-AUD-01: silence only the original campaign save-machine ambient.
+  // Keep the sprite property and all ordinary playsound calls unchanged.
+  const char *campaign = paths_getdmoddir();
+  if (sound == 34 && registered_sounds[sound].save_machine_wav &&
+      campaign && !strcmp(campaign, FD_DATA_PATH("/dink")) &&
+      (spr[sprite].seq == 449 || spr[sprite].pseq == 449)) {
+    audio_log("save_machine_ambient_suppressed sprite=%d", sprite);
+    sound = 0;
+  }
+  int keep = -1;
+  for (int i = 0; i < NUM_CHANNELS; ++i)
+    if (channelinfo[i].ambient && channelinfo[i].owner == sprite && Mix_Playing(i))
+      {
+        if (sound > 0 && channelinfo[i].cur_sound == sound && keep < 0)
+          keep = i;
+        else
+          Mix_HaltChannel(i);
+      }
+  if (sound > 0 && keep < 0)
+    {
+      int bank = SoundPlayEffect(sound, 22050, 0, sprite, 1);
+      if (bank > 0) channelinfo[bank - 1].ambient = true;
+    }
+}
+
+// A numeric sprite slot may be reused before update_sound runs. Release
+// all sounds owned by the retiring sprite while the identity is still valid.
+void sfx_stop_sprite(int sprite)
+{
+  if (!sound_on || !SDL_WasInit(SDL_INIT_AUDIO) || !lsm_isValidSprite(sprite))
+    return;
+  for (int i = 0; i < NUM_CHANNELS; ++i)
+    if (channelinfo[i].owner == sprite && Mix_Playing(i))
+      Mix_HaltChannel(i);
+}
+
 /**
  * SoundPlayEffect_Channel_ allows to specify an explicit audio
  * channel, which in turns allows the editor to only use one channel
@@ -699,13 +777,13 @@ static int SoundPlayEffectChannel(int sound, int min, int plus, int sound3d, /*b
        be generated in callback_samplerate(). That function will also
        take care of updating the channelinfo when it's finished (and
        should be cleaned from a non-callback function). */
-    Mix_Chunk *chunk = Mix_QuickLoad_RAW(fake_buf, fake_buf_len);
+    Mix_Chunk *chunk = fake_chunk;
     
     if(!chunk){audio_log("chunk_failed sound=%d error=%s",sound,Mix_GetError());return 0;}
     channel = Mix_PlayChannel(explicit_channel, chunk, -1);
     if (channel < 0)
       {
-        audio_log("play_failed sound=%d error=%s",sound,Mix_GetError()); Mix_FreeChunk(chunk);
+        audio_log("play_failed sound=%d error=%s",sound,Mix_GetError());
 	log_error("Mix_PlayChannel: Error playing sound %d - %s",
 		  sound, Mix_GetError());
 	return 0;
@@ -713,6 +791,7 @@ static int SoundPlayEffectChannel(int sound, int min, int plus, int sound3d, /*b
     Mix_Pause(channel);
     channelinfo[channel].finished = 0;
     channelinfo[channel].looping = repeat;
+    channelinfo[channel].ambient = false;
 
     struct callback_data *data = (struct callback_data*)calloc(1, sizeof(struct callback_data));
     if(!data){audio_log("callback_alloc_failed sound=%d channel=%d",sound,channel); Mix_HaltChannel(channel); return 0;}
@@ -724,10 +803,8 @@ static int SoundPlayEffectChannel(int sound, int min, int plus, int sound3d, /*b
     int effect=Mix_RegisterEffect(channel, callback_samplerate, callback_samplerate_cleanup, data);
     audio_log("effect_registration sound=%d channel=%d shift=%d result=%d error=%s",sound,channel,shift,effect,effect?"none":Mix_GetError());
     if(!effect){free(data);Mix_HaltChannel(channel);return 0;}
-    Mix_ChannelFinished(CleanupChannel);
-#ifdef FREEDINK_HD_INTERFACE
-  hd_audio_settings_load();
-#endif
+
+    channelinfo[channel].cur_sound = sound;
     Mix_Resume(channel);
     audio_log("play_started sound=%d channel=%d playing=%d",sound,channel,Mix_Playing(channel));
   }
@@ -849,6 +926,13 @@ void sfx_init()
     for (i = 0; i < total; i++)
       log_info("Audio chunk decoder: %s", Mix_GetChunkDecoder(i));
 
+    // Set the bundled instrument configuration before opening TiMidity.
+    if (!Mix_SetTimidityCfg(FD_DATA_PATH("/timidity/timidity.cfg")))
+      log_error("Audio MIDI configuration: %s", Mix_GetError());
+    const int requested_music = MIX_INIT_OGG | MIX_INIT_MID;
+    const int initialized_music = Mix_Init(requested_music);
+    if (!(initialized_music & MIX_INIT_MID))
+      log_error("Audio dynload: MIDI unavailable: %s", Mix_GetError());
     total = Mix_GetNumMusicDecoders();
     int ogg_available = 0;
     for (i = 0; i < total; i++) {
@@ -895,12 +979,17 @@ void sfx_init()
   fake_buf = (Uint8*)calloc(1, fake_buf_len);
   if(!fake_buf){audio_log("fake_buffer_failed bytes=%u",fake_buf_len); Mix_CloseAudio();Mix_Quit();return;}
 
+  fake_chunk = Mix_QuickLoad_RAW(fake_buf, fake_buf_len);
+  if (!fake_chunk) { free(fake_buf); fake_buf = NULL; Mix_CloseAudio(); Mix_Quit(); return; }
+
   /* No sound playing yet - initialize the lookup table: */
-  memset(channelinfo, 0, sizeof(channelinfo));
+
   int i;
   for (i = 0; i < NUM_CHANNELS; i++)
     {
+      channelinfo[i].owner = channelinfo[i].repeat = channelinfo[i].survive = 0;
       channelinfo[i].cur_sound = -1;
+      channelinfo[i].ambient = false;
       channelinfo[i].finished = 0;
       channelinfo[i].looping = 0;
     }
@@ -911,6 +1000,10 @@ void sfx_init()
   for (i = 0; i < int(sizeof(registered_sounds)/sizeof(registered_sounds[0])); i++)
     registered_sounds[i].cvt.buf = NULL;
 
+#ifdef FREEDINK_HD_INTERFACE
+  // Restore persisted volumes before any music or effects can start.
+  hd_audio_settings_load();
+#endif
   sound_on = 1;
 }
 
@@ -935,7 +1028,11 @@ void sfx_quit(void)
   for (; idxKill < int(sizeof(registered_sounds)/sizeof(registered_sounds[0])); idxKill++)
     FreeRegisteredSound(idxKill);
 
+  Mix_ChannelFinished(NULL);
+  if (fake_chunk) Mix_FreeChunk(fake_chunk);
+  fake_chunk = NULL;
   free(fake_buf);
+  fake_buf = NULL;
 
   Mix_Quit();
   Mix_CloseAudio();
@@ -965,40 +1062,35 @@ void sfx_log_meminfo()
  */
 static void FreeRegisteredSound(int sound)
 {
+  // Halt synchronously before releasing storage read by mixer effects.
+  for (int i = 0; i < NUM_CHANNELS; ++i)
+    if (channelinfo[i].cur_sound == sound)
+      Mix_HaltChannel(i);
   if (registered_sounds[sound].cvt.buf != NULL)
     /* cvt.buf was malloc'd by us before. It's used both as source and
        destination by 'SDL_ConvertAudio', so it's not realloc'd in the
        process, and we use 'free' (and not a SDL-specific func): */
     free(registered_sounds[sound].cvt.buf);
 
+  free(registered_sounds[sound].loop_buf);
   memset(&registered_sounds[sound], 0, sizeof (registered_sounds[sound]));
   /* Make sure it won't be reused: */
   registered_sounds[sound].cvt.buf = NULL;
 }
 
 /**
- * Free chunk once it's played (through Mix_ChannelFinished()
- * callback)
+ * Reset channel state after playback (no chunk destruction in callback).
  */
 static void CleanupChannel(int channel)
 {
-  /* SDL_mixer won't try to free the actual audio buffer (fake_buf) if
-     the Chunk was loaded via Mix_QuickLoad_RAW() - which is a good
-     thing since fake_buf is shared by all Chunks. We still need to
-     free the Chunk when it's done playing. */
-  Mix_Chunk *chunk = Mix_GetChunk(channel);
-  if (chunk == NULL)
-    {
-      log_fatal("Internal error: cannot free channel %d's chunk (where did it disappear?)", channel);
-      exit(1);
-    }
-  Mix_FreeChunk(chunk);
+  // Shared silent chunk is owned by the game thread until shutdown.
   channelinfo[channel].finished = 0;
   channelinfo[channel].looping = 0;
-  channelinfo[channel].cur_sound = -1;
+  // cur_sound is owned by the game thread; stale entries are harmless
+  // for halting, and are replaced on the next playback.
 
   /* Revert SetVolume and SetPan effects */
-  Mix_UnregisterAllEffects(channel);
+  // SDL_mixer removes effects after invoking the finished callback.
   Mix_Volume(channel, MIX_MAX_VOLUME);
 }
 

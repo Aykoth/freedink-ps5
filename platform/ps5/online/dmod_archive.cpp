@@ -47,6 +47,11 @@ bool path_parts(const char *raw,bool directory,std::vector<std::string>&parts) {
     while(begins(path,"./")) path.erase(0,2);
     if(directory) {
         while(!path.empty()&&path.back()=='/') path.pop_back();
+        // Some old packages carry an empty folder entry named just "\\", meaning the folder itself.
+        while(ends(path,"/\\")) {
+            path.erase(path.size()-2);
+            while(!path.empty()&&path.back()=='/') path.pop_back();
+        }
         if(path.empty()||path==".") return true;
     }
     if(path.empty()||path.front()=='/') return false;
@@ -92,10 +97,46 @@ struct Reader {
     Reader(){archive_trace("archive before read_new\n");a=archive_read_new();archive_trace("archive after read_new\n");}
     ~Reader(){if(a) archive_read_free(a);}
 };
+// Reads a bzip2 stream as a tar. About one in six catalog packages (made by old tools) stop right
+// after the last file's data, without the zeros that fill its 512-byte block, and libarchive refuses
+// them. Once the bzip2 stream has ended and verified, the missing zeros of that block are supplied
+// here; complete() then tells whether they replaced only filler and no file data.
+struct TarReader {
+    Reader packed,tar;
+    std::uint64_t total=0;
+    bool ended=false;
+    std::vector<char> block=std::vector<char>(32768); // not on the worker thread's stack
+    static la_ssize_t more(archive *a,void *self,const void **out) {
+        auto &r=*static_cast<TarReader*>(self);
+        *out=r.block.data();
+        if(r.ended) return 0;
+        const la_ssize_t n=archive_read_data(r.packed.a,r.block.data(),r.block.size());
+        if(n<0) {archive_set_error(a,EIO,"damaged bzip2 stream");return -1;}
+        if(n>0) {r.total+=static_cast<std::uint64_t>(n);return n;}
+        r.ended=true;
+        const std::size_t fill=static_cast<std::size_t>((512-r.total%512)%512);
+        std::fill_n(r.block.begin(),fill,'\0');
+        return static_cast<la_ssize_t>(fill);
+    }
+    bool open(std::FILE *source) {
+        archive_entry *entry=nullptr;
+        return packed.a&&tar.a&&std::fseek(source,0,SEEK_SET)==0&&
+            archive_read_support_filter_bzip2(packed.a)==ARCHIVE_OK&&
+            archive_read_support_format_raw(packed.a)==ARCHIVE_OK&&
+            archive_read_open_fd(packed.a,fileno(source),32768)==ARCHIVE_OK&&
+            archive_read_next_header(packed.a,&entry)==ARCHIVE_OK&&
+            archive_filter_code(packed.a,0)==ARCHIVE_FILTER_BZIP2&&
+            archive_read_support_format_tar(tar.a)==ARCHIVE_OK&&
+            archive_read_open(tar.a,this,nullptr,more,nullptr)==ARCHIVE_OK;
+    }
+    // last_size: size of the last file. Its final block is the one that was filled up.
+    bool complete(std::uint64_t last_size) const {
+        return total%512==0||(last_size%512!=0&&total%512>=last_size%512);
+    }
+};
 bool supported_format(archive *a) {
-    const int format=archive_format(a)&ARCHIVE_FORMAT_BASE_MASK;
-    const int filter=archive_filter_code(a,0);
-    return format==ARCHIVE_FORMAT_TAR&&filter==ARCHIVE_FILTER_BZIP2;
+    return (archive_format(a)&ARCHIVE_FORMAT_BASE_MASK)==ARCHIVE_FORMAT_TAR&&
+        archive_filter_code(a,0)==ARCHIVE_FILTER_NONE;
 }
 bool core(const std::map<std::string,Entry>&entries,const std::string&prefix) {
     auto nonempty=[&](const char *name) {
@@ -114,21 +155,17 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
     if(!source||cancelled.load()||std::fseek(source,0,SEEK_SET)!=0) {
         error="Archive unavailable or cancelled";return false;
     }
-    Reader reader;
-    auto *a=reader.a;
-    archive_trace("archive before filter\n");
-    bool ready=a&&archive_read_support_filter_bzip2(a)==ARCHIVE_OK;
-    archive_trace("archive before format\n");
-    ready=ready&&archive_read_support_format_tar(a)==ARCHIVE_OK;
+    TarReader reader;
+    auto *a=reader.tar.a;
     archive_trace("archive before open\n");
-    ready=ready&&archive_read_open_fd(a,fileno(source),32768)==ARCHIVE_OK;
+    const bool ready=reader.open(source);
     archive_trace("archive after open\n");
     if(!ready) {
         error="Cannot open D-Mod tar/bzip2 archive";return false;
     }
     std::map<std::string,Entry> entries;
     std::size_t count=0;
-    std::uint64_t total=0;
+    std::uint64_t total=0,last_size=0;
     archive_entry *entry=nullptr;
     int result;
     char buffer[32768];
@@ -153,6 +190,7 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
             error="D-Mod unpacked size limit exceeded";return false;
         }
         total+=static_cast<std::uint64_t>(size);
+        last_size=static_cast<std::uint64_t>(size);
         std::string name;
         for(std::size_t i=0;i<parts.size();++i) {
             if(i) name+='/';
@@ -184,7 +222,7 @@ bool inspect_archive(std::FILE *source,const std::atomic<bool>&cancelled,
             error="Truncated or corrupted D-Mod archive";return false;
         }
     }
-    if(result!=ARCHIVE_EOF||count==0||archive_read_close(a)!=ARCHIVE_OK) {
+    if(result!=ARCHIVE_EOF||count==0||!reader.complete(last_size)||archive_read_close(a)!=ARCHIVE_OK) {
         error="Truncated or invalid D-Mod archive";return false;
     }
     std::vector<std::string> roots;
@@ -313,10 +351,8 @@ static bool install_direct(std::FILE*source,const std::string&data_root,const st
     std::map<std::string,ArchiveFile> expected;
     for(const auto&f:plan.files)expected.emplace(f.path,f);
     std::map<std::string,std::string> records; // lower-case sort, same as Setup ASCII paths
-    Reader reader;auto*a=reader.a;
-    if(!a||std::fseek(source,0,SEEK_SET)!=0||
-       archive_read_support_filter_bzip2(a)!=ARCHIVE_OK||archive_read_support_format_tar(a)!=ARCHIVE_OK||
-       archive_read_open_fd(a,fileno(source),32768)!=ARCHIVE_OK){error="Cannot reopen verified archive";return false;}
+    TarReader reader;auto*a=reader.tar.a;
+    if(!reader.open(source)){error="Cannot reopen verified archive";return false;}
     const std::string prefix=plan.wrapper.empty()?"":plan.wrapper+"/";
     archive_entry*entry=nullptr;int result;std::size_t count=0;
     char buffer[32768];

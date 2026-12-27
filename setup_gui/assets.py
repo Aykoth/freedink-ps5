@@ -22,7 +22,7 @@ def protected(path):
     for i, n in enumerate(parts):
         if n == "save" and parts[:i+1] == ["graphics", "inter", "save"]:
             continue
-        if (n in {"save", "saves", "dmods", "dmod-saves", "debug.txt"}
+        if (n in {"save", "saves", "dmods", "dmod-saves", "debug.txt", "continue_state.dat"}
                 or n.endswith(".asset-pack.tmp")
                 or (n.startswith("save") and n.endswith(".dat"))):
             return True
@@ -40,12 +40,14 @@ def inspect(root):
                          if not protected((Path(folder) / d).relative_to(root).as_posix()))
         for d in dirs:
             if (Path(folder) / d).is_symlink() or (Path(folder) / d).is_junction():
-                raise ValueError(f"Symbolic link not supported: {d}")
+                raise ValueError("This folder only links to the game files. Choose the folder where Dink Smallwood HD itself is installed.")
         for name in sorted(names):
             p = Path(folder) / name
             rel = p.relative_to(root).as_posix()
             if protected(rel):
                 continue
+            if p.is_symlink():
+                raise ValueError("This folder only links to the game files. Choose the folder where Dink Smallwood HD itself is installed.")
             if (len(rel.encode("utf-8")) > 512 or any(c in rel for c in "\\:")
                     or any(ord(c) < 32 for c in rel) or p.is_symlink()
                     or not p.is_file()):
@@ -95,7 +97,8 @@ def package(root, output, compress=True, allow_missing_audio=False, hd_interface
     with tempfile.TemporaryDirectory(prefix=".assets-", dir=output) as tmp:
         staged = Path(tmp) / dest.name
         if compress:
-            with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            # Flatpak installations date every file 1970, before ZIP begins.
+            with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as z:
                 for p, rel in files:
                     z.write(p, rel)
             with zipfile.ZipFile(staged) as z:

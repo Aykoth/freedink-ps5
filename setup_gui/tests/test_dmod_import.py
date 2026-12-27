@@ -1,4 +1,5 @@
 """Local D-Mod import tests using generated assets only."""
+import bz2
 import io
 from pathlib import Path
 import sys
@@ -80,6 +81,33 @@ class ImportTests(unittest.TestCase):
                     dm.import_mod(self.package({**CORE, name: value}, prefix=""), self.data)
                 self.assertEqual(dm.discover(self.data), [])
                 self.assertFalse((self.root / "escape").exists())
+
+    def test_old_archives_without_filler(self):
+        """Old tools stop right after the last file's data; anything shorter is refused."""
+        entries = {**CORE, "zlast.txt": b"z" * 700}
+        raw = bz2.decompress(self.package(entries).read_bytes())
+        end = raw.index(b"z" * 700) + 700
+        p = self.root / "old.dmod"
+        for cut, good in ((end, True), (end + 5, True), (end - 1, False), (end - 188, False), (end - 700, False)):
+            with self.subTest(cut=cut - end):
+                p.write_bytes(bz2.compress(raw[:cut]))
+                if good:
+                    info = dm.import_mod(p, self.data, f"old-{cut}")
+                    self.assertEqual((info.path / "zlast.txt").read_bytes(), b"z" * 700)
+                else:
+                    with self.assertRaises(ValueError):
+                        dm.import_mod(p, self.data, "short")
+        whole = bz2.compress(raw)
+        for damaged in (whole[:-1], whole[:-20], whole[:-6] + b"abcdef"):
+            p.write_bytes(damaged)
+            with self.assertRaises(ValueError):
+                dm.import_mod(p, self.data, "damaged")
+
+    def test_backslash_folder_entry(self):
+        info = dm.import_mod(self.package({**CORE, "story/\\": (tarfile.DIRTYPE,)}), self.data, "slash")
+        self.assertEqual(info.files, 6)
+        with self.assertRaises(ValueError):
+            dm.import_mod(self.package({**CORE, "../\\": (tarfile.DIRTYPE,)}), self.data, "escape")
 
     def test_limits_and_partial(self):
         for limit in ("MAX_ENTRIES", "MAX_FILE", "MAX_TOTAL"):

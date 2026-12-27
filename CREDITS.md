@@ -12,7 +12,7 @@ See the preserved [AUTHORS](AUTHORS) file for the full upstream attribution and 
 ## PlayStation 5 port
 
 - Aykoth — maintainer, project direction and real-hardware testing.
-- ChatGPT (OpenAI) — AI-assisted engineering, debugging, tooling and documentation under human direction.
+- ChatGPT (OpenAI) and Claude (Anthropic) — AI-assisted engineering, debugging, tooling and documentation under human direction.
 - [Syobon Action PS5](https://github.com/kvaps/syobon-action-ps5) contributors — reference native application tooling and runtime.
 - [Ghostknight FreeDink](https://codeberg.org/crts/freedink) contributors — relevant engine fixes.
 - PS5 Payload SDK, PacBrew, SDL and other dependency contributors — see [third-party notices](THIRD_PARTY_NOTICES.md).

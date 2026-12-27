@@ -28,6 +28,9 @@ extern /*bool*/int midi_active;
 
 extern int something_playing(void);
 extern int PlayMidi(char *sFileName);
+#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+extern void PlayMapMidi(char *sFileName, bool prefer_original = false);
+#endif
 extern int PauseMidi();
 extern int ResumeMidi();
 extern int StopMidi();

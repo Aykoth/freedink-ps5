@@ -33,6 +33,9 @@ extern "C" void fd_checkpoint(const char *);
 #include <xalloc.h>
 
 #include <locale.h>
+#ifdef FREEDINK_PSG_RUNTIME
+#include "../runtime/music_bank.h"
+#endif
 #include "gettext.h"
 #define _(String) gettext (String)
 
@@ -60,7 +63,13 @@ bool ps5_request_campaign(const std::string &id) {
     if (!id.empty() && !dmod::read_installed(BUILD_DATA_DIR,id,mod)) return false;
     campaign_id=id;campaign_pending=true;return true;
 }
+// Loads the current campaign again, for settings its graphics depend on.
+void ps5_reload_campaign() {campaign_pending=true;}
 extern bool paths_select_managed_dmod(const std::string &);
+extern bool gfx_set_truecolor(bool on);
+#endif
+#ifdef FREEDINK_HD_INTERFACE
+#include "hd_settings.h"
 #endif
 
 #ifdef __ANDROID__
@@ -342,6 +351,9 @@ bool App::check_arg(int argc, char *argv[]) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,PACKAGE_STRING,log_getLastLog(),NULL);
         return false;
     }
+#ifdef FREEDINK_PSG_RUNTIME
+	music_bank_prepare(); // first start only: builds the MIDI instruments from the player's HD files
+#endif
 	fd_checkpoint("before paths_init\n");
 	
 	if (!paths_init(argv[0], refdir_opt, dmoddir_opt)) {
@@ -428,6 +440,11 @@ int App::main(int argc, char *argv[]) {
   //atexit(app_quit);
 
   /* GFX */
+#ifdef FREEDINK_HD_INTERFACE
+  hd_video_settings_load();
+  if (truecolor) hd_video_settings_set(true); // --truecolor
+  truecolor = hd_truecolor_wanted();
+#endif
   fd_checkpoint("before gfx_init\n");
   if (gfx_init(dinkgl, windowed, splash_path) < 0) {
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, PACKAGE_STRING,
@@ -495,6 +512,9 @@ void App::loop() {
             if(!paths_select_managed_dmod(campaign_id)) {
                 log_error("Campaign selection failed; reloading current campaign");
             }
+#ifdef FREEDINK_HD_INTERFACE
+            if(!gfx_set_truecolor(hd_truecolor_wanted())) log_error("Could not change the color mode");
+#endif
             g_dmod.load(paths_getdmoddir());sfx_init();
             load_campaign_data(opt_version,dinkini_playmidi);init();
             fd_checkpoint("dmod: transition initialized\n");

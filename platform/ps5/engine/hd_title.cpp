@@ -14,6 +14,7 @@
 #include "SDL_mixer.h"
 #include "hd_settings.h"
 #include "hd_controller.h"
+#include "cheats.h"
 #ifdef FREEDINK_DMOD_SELECTOR
 #include "../online/dmod_store.h"
 #ifdef FREEDINK_DMOD_ONLINE
@@ -154,6 +155,8 @@ static void management_start() {
     if(!management_worker){management_error="Cannot start uninstall";management_selection.reset();}
 }
 extern bool ps5_request_campaign(const std::string &);
+extern void ps5_reload_campaign();
+extern int truecolor;
 #endif
 
 void hd_title_click();
@@ -168,7 +171,8 @@ SDL_Surface *frame=nullptr;
 SDL_Surface *fire_frames[4]={};
 int selected=0;
 int continue_slot=0;
-bool about_open=false, options_open=false, controller_open=false;
+bool about_open=false, options_open=false, controller_open=false, cheats_open=false;
+int cheat_row=0;
 int option_row=0, controller_row=0;
 bool controller_saved=true;
 HdGamepadCapture controller_capture;
@@ -373,7 +377,7 @@ bool hd_title_input(int cursor) {
     int actions[3];
     if(cursor!=1) return false;
     if(!title_bindings(actions) || !prepare()) {
-        entered=false;dmods_open=false;about_open=false;options_open=false;controller_open=false;
+        entered=false;dmods_open=false;about_open=false;options_open=false;controller_open=false;cheats_open=false;
         controller_capture.cancel();
         volume_direction=0;return false;
     }
@@ -506,6 +510,20 @@ bool hd_title_input(int cursor) {
         consume_menu_edges();
         return true;
     }
+    if(cheats_open) {
+        if(sjoy.upd || sjoy.downd) {
+            cheat_row=(cheat_row+(sjoy.downd?1:Cheats::rows))%(Cheats::rows+1);
+            hd_title_click();
+        }
+        if(menu_back() || (cheat_row==Cheats::rows && hd_cross_pressed)) {
+            cheats_open=false;option_row=4;hd_title_click();
+        } else if(cheat_row<Cheats::rows && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
+            cheats().change(cheat_row,sjoy.leftd?-1:1,*pgold);
+            hd_title_click();
+        }
+        consume_menu_edges();
+        return true;
+    }
     if(controller_open) {
         if(controller_capture.active()) {
             const auto result=controller_capture.update(hd_physical_held,hd_physical_pressed,
@@ -525,7 +543,7 @@ bool hd_title_input(int cursor) {
             hd_title_click();
         }
         if(menu_back() || (controller_row==7 && hd_cross_pressed)) {
-            controller_open=false;option_row=2;hd_title_click();
+            controller_open=false;option_row=3;hd_title_click();
         } else if(controller_row<HD_CONTROLLER_ROWS && hd_cross_pressed) {
             controller_capture.begin(controller_row);
             controller_rejected=false;
@@ -539,7 +557,7 @@ bool hd_title_input(int cursor) {
     }
     if(options_open) {
         if(sjoy.upd || sjoy.downd) {
-            option_row=(option_row+(sjoy.downd?1:3))%4;
+            option_row=(option_row+(sjoy.downd?1:5))%6;
             volume_direction=0;
             hd_title_click();
         }
@@ -565,9 +583,14 @@ bool hd_title_input(int cursor) {
                 hd_title_click();
             }
         }
-        if(menu_back() || (option_row==3 && hd_cross_pressed)) {
+        if(menu_back() || (option_row==5 && hd_cross_pressed)) {
             options_open=false; volume_direction=0; hd_title_click();
-        } else if(option_row==2 && hd_cross_pressed) {
+            if(hd_truecolor_wanted()!=(truecolor!=0)) {ps5_reload_campaign();entered=false;}
+        } else if(option_row==2 && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
+            settings_saved=hd_video_settings_set(!hd_truecolor_wanted());hd_title_click();
+        } else if(option_row==4 && hd_cross_pressed) {
+            cheats_open=true;cheat_row=0;volume_direction=0;hd_title_click();
+        } else if(option_row==3 && hd_cross_pressed) {
             controller_open=true;controller_row=0;controller_saved=true;
             controller_capture.cancel();controller_rejected=false;
             volume_direction=0;hd_title_click();
@@ -794,10 +817,11 @@ bool hd_title_render(SDL_Surface *target) {
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
-        const char *lines[]={"About GNU FreeDink","Dink Smallwood - Seth A. Robinson / RTsoft",
+        const char *lines[]={"About GNU FreeDink 0.9.0","Dink Smallwood - Seth A. Robinson / RTsoft",
             "GNU FreeDink - Sylvain Beucler and contributors",
-            "Native PS5 port - Aykoth","RC3 development build","GNU GPL v3 or later (engine)",
-            "Game assets supplied by the player","github.com/Aykoth/freedink-ps5"};
+            "Native PS5 port - Aykoth","PS5 graphics - ps5-opengl by BlackBearReloaded, Mesa",
+            "Free software, GNU GPL v3 or later. No warranty.",
+            "Game assets supplied by the player","Source: github.com/Aykoth/freedink-ps5"};
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         for(int i=0;i<8;++i) {
             int w=about_font.text(lines[i]);
@@ -808,7 +832,19 @@ bool hd_title_render(SDL_Surface *target) {
         about_font.text(hint,frame,(640-w)/2,355);
 
     }
-    if(controller_open && about_panel) {
+    if(cheats_open && about_panel) {
+        SDL_Rect panel={35,58,570,365};
+        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
+        int w=about_font.text("Cheats");
+        about_font.text("Cheats",frame,(640-w)/2,92);
+        for(int i=0;i<Cheats::rows;++i)
+            draw_setting_row(126+i*48,44,cheat_row==i,Cheats::label(i),cheats().value(i));
+        draw_back(cheat_row==Cheats::rows,323,44);
+        const char *hint="Off again when the game is closed";
+        w=about_font.text(hint);
+        about_font.text(hint,frame,(640-w)/2,375);
+    } else if(controller_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         SDL_BlitSurface(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
@@ -849,14 +885,16 @@ bool hd_title_render(SDL_Surface *target) {
             char label[80];
             SDL_snprintf(label,sizeof(label),"%s     < %d%% >",i==0?"Music volume":"Sound effects",
                 (i==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
-            draw_setting_row(126+i*51,46,option_row==i,label);
+            draw_setting_row(121+i*41,37,option_row==i,label);
         }
-        draw_setting_row(228,46,option_row==2,"Gamepad options");
-        draw_back(option_row==3,323,44);
+        draw_setting_row(203,37,option_row==2,hd_truecolor_wanted()?"Colors     < True color >":"Colors     < Original >");
+        draw_setting_row(244,37,option_row==3,"Gamepad options");
+        draw_setting_row(285,37,option_row==4,"Cheats");
+        draw_back(option_row==5,328,40);
         const char *status=settings_saved?
-            (option_row<2?"Left / Right to adjust":""): "Could not save settings";
+            (option_row<2?"Left / Right to adjust":option_row==2?"True color suits newer D-Mods":""): "Could not save settings";
         w=about_font.text(status);
-        about_font.text(status,frame,(640-w)/2,290);
+        about_font.text(status,frame,(640-w)/2,375);
     }
     SDL_SetSurfaceBlendMode(frame,SDL_BLENDMODE_NONE);
     return SDL_BlitSurface(frame,nullptr,target,nullptr)==0;

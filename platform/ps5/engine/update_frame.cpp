@@ -59,6 +59,7 @@
 #include "game_choice_renderer.h"
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_title.h"
+#include "hd_pause.h"
 #include "hd_controller.h"
 #include "ps5_menu_pointer.h"
 #include "brain.h"
@@ -297,12 +298,13 @@ void updateFrame() {
         hd_pause_set(true);
         abort_this_flip = 0;
         if (pause_scene && pause_target) SDL_BlitSurface(pause_scene, nullptr, pause_target->image, nullptr);
-        game_choice_logic();
+        if (!hd_pause_audio_input(pause_target ? pause_target->image : nullptr, SDL_GetTicks()))
+            game_choice_logic();
         if (hd_pause_choice()) game_choice_renderer_render();
-        else { hd_pause_set(false); SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+        else { hd_pause_audio_reset(); hd_pause_set(false); SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
         return;
     }
-    if (hd_game_paused) hd_pause_set(false);
+    if (hd_game_paused) { hd_pause_audio_reset(); hd_pause_set(false); }
     if (pause_scene) { SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
 #endif
 	

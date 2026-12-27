@@ -3,20 +3,18 @@ import argparse
 from ftplib import FTP, error_perm, error_reply
 from pathlib import Path
 import hashlib
-import io
-from elf_verify import verify
 import posixpath
 import uuid
 import tempfile
 import zipfile
 import hd_resources
 from assets import MAX_TOTAL, protected
-from asset_identity import NAME, encode, from_payload, from_zip
-from storage import DEFAULT, STORAGES, check_mount, verify_build
+from asset_identity import NAME, encode, from_payload, from_zip, same_campaign
+from storage import DEFAULT, STORAGES, check_mount
+import app_bundle
 
 APP = "homebrew/PPSA89215"
-APP_FILES = {"eboot.bin", "sce_module/libc.prx", "sce_sys/param.json",
-             "sce_sys/icon0.png", "sce_sys/pic0.dds", "sce_sys/pic1.dds"}
+APP_FILES = app_bundle.REQUIRED
 
 def plan(output):
     root = Path(output).resolve(strict=True)
@@ -32,7 +30,7 @@ def plan(output):
         policy_path = rel[len("freedink/dink/"):] if rel.startswith("freedink/dink/") else rel
         if protected(policy_path) or any(ord(c)<32 or c in "\\:" for c in rel):
             raise ValueError("Protected or invalid path: " + rel)
-        if rel.startswith(APP+"/") and rel[len(APP)+1:] in APP_FILES:
+        if rel.startswith(APP+"/") and (rel[len(APP)+1:] in APP_FILES or rel.startswith(APP+"/assets/")):
             result.append((p,rel,False))
         elif rel == "PPSA89215.ffpkg":
             result.append((p,rel,False))
@@ -47,7 +45,8 @@ def plan(output):
                 raise ValueError("Unexpected resource: "+rel)
         else:
             raise ValueError("Unexpected output file: "+rel)
-    if not {APP+"/"+x for x in APP_FILES}.issubset({r for _,r,_ in result}):
+    app = {r for _,r,_ in result if r.startswith(APP+"/")}
+    if app and not {APP+"/"+x for x in APP_FILES} <= app:
         raise ValueError("Incomplete application")
     # Publish the identity before campaign files, so interrupted publishing is
     # bound to the same asset set. eboot.bin remains last.
@@ -169,11 +168,11 @@ def guard_campaign(ftp, output, files, storage):
             conflict("invalid identity marker")
         received = bytearray()
         def receive(chunk):
-            if len(received)+len(chunk) > len(payload):
+            if len(received)+len(chunk) > len(payload) + 1024:
                 conflict("different campaign identity")
             received.extend(chunk)
         ftp.retrbinary("RETR " + parent + "/" + NAME, receive)
-        if received != payload:
+        if not same_campaign(bytes(received), payload):
             conflict("different campaign identity")
         print("Existing managed campaign identity matches", flush=True)
         return
@@ -248,17 +247,32 @@ def delete_file(ftp,path):
         if str(exc).strip() != "226 File deleted":
             raise
 
-def matches(ftp, remote, local, reference=None):
-    if reference is not None:
-        received=io.BytesIO()
-        ftp.retrbinary("RETR "+remote,received.write)
-        if hashlib.sha256(received.getvalue()).digest() == hashlib.sha256(local.read_bytes()).digest():
-            return True
+def raw_transfer(ftp):
+    """ftpsrv decrypts programs when they are read back. Ask for the stored bytes, so that uploads can be compared.
+
+    SELF switches between the two modes and answers with the new one; other servers do not know it."""
+    try:
+        if "enabled" in ftp.sendcmd("SELF"):
+            ftp.sendcmd("SELF")
+    except error_perm:
+        pass
+
+def earlier_campaign(ftp, storage):
+    """The game uses the first drive that has game files. Returns such a drive before the chosen one."""
+    for other in STORAGES[:STORAGES.index(storage)]:
         try:
-            verify(received.getvalue(),reference.read_bytes())
-        except (ValueError, IOError):
-            return False
-        return True
+            if "freedink" not in directory_entries(ftp, other):
+                continue
+            entries = directory_entries(ftp, other + "/freedink")
+            if "freedink-assets.zip" in entries:
+                return other
+            if "dink" in entries and {"map.dat", "dink.dat"} & directory_entries(ftp, other + "/freedink/dink").keys():
+                return other
+        except (error_perm, ValueError):
+            continue
+    return None
+
+def matches(ftp, remote, local):
     h=hashlib.sha256()
     ftp.retrbinary("RETR "+remote,h.update)
     with local.open("rb") as f:
@@ -273,19 +287,18 @@ def publish(ftp, staged, token):
         print("Published "+dest,flush=True)
 
 def deploy(output,host,port=2121,storage=DEFAULT):
-    verify_build(output, storage)
     files=plan(output)
-    for local,rel,_ in files:
-        if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
-            reference=Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
-            if not reference.is_file() or reference.is_symlink():
-                raise ValueError("Missing or invalid verification reference: "+str(reference))
     token=uuid.uuid4().hex
     staged=[]
     with FTP() as ftp:
         ftp.connect(host,port,timeout=30)
         ftp.login()
         check_mount(ftp, storage)
+        raw_transfer(ftp)
+        other = earlier_campaign(ftp, storage)
+        if other:
+            raise ValueError(f"Game files already exist on {other}, and the game looks there before {storage}. "
+                             f"No files have been uploaded. Choose {other}, or rename its freedink folder first (your saves are inside it).")
         total = sum(local.stat().st_size for local, _, _ in files)
         print(f"Storage capacity cannot be verified via FTP; ensure {total / (1024**2):.1f} MiB of free space for staged files on {storage}, plus extraction space.", flush=True)
         guard_campaign(ftp, output, files, storage)
@@ -296,9 +309,6 @@ def deploy(output,host,port=2121,storage=DEFAULT):
                 if preserve and existing(ftp,dest):
                     print("Preserved "+rel,flush=True)
                     continue
-                reference = None
-                if rel in (APP+"/eboot.bin", APP+"/sce_module/libc.prx"):
-                    reference = Path(output)/".verification"/("eboot.elf" if rel.endswith("eboot.bin") else "libc.elf")
                 present=existing(ftp,dest)
                 if rel=="freedink/freedink-assets.zip" and not present:
                     installed=storage+"/freedink/freedink-assets.installed.zip"
@@ -308,14 +318,14 @@ def deploy(output,host,port=2121,storage=DEFAULT):
                         if all(existing(ftp,storage+"/freedink/dink/"+name) for name in essentials):
                             print("Already extracted; skipped "+rel,flush=True)
                             continue
-                if not preserve and present and matches(ftp,dest,local,reference):
+                if not preserve and present and matches(ftp,dest,local):
                     print("Already verified; skipped "+rel,flush=True)
                     continue
                 tmp=dest+".upload-"+token
                 staged.append((tmp,dest,preserve))
                 with local.open("rb") as f:
                     ftp.storbinary("STOR "+tmp,f)
-                if not matches(ftp,tmp,local,reference):
+                if not matches(ftp,tmp,local):
                     raise IOError("Staged verification failed: "+rel)
                 print("Verified "+rel,flush=True)
             publish(ftp, staged, token)

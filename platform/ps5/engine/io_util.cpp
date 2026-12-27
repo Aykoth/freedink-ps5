@@ -238,7 +238,7 @@ ciconvert (char *filename)
  * Does this file exist and can be opened?
  * Note: this is case-sensitive.
  */
-int exist(char *name)
+int exist(const char *name)
 {
 #ifdef FREEDINK_PS5
   if (!name) return 0;

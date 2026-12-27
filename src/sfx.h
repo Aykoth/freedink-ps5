@@ -42,6 +42,10 @@ extern void kill_repeat_sounds_all(void);
 extern void sfx_log_meminfo(void);
 extern void sfx_cleanup_finished_channels(void);
 extern void update_sound(void);
+#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+extern void sfx_set_sprite_ambient(int sprite, int sound);
+extern void sfx_stop_sprite(int sprite);
+#endif
 
 /* DinkC procedures */
 extern int playsound(int sound, int min, int plus, int sound3d, int repeat);

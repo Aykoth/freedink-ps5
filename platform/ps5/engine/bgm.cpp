@@ -56,9 +56,14 @@ static void audio_log(const char *fmt, ...) {
 #include "log.h"
 #include "sfx.h" /* sound_on */
 
+#ifdef FREEDINK_PSG_RUNTIME
+extern "C" int fd_fluidsynth_songs; // counted by the patched SDL_mixer
+#endif
+
 /* Current background music (not cd) */
 static Mix_Music *music_data = NULL;
 static char* last_midi = NULL;
+static bool last_midi_prefers_original = false;
 static int loop_midi = 0;
 #ifdef FREEDINK_HD_INTERFACE
 static char pending_dmod_title_music[241] = {};
@@ -95,7 +100,7 @@ static void release_music() {
   Mix_HaltMusic();
   if(music_data){ audio_log("music_release"); Mix_FreeMusic(music_data); music_data=NULL; }
 }
-int PlayMidi(char *name) {
+static int PlayMidiWithPreference(char *name, bool prefer_original) {
 #ifdef FREEDINK_HD_INTERFACE
   // An explicit script request supersedes the deferred Dink.ini default.
   pending_dmod_title_music[0] = '\0';
@@ -114,28 +119,45 @@ int PlayMidi(char *name) {
     if(hd_menu) name=hd_menu_name;
   }
 #endif
-  if(last_midi && compare(last_midi,name) && Mix_PlayingMusic()) return 0;
+  if(last_midi && compare(last_midi,name) && last_midi_prefers_original == prefer_original && Mix_PlayingMusic()) return 1;
   char rel[256], ogg[256]; size_t len=strlen(name);
   bool alt=len>=4 && strcasecmp(name+len-4,".mid")==0;
   if(alt){strcpy(ogg,name);strcpy(ogg+len-4,".ogg");}
-  char *path=NULL;
-  for(int scope=0;scope<2 && !path;scope++) for(int variant=0;variant<(alt?2:1);variant++) {
-    snprintf(rel,sizeof(rel),"sound/%s",alt && variant==0?ogg:name);
-    char *candidate=scope?paths_fallbackfile(rel):paths_dmodfile(rel);
-    if(candidate && exist(candidate)){path=candidate;break;} free(candidate);
-  }
-  if(!path){audio_log("music_missing name=%s",name);return 0;}
-  audio_log("music_request name=%s path=%s",name,path);
-  release_music();
   static bool configured=false;
   if(!configured){
     const char *cfg=FD_DATA_PATH("/timidity/timidity.cfg");
     int fd=open(cfg,O_RDONLY); audio_log("midi_config_probe fd=%d",fd); if(fd>=0)close(fd);
     int rc=Mix_SetTimidityCfg(cfg); audio_log("midi_config result=%d error=%s",rc,rc?"none":Mix_GetError()); configured=rc!=0;
   }
-  Uint32 t=SDL_GetTicks(); music_data=Mix_LoadMUS(path);
-  if(!music_data){audio_log("music_load_failed path=%s error=%s elapsed=%u",path,Mix_GetError(),SDL_GetTicks()-t);free(path);return 0;}
-  audio_log("music_loaded path=%s type=%d elapsed=%u",path,(int)Mix_GetMusicType(music_data),SDL_GetTicks()-t);
+  // Keep scope and codec precedence, but only select a playable file.
+  Mix_Music *loaded = NULL;
+  char *path = NULL;
+  for (int scope=0; scope<2 && !loaded; ++scope)
+    for (int variant=0; variant<(alt?2:1) && !loaded; ++variant) {
+      snprintf(rel,sizeof(rel),"sound/%s",alt && variant==(prefer_original?1:0)?ogg:name);
+      char *candidate=scope?paths_fallbackfile(rel):paths_dmodfile(rel);
+      if (candidate && exist(candidate)) {
+        audio_log("music_request name=%s path=%s",name,candidate);
+        Uint32 t=SDL_GetTicks();
+#ifdef FREEDINK_PSG_RUNTIME
+        const int songs=fd_fluidsynth_songs;
+#endif
+        loaded=Mix_LoadMUS(candidate);
+#ifdef FREEDINK_PSG_RUNTIME
+        if (loaded && Mix_GetMusicType(loaded)==MUS_MID) audio_log("midi_player=%s",fd_fluidsynth_songs!=songs?"fluidsynth":"timidity");
+#endif
+        if (loaded) {
+          path=candidate;
+          audio_log("music_loaded path=%s type=%d elapsed=%u",path,(int)Mix_GetMusicType(loaded),SDL_GetTicks()-t);
+          break;
+        }
+        audio_log("music_load_failed path=%s error=%s elapsed=%u",candidate,Mix_GetError(),SDL_GetTicks()-t);
+      }
+      free(candidate);
+    }
+  if (!loaded) {audio_log("music_missing_or_unplayable name=%s",name);return 0;}
+  release_music();
+  music_data=loaded;
   int loops=loop_midi?-1:1;
 #ifdef FREEDINK_HD_INTERFACE
   // HD base campaign music is continuous; preserve classic/D-Mod policy.
@@ -148,7 +170,26 @@ int PlayMidi(char *name) {
   int rc=Mix_PlayMusic(music_data,loops);
   audio_log("music_play result=%d playing=%d volume=%d error=%s",rc,Mix_PlayingMusic(),Mix_VolumeMusic(-1),rc<0?Mix_GetError():"none");
   if(rc<0){release_music();free(path);return 0;}
-  free(last_midi);last_midi=strdup(name);free(path);return 1;
+  free(last_midi);last_midi=strdup(name);last_midi_prefers_original=prefer_original;free(path);return 1;
+}
+
+// A nonzero map assignment is an explicit request, not inheritance. If
+// its asset is absent or unreadable, silence is preferable to the previous
+// map's unrelated soundtrack. Ordinary script PlayMidi keeps its old policy.
+int PlayMidi(char *name)
+{
+  return PlayMidiWithPreference(name, false);
+}
+
+void PlayMapMidi(char *name, bool prefer_original)
+{
+  // The base campaign's CD assignment 1016 has a different HD recording.
+  // The user reference matches the original 16.mid. Keep ordinary scripts,
+  // other map IDs, D-Mod overrides and same-ID fallback unchanged.
+  const char *dir = paths_getdmoddir();
+  const bool use_original = prefer_original && name &&
+      !strcasecmp(name, "16.mid") && dir && !strcmp(dir, FD_DATA_PATH("/dink"));
+  if (!PlayMidiWithPreference(name, use_original)) StopMidi();
 }
 
 #ifdef FREEDINK_HD_INTERFACE

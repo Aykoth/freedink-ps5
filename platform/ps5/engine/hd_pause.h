@@ -2,5 +2,7 @@
 #pragma once
 #include "SDL.h"
 bool hd_pause_render(SDL_Surface *target);
+bool hd_pause_audio_input(SDL_Surface *target, Uint32 now);
+void hd_pause_audio_reset();
 
 bool hd_load_render(SDL_Surface *target);

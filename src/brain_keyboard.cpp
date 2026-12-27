@@ -4,6 +4,7 @@
 #endif
 
 #include "brain.h"
+#include "cheats.h"
 
 #include <gettext.h>
 #define _(String) gettext(String)
@@ -167,6 +168,9 @@ void human_brain(int h)
       return;
     }
 	
+  if (h == 1 && spr[h].damage > 0 && cheats().invincible())
+    spr[h].damage = 0;
+
   if (spr[h].damage > 0)
     {
       draw_damage(h);

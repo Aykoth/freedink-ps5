@@ -12,6 +12,10 @@ private:
 	SDL_Texture* render_texture_nearest;
 	/* Intermediary texture to convert 8bit->24bit in non-truecolor */
 	SDL_Surface *rgb_screen;
+#ifdef FREEDINK_ACCELERATED
+	/* Full-screen texture for presentScreen(), created on first use. */
+	SDL_Texture *screen_texture;
+#endif
 
 public:
 	IOGfxDisplaySW(int w, int h, bool truecolor, Uint32 flags);
@@ -34,6 +38,11 @@ public:
 	void logRenderersInfo();
 
 	bool createRenderTexture(int w, int h);
+#ifdef FREEDINK_ACCELERATED
+	/* Show a window-sized CPU image. Replaces SDL_GetWindowSurface and
+	   SDL_UpdateWindowSurface, which SDL forbids next to a renderer. */
+	bool presentScreen(SDL_Surface *image);
+#endif
 	void logRenderTextureInfo();
 };
 

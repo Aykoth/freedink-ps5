@@ -26,6 +26,7 @@
 #endif
 
 #include "status.h"
+#include "cheats.h"
 #define SEQ_EXPLEVEL_NUMS 442
 
 #include "SDL.h"
@@ -372,6 +373,10 @@ void drawscreenlock() {
  * Update player stats, and render status bar only as needed
  */
 void update_status_all() {
+	if (cheats().tick(*plife, *plifemax, *pmagic_level, *pmagic_cost, *pgold)) {
+		fgold = *pgold;
+		draw_gold();
+	}
 	bool drawexp = false;
 	int next = next_raise();
 

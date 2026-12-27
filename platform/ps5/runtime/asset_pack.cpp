@@ -4,6 +4,10 @@
 #include "gfx.h"
 #include "IOGfxDisplaySW.h"
 #include "asset_path.h"
+#ifdef FREEDINK_PSG_RUNTIME
+#include "music_bank.h"
+extern "C" void freedink_music_setup(void);
+#endif
 #include <minizip/unzip.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -20,8 +24,6 @@ static void checkpoint(const char *s) {
 static void failure(const char *op,const std::string &path,int e){
  char msg[800];snprintf(msg,sizeof(msg),"asset: %s failed errno=%d path=%s\n",op,e,path.c_str());checkpoint(msg);
 }
-static const char *root=FD_DATA_PATH("/dink/");
-static const char *pack=FD_DATA_PATH("/freedink-assets.zip");
 static bool dir(const std::string &p){
  std::string path=p;while(path.size()>1&&path.back()=='/')path.pop_back();
  int fd=open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
@@ -31,8 +33,21 @@ static bool dir(const std::string &p){
  if(fd>=0){close(fd);return true;}
  char msg[700];snprintf(msg,sizeof(msg),"asset: dir failed %s open=%d mkdir=%d errno=%d retry=%d\n",path.c_str(),oe,rc,me,errno);checkpoint(msg);return false;
 }
+#ifndef FREEDINK_APP_FONT
+#define FREEDINK_APP_FONT "/app0/assets/LiberationSans-Regular.ttf"
+#endif
 static TTF_Font *font=nullptr,*heading=nullptr;
 static SDL_Surface *screen=nullptr;
+#ifdef FREEDINK_ACCELERATED
+// The splash draws on its own image: a window surface would block the GPU renderer.
+static void show(){static_cast<IOGfxDisplaySW*>(g_display)->presentScreen(screen);}
+static SDL_Surface *acquire_screen(){return SDL_CreateRGBSurfaceWithFormat(0,g_display->w,g_display->h,32,SDL_PIXELFORMAT_ARGB8888);}
+static void release_screen(){SDL_FreeSurface(screen);}
+#else
+static void show(){SDL_UpdateWindowSurface(g_display->window);}
+static SDL_Surface *acquire_screen(){return SDL_GetWindowSurface(g_display->window);}
+static void release_screen(){}
+#endif
 static bool ttf_owned=false;
 static void label(TTF_Font *f,const char *s,int y,SDL_Color c){
  if(!f||!screen)return;
@@ -57,21 +72,26 @@ static void progress(unsigned done,unsigned count,unsigned long long bytes,unsig
  SDL_Rect bar={w/8,h*62/100,w*3/4,h/35};SDL_FillRect(screen,&bar,SDL_MapRGB(screen->format,52,60,50));
  unsigned pct=total?(unsigned)(bytes*100/total):0;if(pct>100)pct=100;bar.w=bar.w*pct/100;SDL_FillRect(screen,&bar,SDL_MapRGB(screen->format,182,160,107));
  char msg[120];snprintf(msg,sizeof(msg),"%u%%   -   %u / %u files processed",pct,done,count);label(font,msg,h*70/100,gold);
- if(strcmp(state,"All game assets prepared successfully")==0) label(font,"Starting FreeDink...",h*78/100,gold);
+ if(strcmp(state,"All game assets prepared successfully")==0) label(font,"(X) Continue",h*78/100,gold);
  else if(strncmp(state,"Extraction failed",17)==0) label(font,"(X) Retry",h*78/100,gold);
- label(font,"PPSA89215 - Existing saved games will be preserved",h*88/100,muted);
- SDL_UpdateWindowSurface(g_display->window);
+ label(font,"Existing saved games will be preserved",h*88/100,muted);
+ show();
 }
-static void splash_start(){
+// The app carries its own copy: without game files there is no other font.
+static TTF_Font *open_font(int size){
+ TTF_Font *f=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),size);
+ return f?f:TTF_OpenFont(FREEDINK_APP_FONT,size);
+}
+static void splash_start(bool preparing=true){
  if(SDL_Init(SDL_INIT_TIMER)!=0)return;
  g_display=new IOGfxDisplaySW(640,480,true,SDL_WINDOW_FULLSCREEN_DESKTOP);
  if(!g_display->open()){delete g_display;g_display=nullptr;return;}
- screen=SDL_GetWindowSurface(g_display->window);
+ screen=acquire_screen();
  if(screen&&TTF_Init()==0){ttf_owned=true;
- font=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),screen->h/32);
- heading=TTF_OpenFont(FD_DATA_PATH("/LiberationSans-Regular.ttf"),screen->h/13);
+ font=open_font(screen->h/32);
+ heading=open_font(screen->h/13);
  }
- progress(0,0,0,0,"Preparing game assets",true);
+ if(preparing)progress(0,0,0,0,"Preparing game assets",true);
 }
 static void wait_cross(){
  if(!screen)return;
@@ -91,9 +111,10 @@ static void wait_cross(){
 }
 static void splash_end(){
  if(font)TTF_CloseFont(font);if(heading)TTF_CloseFont(heading);
- font=heading=nullptr;screen=nullptr;if(ttf_owned){TTF_Quit();ttf_owned=false;}
+ font=heading=nullptr;release_screen();screen=nullptr;if(ttf_owned){TTF_Quit();ttf_owned=false;}
 }
 static bool extract_attempt(){
+ const char *const root=FD_DATA_PATH("/dink/"),*const pack=FD_DATA_PATH("/freedink-assets.zip");
  checkpoint("asset: native open probe\n");
  int probe=open(pack,O_RDONLY);
  if(probe<0){int e=errno;char msg[100];snprintf(msg,sizeof(msg),"asset: open failed errno=%d\n",e);checkpoint(msg);return e==ENOENT;}
@@ -130,10 +151,61 @@ static bool extract_attempt(){
  }
  ok=ok&&r==UNZ_END_OF_LIST_OF_FILE&&count>0;if(z)unzClose(z);
  if(ok)ok=rename(pack,FD_DATA_PATH("/freedink-assets.installed.zip"))==0;
+#ifdef FREEDINK_PSG_RUNTIME
+ // Here rather than after the confirmation, so that Cross starts the game at once.
+ if(ok){progress(entries,entries,processed,expected,"Preparing music instruments",true);music_bank_prepare();}
+#endif
  progress(ok?entries:(count?count-1:0),entries,processed,expected,ok?"All game assets prepared successfully":"Extraction failed - check asset-pack.log",true);checkpoint(ok?"asset: extraction passed\n":"asset: extraction failed\n");if(log){fprintf(log,"result=%d entries=%u skipped=%u bytes=%llu\n",ok,count,skipped,total);fclose(log);}return ok;
 }
 
+#ifdef FREEDINK_FIND_STORAGE
+static void missing_screen(bool found){
+ if(!screen)return;
+ int w=screen->w,h=screen->h;
+ SDL_FillRect(screen,nullptr,SDL_MapRGB(screen->format,16,24,17));
+ SDL_Rect border={w/25,h/18,w*23/25,h*8/9};SDL_FillRect(screen,&border,SDL_MapRGB(screen->format,126,113,73));
+ SDL_Rect inside={border.x+2,border.y+2,border.w-4,border.h-4};SDL_FillRect(screen,&inside,SDL_MapRGB(screen->format,19,29,20));
+ SDL_Color gold={223,199,139,255},white={240,238,228,255},muted={175,185,172,255};
+ label(heading,"GNU FreeDink",h*12/100,gold);
+ if(found){
+  label(font,"Your Dink Smallwood game files were found",h*40/100,white);
+  label(font,FREEDINK_DATA_ROOT,h*47/100,gold);
+  label(font,"If you are still copying them, wait until the copy has finished",h*58/100,muted);
+  label(font,"(X) Continue",h*72/100,gold);
+  show();return;
+ }
+ label(font,"Your Dink Smallwood game files were not found",h*28/100,white);
+ label(font,"This app does not include the game. You need your own copy of Dink Smallwood HD.",h*35/100,muted);
+ label(font,"1.  On your PC, open FreeDink PS5 Setup and choose your Dink Smallwood HD folder",h*45/100,white);
+ label(font,"2.  Copy the \"freedink\" folder it makes to one of these places:",h*51/100,white);
+ label(font,"Internal storage:  /data/freedink",h*58/100,gold);
+ label(font,"M.2 drive:  /mnt/ext1/freedink",h*63/100,gold);
+ label(font,"USB drive:  a folder named \"freedink\" at the top of the drive",h*68/100,gold);
+ label(font,"Setup download:  github.com/Aykoth/freedink-ps5",h*76/100,muted);
+ label(font,"Waiting for the files...",h*85/100,white);
+ show();
+}
+// Waits for the player's files: a USB drive may be plugged in, or a copy over the network may be running.
+static void wait_for_files(){
+ checkpoint("asset: no game files on any drive\n");
+ splash_start(false);
+ while(!fd_data_retry()){
+  SDL_PumpEvents();missing_screen(false);SDL_Delay(1000);
+ }
+ checkpoint("asset: game files found: ");checkpoint(FREEDINK_DATA_ROOT);checkpoint("\n");
+ // A copy may still be running, so the player decides when to go on.
+ missing_screen(true);if(screen)wait_cross();
+ splash_end();delete g_display;g_display=nullptr;
+}
+#endif
+
 bool ps5_extract_assets(){
+#ifdef FREEDINK_FIND_STORAGE
+ if(!fd_data_found())wait_for_files();
+#endif
+#ifdef FREEDINK_PSG_RUNTIME
+ freedink_music_setup(); // only now is the drive certain
+#endif
  // An unavailable selected device is not an instruction to create a new
  // data root or fall back to the internal campaign.
  int storage=open(FREEDINK_DATA_ROOT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
@@ -149,11 +221,10 @@ bool ps5_extract_assets(){
   if(screen)wait_cross();else SDL_Delay(5000);
  }
  if(g_display){
-  // Successful verification/extraction should never block on a button.
-  // Keep the completion indication briefly visible; retry still requires
-  // explicit confirmation after a failure.
-  checkpoint("asset: continuing automatically\n");
-  if(screen) SDL_Delay(300);
+  // By design the player confirms the finished setup; the game starts on Cross.
+  // The archive is already renamed: closing the app here does not repeat the setup.
+  checkpoint("asset: awaiting confirmation\n");
+  if(screen) wait_cross();
   splash_end();delete g_display;g_display=nullptr;
  }
  return true;

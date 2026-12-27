@@ -1,4 +1,6 @@
 # Release roadmap
+> History up to 0.8.0. Done since: FFPKG, true color, GPU picture, original MIDI. Planned after 0.9.0: HD and widescreen.
+
 
 ## RC2 — published release candidate
 

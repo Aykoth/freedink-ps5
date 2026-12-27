@@ -228,7 +228,7 @@ ciconvert (char *filename)
  * Does this file exist and can be opened?
  * Note: this is case-sensitive.
  */
-int exist(char *name)
+int exist(const char *name)
 {
   FILE *fp = fopen(name, "rb");
   if (!fp)

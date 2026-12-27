@@ -193,6 +193,34 @@ int gfx_init(bool dinkgl, bool windowed, char* splash_path) {
 }
 
 /**
+ * Switch between 256 colors and true color without a new window. Only between campaigns, when
+ * all sprites are unloaded: they are kept in the display format.
+ */
+bool gfx_set_truecolor(bool on)
+{
+  if ((truecolor != 0) == on) return true;
+  gfx_fonts_quit();
+  IOGfxSurface** buffers[] = { &IOGFX_backbuffer, &IOGFX_background, &IOGFX_tmp1, &IOGFX_tmp2 };
+  for (int i = 0; i < 4; i++) { delete *buffers[i]; *buffers[i] = NULL; }
+  truecolor = on;
+  g_display->truecolor = on;
+  g_display->brightness = 256;
+  truecolor_fade_lasttick = 0;
+  gfx_palette_reset();
+  if (gfx_palette_set_from_bmp("Tiles/Ts01.bmp") < 0)
+    log_error("Failed to load default palette from Tiles/Ts01.bmp");
+  gfx_palette_get_phys(GFX_ref_pal);
+  SDL_FreeSurface(ImageLoader::blitFormat);
+  ImageLoader::initBlitFormat(g_display->getFormat());
+  for (int i = 0; i < 4; i++) {
+    *buffers[i] = g_display->allocBuffer(GFX_RES_W, GFX_RES_H);
+    if (*buffers[i] == NULL) { log_error("Cannot create global buffers"); return false; }
+  }
+  log_info("Truecolor mode: %s", on ? "on" : "off");
+  return gfx_fonts_init() >= 0;
+}
+
+/**
  * Unload graphics subsystem
  */
 void gfx_quit()

@@ -36,6 +36,7 @@ for i,(name,val) in enumerate([
     ('MAP.DAT',b'x'),('story',b'x'),('CON.txt',b'x'),
     ('bad\\name',b'x'),('bad\x1fname',b'x'),('a/../../outside',b'x')],10):
     create(f'{i}-bad.dmod',{**core,name:val})
+create('29-bad.dmod',{**core,'story/\\x':b'x'})
 create('30-two-roots.dmod',{'a/'+k:v for k,v in core.items()}|{'b/'+k:v for k,v in core.items()})
 create('31-incomplete.dmod',{'map.dat':b'x'})
 with zipfile.ZipFile(root/'01-valid.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
@@ -56,10 +57,31 @@ with zipfile.ZipFile(root/'06-nested.zip','w',compression=zipfile.ZIP_DEFLATED) 
 with zipfile.ZipFile(root/'07-wrapped-traversal.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
     z.write(root/'wrapped-inner.tar.bz2','../wrapped.dmod')
 create('32-plain-tar.dmod',core,compression='w')
+# Old packaging tools stop after the last file's data. Accepted when only filler is missing (00-), refused when data is (34- to 37-).
+import bz2
+def raw_tar(entries):
+    b=io.BytesIO()
+    with tarfile.open(fileobj=b,mode='w') as t:
+        for name,val in entries.items():
+            info=tarfile.TarInfo(name);info.size=len(val);t.addfile(info,io.BytesIO(val))
+    return b.getvalue()
+last=b'L'*700  # 512 + 188 bytes of data, 324 of filler
+odd=tarfile.TarInfo('cut/story/\\');odd.type=tarfile.DIRTYPE
+raw=odd.tobuf(tarfile.USTAR_FORMAT)+raw_tar({**{'cut/'+k:v for k,v in core.items()},'cut/last.bin':last})
+end=raw.index(last)+len(last)
+(root/'00-cut.dmod').write_bytes(bz2.compress(raw[:end]))
+(root/'34-one-byte-missing.dmod').write_bytes(bz2.compress(raw[:end-1]))
+(root/'35-block-missing.dmod').write_bytes(bz2.compress(raw[:end-188]))
+whole=bz2.compress(raw[:end]);bad=bytearray(whole);bad[len(bad)//2]^=16
+(root/'36-damaged.dmod').write_bytes(bytes(bad))
+(root/'37-stream-cut.dmod').write_bytes(whole[:-6])
 (root/'33-truncated.dmod').write_bytes((root/'01-wrapped.dmod').read_bytes()[:40])
 PY
 mkdir "$out/data"
+mv "$out/00-cut.dmod" "$out/cut.good"
 "$out/test" "$out/data" "$out"/*.dmod "$out"/*.zip
+"$out/test" --padding "$out/data" "$out/cut.good"
+python3 -B setup_gui/dmod_import.py verify cut --data-root "$out/data"
 python3 -B setup_gui/dmod_import.py verify demo --data-root "$out/data"
 python3 -B setup_gui/dmod_import.py verify wrapdemo --data-root "$out/data"
 test -z "$(find "$out/data" -maxdepth 1 -name '.unwrap-*' -print)"

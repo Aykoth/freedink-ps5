@@ -26,6 +26,7 @@
 #include <config.h>
 #endif
 
+#include "cheats.h"
 #include "dinkc_bindings.h"
 
 #include <stdio.h>
@@ -433,8 +434,13 @@ void dc_sp_sound(int script, int* yield, int* preturnint, int sprite, int sparg)
 {
   RETURN_NEG_IF_BAD_SPRITE(sprite);
   *preturnint = change_sprite(sprite, sparg, &spr[sprite].sound);
+#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+  if (sparg >= 0 && *preturnint >= 0)
+    sfx_set_sprite_ambient(sprite, sparg);
+#else
   if (sparg > 0)
     SoundPlayEffect(spr[sprite].sound,22050, 0, sprite, 1);
+#endif
 }
 
 void dc_sp_speed(int script, int* yield, int* preturnint, int sprite, int sparg)
@@ -1034,7 +1040,7 @@ void dc_kill_game(int script, int* yield, int* preturnint)
 {
 #ifdef FREEDINK_DMOD_SELECTOR
   extern bool ps5_request_campaign(const std::string &);
-  if ((mode != 1 || strcmp(paths_getdmoddir(), BUILD_DATA_DIR "/dink") != 0) && ps5_request_campaign("")) { *yield=1;return; }
+  if ((mode != 1 || strcmp(paths_getdmoddir(), FD_DATA_PATH("/dink")) != 0) && ps5_request_campaign("")) { *yield=1;return; }
 #endif
   log_info("Was told to kill game, so doing it like a good boy.");
   /* Send QUIT event to the main game loop,
@@ -2037,6 +2043,7 @@ void attach(void)
       if (compare("&magic_cost", play.var[i].name)) pmagic_cost = &play.var[i].var;
       if (compare("&missle_source", play.var[i].name)) pmissle_source = &play.var[i].var;
     }
+  cheats().forget();
 }
 
 

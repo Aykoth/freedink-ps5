@@ -9,7 +9,7 @@
 #include <cstring>
 
 namespace {
-const char *default_path = FD_DATA_PATH("/controller-settings-v1.cfg");
+const char *default_path() { return FD_DATA_PATH("/controller-settings-v1.cfg"); }
 const int actions[HD_CONTROLLER_ROWS] = {
     ACTION_ATTACK, ACTION_MAGIC, ACTION_TALK, ACTION_INVENTORY, ACTION_MAP
 };
@@ -31,7 +31,7 @@ bool valid(const Profile &p) {
 
 bool persist(const Profile &p, const char *path) {
     if (!valid(p)) return false;
-    if (!path) path=default_path;
+    if (!path) path=default_path();
     char temp[512];
     int n=snprintf(temp,sizeof(temp),"%s.tmp",path);
     if (n<0 || size_t(n)>=sizeof(temp)) return false;
@@ -79,7 +79,7 @@ int hd_controller_button(int row) {
 void hd_controller_load(const char *path) {
     profile=factory;
     configured=false;
-    FILE *f=fopen(path?path:default_path,"rb");
+    FILE *f=fopen(path?path:default_path(),"rb");
     if (!f) return;
     unsigned char data[5+HD_CONTROLLER_ROWS]={};
     size_t n=fread(data,1,sizeof(data),f);

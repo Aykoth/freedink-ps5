@@ -29,6 +29,9 @@
 #include "live_sprites_manager.h"
 #include "gfx_sprites.h"
 #include "dinkc.h"
+#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+#include "sfx.h"
+#endif
 
 struct sp spr[MAX_SPRITES_AT_ONCE]; //max sprite control systems at once
 int last_sprite_created;
@@ -46,6 +49,9 @@ void lsm_remove_sprite(int sprite) {
 	if (!lsm_isValidSprite(sprite))
 		return;
 
+	#ifdef FREEDINK_PS5_AUDIO_OWNERSHIP
+	sfx_stop_sprite(sprite);
+	#endif
 	spr[sprite].active = false;
 	if (spr[sprite].custom != NULL) {
 		delete spr[sprite].custom;

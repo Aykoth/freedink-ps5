@@ -433,3 +433,39 @@ void ZSTD_trace_decompress_end(unsigned long long trace, const void *record)
     (void)record;
 }
 
+
+/*
+ * FreeDink: small functions that curl 8.24, OpenSSL 3.5.10 and libarchive 3.8.12 newly refer to.
+ * Defined here, so that the title asks the console for nothing that has not been seen working on a PS5.
+ */
+
+/* libarchive, writing ZIP files only; the game only reads them. */
+struct tm *localtime_r(const time_t *when, struct tm *result) { return gmtime_r(when, result); }
+
+/* libarchive, NTFS times. */
+lldiv_t lldiv(long long a, long long b) {
+	lldiv_t r;
+	r.quot = a / b;
+	r.rem = a % b;
+	return r;
+}
+
+/* curl, clearing secrets: volatile, so that the compiler keeps it. */
+int memset_s(void *to, size_t size, int value, size_t count) {
+	volatile unsigned char *p = to;
+	if (!to) return EINVAL;
+	for (size_t i = 0; i < size && i < count; ++i) p[i] = (unsigned char)value;
+	return count > size ? EINVAL : 0;
+}
+
+/* Not reached: OpenSSL certificate folders, libarchive's own file extraction, curl's cookie files. */
+int lstat(const char *path, struct stat *out) {
+	(void)path; (void)out;
+	errno = ENOSYS;
+	return -1;
+}
+int fchmod(int fd, mode_t mode) {
+	(void)fd; (void)mode;
+	errno = ENOSYS;
+	return -1;
+}

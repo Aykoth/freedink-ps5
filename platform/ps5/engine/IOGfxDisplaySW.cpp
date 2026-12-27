@@ -10,15 +10,71 @@
 #include "log.h"
 extern "C" void fd_checkpoint(const char *);
 
+#ifdef FREEDINK_ACCELERATED
+#include "graphics_stats.h"
+#endif
+
 IOGfxDisplaySW::IOGfxDisplaySW(int w, int h, bool truecolor, Uint32 flags)
 	: IOGfxDisplay(w, h, truecolor, flags), renderer(NULL),
 	  render_texture_linear(NULL), render_texture_nearest(NULL), rgb_screen(NULL) {
+#ifdef FREEDINK_ACCELERATED
+	screen_texture = NULL;
+#endif
 }
 
 IOGfxDisplaySW::~IOGfxDisplaySW() {
 	close();
 }
 
+#ifdef FREEDINK_ACCELERATED
+/* GPU renderer or nothing: the software renderer was retired after the PS5 runs of 2026-12-26. */
+bool IOGfxDisplaySW::open() {
+	const int req_w = w, req_h = h;
+	SDL_RendererInfo info;
+	SDL_zero(info);
+	const char *step = "display";
+	/* No SDL_GetWindowSurface before the renderer: SDL would then refuse a GPU one. */
+	bool ok = IOGfxDisplay::open();
+	if (ok) {
+		step = "renderer";
+		SDL_ClearError();
+		renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+		ok = renderer && SDL_GetRendererInfo(renderer, &info) == 0;
+	}
+	if (ok) {
+		graphics_log("requested=accelerated actual=%s flags=0x%x video=%s window=%dx%d",
+			info.name, (unsigned)info.flags, SDL_GetCurrentVideoDriver(), w, h);
+		if (!(info.flags & SDL_RENDERER_ACCELERATED)) ok = SDL_SetError("%s is not accelerated", info.name) == 0;
+	}
+	if (ok) {
+		step = "textures";
+		ok = SDL_RenderSetLogicalSize(renderer, w, h) == 0 && createRenderTexture(req_w, req_h);
+	}
+	if (!ok) {
+		graphics_log("requested=accelerated %s failed: %s", step, SDL_GetError());
+		log_error("Unable to start accelerated graphics (%s): %s", step, SDL_GetError());
+		close();
+		return false;
+	}
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+	graphics_stats_reset(info.name);
+	return true;
+}
+
+bool IOGfxDisplaySW::presentScreen(SDL_Surface *image) {
+	if (!renderer || !image) return false;
+	if (!screen_texture)
+		screen_texture = SDL_CreateTexture(renderer, image->format->format,
+			SDL_TEXTUREACCESS_STREAMING, image->w, image->h);
+	if (!screen_texture || SDL_UpdateTexture(screen_texture, NULL, image->pixels, image->pitch) < 0
+	    || SDL_RenderClear(renderer) < 0 || SDL_RenderCopy(renderer, screen_texture, NULL, NULL) < 0) {
+		graphics_log("presentScreen failed: %s", SDL_GetError());
+		return false;
+	}
+	SDL_RenderPresent(renderer);
+	return true;
+}
+#else
 bool IOGfxDisplaySW::open() {
 	int req_w = w;
 	int req_h = h;
@@ -29,10 +85,18 @@ bool IOGfxDisplaySW::open() {
 
 	return true;
 }
+#endif
 
 void IOGfxDisplaySW::close() {
 	if (render_texture_linear) SDL_DestroyTexture(render_texture_linear);
 	render_texture_linear = NULL;
+	if (render_texture_nearest) SDL_DestroyTexture(render_texture_nearest);
+	render_texture_nearest = NULL;
+#ifdef FREEDINK_ACCELERATED
+	if (screen_texture) SDL_DestroyTexture(screen_texture);
+	screen_texture = NULL;
+	graphics_stats_flush();
+#endif
 	if (rgb_screen) SDL_FreeSurface(rgb_screen);
 	rgb_screen = NULL;
 
@@ -42,6 +106,7 @@ void IOGfxDisplaySW::close() {
 	IOGfxDisplay::close();
 }
 
+#ifndef FREEDINK_ACCELERATED
 bool IOGfxDisplaySW::createRenderer() {
 
     fprintf(stderr, "\n[PS5-DBG] Checking window surface\n");
@@ -118,6 +183,7 @@ bool IOGfxDisplaySW::createRenderer() {
 
     return true;
 }
+#endif
 
 /**
  * Screen-like destination texture
@@ -144,8 +210,8 @@ bool IOGfxDisplaySW::createRenderTexture(int w, int h) {
 	SDL_QueryTexture(render_texture_linear, &render_texture_format, NULL, NULL, NULL);
 	SDL_PixelFormatEnumToMasks(render_texture_format, &bpp,
 			&Rmask, &Gmask, &Bmask, &Amask);
-	if (!truecolor)
-		rgb_screen = SDL_CreateRGBSurface(0, w, h, bpp, Rmask, Gmask, Bmask, Amask);
+	/* Always there: gfx_set_truecolor() can switch to 8-bit later. */
+	rgb_screen = SDL_CreateRGBSurface(0, w, h, bpp, Rmask, Gmask, Bmask, Amask);
 
 	return true;
 }
@@ -257,6 +323,10 @@ void IOGfxDisplaySW::flip(IOGfxSurface* backbuffer, SDL_Rect* dstrect,
 	   texture update at each frame; this is necessary to support
 	   palette and fade_down/fade_up. */
 
+#ifdef FREEDINK_ACCELERATED
+	GraphicsFrame frame;
+	frame.start = SDL_GetPerformanceCounter();
+#endif
 	/* Convert to destination buffer format */
 	SDL_Surface* source = dynamic_cast<IOGfxSurfaceSW*>(backbuffer)->image;
 
@@ -284,6 +354,23 @@ void IOGfxDisplaySW::flip(IOGfxSurface* backbuffer, SDL_Rect* dstrect,
 		source = rgb_screen;
 	}
 
+#ifdef FREEDINK_ACCELERATED
+	SDL_Texture *texture = interpolation ? render_texture_linear : render_texture_nearest;
+	frame.converted = SDL_GetPerformanceCounter();
+	bool ok = SDL_UpdateTexture(texture, NULL, source->pixels, source->pitch) == 0;
+	frame.uploaded = SDL_GetPerformanceCounter();
+	/* Several callers present without clear(). A GPU back buffer does not keep
+	   the last frame, so the side bars must be cleared every time. */
+	if (hwflip) ok = SDL_RenderClear(renderer) == 0 && ok;
+	ok = SDL_RenderCopy(renderer, texture, NULL, dstrect) == 0 && ok;
+	if (!ok) graphics_stats_error(SDL_GetError());
+	if (hwflip) {
+		frame.drawn = SDL_GetPerformanceCounter();
+		SDL_RenderPresent(renderer);
+		frame.presented = SDL_GetPerformanceCounter();
+		graphics_stats_frame(frame);
+	}
+#else
 	if (interpolation) {
 		SDL_UpdateTexture(render_texture_linear, NULL, source->pixels, source->pitch);
 		SDL_RenderCopy(renderer, render_texture_linear, NULL, dstrect);
@@ -298,6 +385,7 @@ void IOGfxDisplaySW::flip(IOGfxSurface* backbuffer, SDL_Rect* dstrect,
         if (SDL_UpdateWindowSurface(window)<0) log_error("Window surface update: %s",SDL_GetError());
 #endif
     }
+#endif
 }
 
 void IOGfxDisplaySW::onSizeChange(int w, int h) {

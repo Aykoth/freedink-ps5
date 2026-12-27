@@ -1,21 +1,32 @@
-# Installation
+# Installation (0.9.0)
 
-Requires a PS5 environment already capable of launching native homebrew application folders with ShadowMountPlus. This guide assumes that environment is configured; it does not provide exploit setup. Firmware compatibility beyond the tested console is unverified.
+You need a PS5 that already runs homebrew with ShadowMountPlus, ftpsrv for sending files, and your own Dink Smallwood files. This guide does not cover preparing the console. Tested on one console, firmware 13.60.
 
-Use [Setup](../setup_gui/README.md) or [build manually](BUILDING.md). Close FreeDink and back up your saves before deploying an update.
+## New installation
+Use [Setup](../setup_gui/README.md). It sends:
 
-1. With Setup, transfer the generated `homebrew/PPSA89215` folder to `/data/homebrew/PPSA89215` and the generated `freedink` folder to `/data/freedink`. The manual build places the application in `dist/PPSA89215`.
-2. Keep `eboot.bin`, `sce_module/libc.prx` and `sce_sys` together. Preserve `/data/freedink/dink/saves`. See [game asset preparation](GAME_ASSETS.md) for the campaign layout.
-3. Mount and launch the application folder with ShadowMountPlus. Keep verification files and logs on your computer.
+| What | Where |
+| --- | --- |
+| the app | `<drive>/homebrew/PPSA89215` |
+| or the app as one file | `<drive>/PPSA89215.ffpkg` |
+| game files, saves, D-Mods, settings | `<drive>/freedink` |
 
-Controls: Cross attack/confirm, Square talk, Circle magic, Triangle inventory, Options menu, analog stick or D-pad movement. Optional keyboard support is disabled in RC2. The output is 1920x1080 software-rendered. RC3 supports directory and single-file FFPKG installations.
+`<drive>` is `/data` (internal), `/mnt/ext1` (M.2) or `/mnt/usb0` to `/mnt/usb7`.
 
-## RC3 installation formats
+Then start GNU FreeDink. The first start checks and unpacks the game files; press Cross when it is done.
 
-Choose the target storage and application format independently in Setup. Directory installs use `<mount>/homebrew/PPSA89215`; FFPKG installs use `<mount>/PPSA89215.ffpkg`. Both keep all game assets, settings and saves under `<mount>/freedink`. The internal mount is `/data`, M.2 is `/mnt/ext1`, and USB mounts are `/mnt/usb0` through `/mnt/usb7`. Build specifically for the chosen mount.
+If the game says that it found no game files, send them with Setup. The screen notices them by itself.
 
-FFPKG generation uses bundled UFS2Tool and an existing compatible .NET 10 runtime or a private runtime downloaded from Microsoft and verified against official SHA-512 metadata. Directory builds do not require .NET. Windows Setup uses a dedicated WSL2 Ubuntu builder, including ICU. Keep the verification directory on your computer. Do not mount two applications with the same title ID simultaneously.
+## From a store
+A store installs only the app. Run Setup with **Game files only (app installed from a store)**.
 
-### Storage capacity
+## Which drive is used
+The game looks on internal storage first, then M.2, then USB, and uses the first drive with game files. Saves stay on that drive. The app itself may be on another drive.
 
-The tested PS5 FTP server does not advertise a free-space query. Setup reports the conservative total staged transfer size before deployment. Ensure sufficient additional space for campaign extraction; existing installations and saves are preserved.
+## Updating from 0.8.0
+1. Close FreeDink. Make a copy of your saves: `<drive>/freedink/dink/saves`, `dmod-saves`, and any `save*.dat` in `<drive>/freedink/dink`.
+2. Replace only the app: unzip `FreeDink-PS5-v0.9.0.zip` and send its `PPSA89215` folder over `<drive>/homebrew/PPSA89215`. If you used the FFPKG, remove the old `PPSA89215.ffpkg` first.
+
+Game files, saves and D-Mods stay as they are. Do not install the app twice: ShadowMountPlus handles one copy per title ID.
+
+Sending game files again with Setup is possible only from the same edition. The Windows and Linux editions of Dink Smallwood HD differ in many files, so Setup refuses to mix them. Your saves are not touched by this.
