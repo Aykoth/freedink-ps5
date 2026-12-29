@@ -1,8 +1,7 @@
 # Known issues (1.0.0)
 
-- **1.0.0 was not tested extensively, and testers are welcome.** The published build had not been started on a PS5 when it was released; its test builds were played on one PS5. Not tried: updating from 0.9.0, a first installation, automatic 1080p on a 1080p TV, long 4K sessions, the art tool with other graphics cards. Keep a copy of your saves.
-
-- Tested on one PS5 with firmware 13.60. The campaign was played to the end with 0.9.0, not again with 1.0.0.
+- **Tested on one PS5 only, firmware 13.60; testers are welcome.** Not tried: a first installation of 1.0.0, automatic 1080p on a 1080p TV, the art tool with other graphics cards. Keep a copy of your saves.
+- The campaign was played to the final boss with the last test build before 1.0.0, in 4K with Enhanced graphics and cheats. In 4K some changes of screen can pause briefly.
 - The FFPKG form and USB drives have not been tried on a PS5 with this version. The folder form on internal storage and M.2 has.
 - 7 of 305 tested D-Mods do not install: 6 archives are damaged and 1 holds no complete D-Mod. D-Mods above 3 MB were not tested as a group.
 - D-Mods made for true color need Options > Colors > True color. Those with palette effects need Original.

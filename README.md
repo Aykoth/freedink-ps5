@@ -6,7 +6,7 @@ Native PlayStation 5 port of GNU FreeDink, the free engine for Dink Smallwood. N
 
 > **You need your own Dink Smallwood files.** They are not included and not offered here. Dink Smallwood HD is recommended; it brings the HD menus. This is an unofficial project, not affiliated with Sony or RTsoft.
 
-> **Version 1.0.0 was not tested extensively. Testers are welcome:** please report what works and what does not in [Issues](https://github.com/Aykoth/freedink-ps5/issues), and keep a copy of your saves.
+> **The project is finished; from now on there will only be bug fixes.** The whole game was played on one PS5 in 4K with Enhanced graphics. Other setups are untested, so testers are welcome: please report in [Issues](https://github.com/Aykoth/freedink-ps5/issues), and keep a copy of your saves.
 
 ## Install
 1. Download FreeDink PS5 Setup from the [releases page](https://github.com/Aykoth/freedink-ps5/releases): the EXE for Windows, the AppImage for Linux.
