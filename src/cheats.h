@@ -47,6 +47,8 @@ public:
 	void after_save(int &gold) { if (holding) gold = shown_gold = own_gold > 99999 ? own_gold : 99999; }
 	// A game was loaded or started: what was remembered belongs to the previous one.
 	void forget() { holding = false; last_life = 0; }
+	// Another quest was opened: all cheats go off (user decision, 2026-12-27).
+	void all_off() { *this = Cheats(); }
 
 private:
 	// Purchases are free; anything earned is the player's to keep.

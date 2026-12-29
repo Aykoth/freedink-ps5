@@ -29,7 +29,16 @@
 #include <time.h>  /* time */
 #include <string.h>  /* memset */
 #include "cheats.h"
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+#include "wide.h"
+#endif
 #include "game_engine.h"
+#ifdef FREEDINK_ACCELERATED
+#include "graphics_stats.h"
+#define FD_TIME(step) GraphicsTimer step##_timer(step)
+#else
+#define FD_TIME(step) ((void)0)
+#endif
 #include "live_sprites_manager.h"
 #include "live_screen.h"
 #include "DMod.h" /* g_dmod.map */
@@ -121,6 +130,9 @@ void game_restart()
   kill_all_scripts_for_real();
   set_mode(0);
   screenlock = 0;
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+  wide_forget();
+#endif
 
   /* Reset all game state */
   memset(&play, 0, sizeof(play));
@@ -340,6 +352,7 @@ void fix_dead_sprites()
  */
 void check_midi(void)
 {
+  FD_TIME(STEP_MUSIC);
   // TODO: use a better constant (like max_file_path)
   char midi_filename[20];
 
@@ -376,6 +389,7 @@ void check_midi(void)
  */
 int game_load_screen(int num)
 {
+  FD_TIME(STEP_MAP);
   if (num > 768)
     return -1;
 
@@ -405,6 +419,9 @@ int game_load_screen(int num)
  */
 void update_screen_time()
 {
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+  wide_remember();
+#endif
   //Msg("Cur time is %d", play.spmap[*pplayer_map].last_time);
   //Msg("Map is %d..", *pplayer_map);
   play.spmap[*pplayer_map].last_time = thisTickCount;
@@ -488,8 +505,14 @@ void update_play_changes( void )
  * Also cf. game_place_sprites_background(...) and editor's
  * place_sprites(...).
  */
+#ifdef FREEDINK_ACCELERATED
+static void prefetch_screen();
+#endif
 void game_place_sprites()
 {
+#ifdef FREEDINK_ACCELERATED
+  prefetch_screen();
+#endif
   update_play_changes();
   
   int rank[MAX_SPRITES_EDITOR];
@@ -625,8 +648,40 @@ void game_place_sprites()
  * 
  * Also cf. game_place_sprites(...) and editor's place_sprites(...).
  */
+#ifdef FREEDINK_ACCELERATED
+#include "IOGfxSurfaceSW.h"
+/* The pictures a screen starts with. now: load the original ones as well */
+static void screen_art(const struct editor_screen &from, bool now, std::vector<HdWanted> &want)
+{
+  for (int j = 1; j <= 100; j++)
+    {
+      const struct editor_sprite &s = from.sprite[j];
+      if (!s.active || s.seq <= 0 || s.seq >= MAX_SEQUENCES || s.frame < 1 || s.frame > MAX_FRAMES_PER_SEQUENCE) continue;
+      if (now) check_seq_status(s.seq);
+      const int last = s.brain == 6 ? MAX_FRAMES_PER_SEQUENCE : s.frame;   /* 6: repeats its sequence, like a fire */
+      for (int f = s.brain == 6 ? 1 : s.frame; f <= last; f++)
+	{
+	  const int pic = seq[s.seq].frame[f];
+	  if (pic <= 0 || pic >= MAX_SPRITES) break;
+	  IOGfxSurfaceSW *k = dynamic_cast<IOGfxSurfaceSW *>(GFX_k[pic].k);
+	  if (k) want.push_back({k->art, k->w, k->h});
+	}
+    }
+}
+static void prefetch_screen()
+{
+  FD_TIME(STEP_ART);
+  if (!hd_art_on()) return;
+  std::vector<HdWanted> want;
+  screen_art(cur_ed_screen, true, want);
+  hd_art_prefetch(want);
+}
+#endif
 void game_place_sprites_background()
 {
+#ifdef FREEDINK_ACCELERATED
+  prefetch_screen();
+#endif
   int rank[MAX_SPRITES_EDITOR];
   screen_rank_editor_sprites(rank);
 
@@ -725,11 +780,47 @@ void game_screen_init_scripts()
     }
 }
 
+#ifdef FREEDINK_ACCELERATED
+static void screen_art(const struct editor_screen &from, bool now, std::vector<HdWanted> &want);
+/* The enhanced pictures of the screens one can walk or warp to from here, made ready beside the game */
+static void prepare_neighbours()
+{
+#ifdef FREEDINK_HD_INTERFACE
+  wide_screen();
+#endif
+  FD_TIME(STEP_NEAR);
+  static struct editor_screen near;
+  std::vector<HdWanted> want;
+  if (hd_art_on())
+    {
+      const int here = *pplayer_map;
+      int to[12] = {here - 1, here + 1, here - 32, here + 32}, n = 4;
+      for (int j = 1; j <= 100 && n < 8; j++)
+	if (cur_ed_screen.sprite[j].active && cur_ed_screen.sprite[j].is_warp)
+	  to[n++] = cur_ed_screen.sprite[j].warp_map;
+#ifdef FREEDINK_HD_INTERFACE
+      if (wide_shape() == SHAPE_SCENERY)      /* the sides after going up or down */
+	for (int d : {-33, -31, 31, 33}) to[n++] = here + d;
+#endif
+      for (int i = 0; i < n; i++)
+	if (to[i] >= 1 && to[i] <= 768 && g_dmod.map.loc[to[i]] > 0
+	    && load_screen_to(g_dmod.map.map_dat.c_str(), g_dmod.map.loc[to[i]], &near) >= 0)
+	  {
+	    hd_ground_near(g_dmod.bgTilesets.slots, near.t);
+	    screen_art(near, false, want);
+	  }
+      hd_art_near(want);      /* after all the ground */
+    }
+  hd_ground_start();
+}
+#endif
+
 /**
  * Activates a screen: draw it and run scripts
  */
 void draw_screen_game(void)
 {
+  FD_TIME(STEP_SCREEN);
   *pvision = 0;
                 
   lsm_kill_all_nonlive_sprites();
@@ -755,11 +846,14 @@ void draw_screen_game(void)
   // lets add the sprites hardness to the real hardness, adding it's
   // own uniqueness to our collective.
   game_place_sprites();
+#ifdef FREEDINK_ACCELERATED
+  prepare_neighbours();
+#endif
   
   thisTickCount = game_GetTicks();
                 
   // Run active sprites' scripts
-  game_screen_init_scripts();
+  { FD_TIME(STEP_SCRIPT); game_screen_init_scripts(); }
 
   // Display some memory stats after loading a screen
   if (debug_mode) {
@@ -775,6 +869,9 @@ void draw_screen_game_background(void)
 {
   gfx_tiles_draw_screen(g_dmod.bgTilesets.slots, cur_ed_screen.t);
   game_place_sprites_background();
+#ifdef FREEDINK_ACCELERATED
+  prepare_neighbours();
+#endif
 }
 
 

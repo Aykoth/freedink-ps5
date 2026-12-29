@@ -1,4 +1,4 @@
-# FreeDink PS5 Setup 0.9.0
+# FreeDink PS5 Setup 1.0.0
 
 Adds your own Dink Smallwood files to FreeDink for PS5. The app is ready-made and inside Setup; nothing is compiled or downloaded.
 

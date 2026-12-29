@@ -19,6 +19,9 @@ struct Font {
     int text(const char *label, SDL_Surface *target = nullptr, int x = 0, int y = 0) const;
 };
 
+// Told of every letter drawn, with its place in 1x pen coordinates; see hd_menu_begin().
+extern void (*letter_drawn)(const Font &font, unsigned c, SDL_Surface *target, int pen_x, int y);
+
 // Caller owns returned surfaces. Font output must be empty on entry.
 SDL_Surface *texture(const char *path, bool straight_alpha = false);
 bool font(const char *path, Font &out);

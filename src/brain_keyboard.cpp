@@ -16,6 +16,9 @@
 #include "live_sprites_manager.h"
 #include "sfx.h"
 #include "game_choice.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "quest_keys.h"
+#endif
 #include "gfx_sprites.h"
 #include "text.h"
 #include "bgm.h"
@@ -307,6 +310,22 @@ void human_brain(int h)
   
   //added AGAIN 10-19-99
   //Let's check keys for getting hit
+#ifdef FREEDINK_HD_INTERFACE
+  // A controller button that stands for a key of this add-on (quest_keys.h). Held down it repeats, like the key.
+  if (thisTickCount > but_timer)
+    if (const int code = quest_key_down())
+      {
+	char name[30];
+	sprintf(name, code > 1000 ? "button%d" : "key-%d", code > 1000 ? code - 1000 : code);
+	but_timer = thisTickCount+200;
+	int script = load_script(name, 1);
+	if (locate(script, "MAIN"))
+	  {
+	    run_script(script);
+	    goto b1end;
+	  }
+      }
+#endif
   if (thisTickCount > but_timer)
     {
       int scancode;
@@ -342,7 +361,12 @@ void human_brain(int h)
 	      if (keycode >= SDLK_a && keycode <= SDLK_z)
 		code = 'A' + (keycode - SDLK_a);
 	      else
+#ifdef FREEDINK_HD_INTERFACE
+		code = quest_windows_code(scancode, keycode); // the scripts are numbered by Windows' key codes, not SDL's
+	      if (!code) continue;
+#else
 		code = scancode;
+#endif
 	      
 	      sprintf(scriptname, "key-%d", code);
 	      but_timer = thisTickCount+200;

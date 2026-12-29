@@ -23,6 +23,7 @@ extern "C" void ps5_memory_checkpoint(const char *);
  */
 
 #ifdef HAVE_CONFIG_H
+#include "IOGfxSurfaceSW.h"
 #include <config.h>
 #endif
 
@@ -183,6 +184,7 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 		// GFX
 		SDL_Surface* surf = NULL;
 		SDL_RWops *rw = FastFileLock(pfile);
+		Uint64 art = 0;
 		if (maiden) log_error("MAIDEN rw=%p",(void*)rw);
 		if (rw == NULL) {
 			/* rwops error? */
@@ -190,6 +192,15 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 		} else {
 			/* Decode packed BMPs through SDL_image; retain the classic
            paletted path and handle 32-bit HD bitmaps separately. */
+#ifdef FREEDINK_ACCELERATED
+			if (hd_enhanced_available() && FastFileLen(pfile) > 0) {
+				std::vector<Uint8> raw(FastFileLen(pfile));
+				const Sint64 start = SDL_RWtell(rw);
+				if (SDL_RWread(rw, raw.data(), 1, raw.size()) == raw.size())
+					art = hd_sprite_key(raw.data(), raw.size(), leftalign ? HD_KEY_NONE : black ? HD_KEY_BLACK : HD_KEY_WHITE);
+				SDL_RWseek(rw, start, RW_SEEK_SET);
+			}
+#endif
 			surf = IMG_Load_RW(rw, 1); // auto free()
 			if (maiden) log_error("MAIDEN decode=%p error=%s",(void*)surf,surf ? "none" : SDL_GetError());
 			if (surf == NULL)
@@ -294,6 +305,9 @@ void load_sprite_pak(char seq_path_prefix[100], int seq_no, int delay, int xoffs
 
 		if (maiden) log_error("MAIDEN surface=%dx%d bpp=%d slot=%d",surf->w,surf->h,surf->format->BitsPerPixel,myslot);
 		GFX_k[myslot].k = g_display->upload(surf);
+#ifdef FREEDINK_ACCELERATED
+		static_cast<IOGfxSurfaceSW*>(GFX_k[myslot].k)->art = art;
+#endif
 		if (maiden) log_error("MAIDEN upload=%p",(void*)GFX_k[myslot].k);
 		surf = NULL;
 
@@ -487,6 +501,10 @@ void load_sprites(char seq_path_prefix[100], int seq_no, int delay, int xoffset,
 		k[myslot].box.bottom = surf->h;
 
 		GFX_k[myslot].k = g_display->upload(surf);
+#ifdef FREEDINK_ACCELERATED
+		static_cast<IOGfxSurfaceSW*>(GFX_k[myslot].k)->art = ImageLoader::fileHash ?
+			hd_hash(black ? "\1" : "\0", 1, ImageLoader::fileHash) : 0;
+#endif
 
 		/* Define the offsets / center of the image */
 		if (yoffset > 0) {

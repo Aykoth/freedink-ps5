@@ -21,7 +21,7 @@ struct Sum {
 };
 char name[32] = "none";
 unsigned frames, late, errors;
-Uint64 previous;
+Uint64 previous, steps[STEPS]; unsigned slow;
 Sum interval, convert, upload, draw, present;
 
 double ms(Uint64 ticks) { return ticks * 1000.0 / SDL_GetPerformanceFrequency(); }
@@ -44,6 +44,8 @@ void graphics_log(const char *format, ...) {
 		fclose(f);
 	}
 }
+
+GraphicsTimer::~GraphicsTimer() { steps[step] += SDL_GetPerformanceCounter() - start; }
 
 void graphics_stats_reset(const char *renderer_name) {
 	snprintf(name, sizeof name, "%s", renderer_name ? renderer_name : "unknown");
@@ -69,6 +71,15 @@ void graphics_stats_frame(const GraphicsFrame &f) {
 	if (!before) return; // the first frame has no interval
 	const Uint64 gap = f.presented - before;
 	interval.add(gap);
+	if (ms(gap) > 60.0 && ++slow <= 300) {
+		double t[STEPS];
+		for (int i = 0; i < STEPS; i++) t[i] = ms(steps[i]);
+		graphics_log("slow frame %.0f: screen=%.0f (map=%.0f music=%.0f ground=%.0f wait=%.0f sprites=%.0f near=%.0f script=%.0f) files=%.0f load=%.0f draw=%.0f free=%.0f read=%.0f present=%.0f",
+			ms(gap), t[STEP_SCREEN], t[STEP_MAP], t[STEP_MUSIC], t[STEP_GROUND], t[STEP_WAIT], t[STEP_ART], t[STEP_NEAR],
+			t[STEP_SCRIPT], t[STEP_FILES], t[STEP_LOAD], t[STEP_DRAW], t[STEP_FREE], t[STEP_READ], ms(f.presented - f.drawn));
+		previous = 0;
+	}
+	memset(steps, 0, sizeof steps);
 	if (ms(gap) > 20.0) ++late;
 	convert.add(f.converted - f.start);
 	upload.add(f.uploaded - f.converted);

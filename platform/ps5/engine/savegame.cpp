@@ -75,14 +75,17 @@ static bool store_buffer(int num) {
 }
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_controller.h"
+#include "quick_save.h"
+#include "wide.h"
 extern const char *hd_current_music();
-// Read-only preflight for the base campaign's ten normal save slots.
+// Read-only preflight for the base campaign's ten normal save slots and its quick save.
 int hd_latest_save()
 {
   if (!ps5_save_scope.is_base()) return 0;
   int best=0;
   time_t newest=0;
-  for(int slot=1;slot<=10;++slot) {
+  for(int n=1;n<=11;++n) {
+    const int slot=n==11?int(QUICK_SLOT):n;
     struct stat st;
     if(!ps5_save_scope.stat_slot(slot,st) || !load_buffer(slot)) continue;
     if(save_limit!=326048 || (save_buffer[0]!=107 && save_buffer[0]!=108) ||
@@ -171,6 +174,9 @@ static const char hd_music_magic[8] = {'F','D','B','G','M','0','1',0};
 /*bool*/int load_game(int num)
 {
   if (!load_buffer(num)) { log_error("PS5 incomplete or unreadable save %d",num); return 0; }
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+  wide_forget();
+#endif
 
   char skipbuf[10000]; // more than any fseek we do
   char dinkdat[50] = "";
@@ -479,7 +485,10 @@ void save_game(int num)
   {
     char* info_temp = strdup(save_game_info);
     decipher_string(&info_temp, 0);
-    mem_write(info_temp, 77+1, 1, f);
+    // The original read 78 bytes from a shorter string.
+    char info[77+1] = {};
+    strncpy(info, info_temp, 77);
+    mem_write(info, 77+1, 1, f);
     free(info_temp);
   }
   mem_write(skipbuf, 118, 1, f); // unused

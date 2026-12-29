@@ -1,4 +1,4 @@
-# Installation (0.9.0)
+# Installation (1.0.0)
 
 You need a PS5 that already runs homebrew with ShadowMountPlus, ftpsrv for sending files, and your own Dink Smallwood files. This guide does not cover preparing the console. Tested on one console, firmware 13.60.
 
@@ -17,15 +17,18 @@ Then start GNU FreeDink. The first start checks and unpacks the game files; pres
 
 If the game says that it found no game files, send them with Setup. The screen notices them by itself.
 
+## Enhanced graphics
+Optional. See [HD_ART.md](HD_ART.md). The files go to `<drive>/freedink/hd`.
+
 ## From a store
 A store installs only the app. Run Setup with **Game files only (app installed from a store)**.
 
 ## Which drive is used
 The game looks on internal storage first, then M.2, then USB, and uses the first drive with game files. Saves stay on that drive. The app itself may be on another drive.
 
-## Updating from 0.8.0
+## Updating from 0.8.0 or 0.9.0
 1. Close FreeDink. Make a copy of your saves: `<drive>/freedink/dink/saves`, `dmod-saves`, and any `save*.dat` in `<drive>/freedink/dink`.
-2. Replace only the app: unzip `FreeDink-PS5-v0.9.0.zip` and send its `PPSA89215` folder over `<drive>/homebrew/PPSA89215`. If you used the FFPKG, remove the old `PPSA89215.ffpkg` first.
+2. Replace only the app: unzip `FreeDink-PS5-v1.0.0.zip` and send its `PPSA89215` folder over `<drive>/homebrew/PPSA89215`. If you used the FFPKG, remove the old `PPSA89215.ffpkg` first.
 
 Game files, saves and D-Mods stay as they are. Do not install the app twice: ShadowMountPlus handles one copy per title ID.
 

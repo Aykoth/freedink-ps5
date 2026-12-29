@@ -24,7 +24,13 @@ void game_choice_renderer_render() {
 
 #ifdef FREEDINK_HD_INTERFACE
     auto *surface = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
-    if (surface && (hd_pause_render(surface->image) || hd_load_render(surface->image))) return;
+    if (surface && (hd_pause_render(surface->image) || hd_load_render(surface->image))) {
+#ifdef FREEDINK_ACCELERATED
+        const SDL_Rect parchment = {35, 28, 570, 365};   // where hd_pause.cpp draws it
+        surface->touchMenu(&parchment);
+#endif
+        return;
+    }
 #endif
 	int sx = 184;
 	int x_depth = 335;

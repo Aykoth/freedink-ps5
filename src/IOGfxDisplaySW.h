@@ -15,6 +15,9 @@ private:
 #ifdef FREEDINK_ACCELERATED
 	/* Full-screen texture for presentScreen(), created on first use. */
 	SDL_Texture *screen_texture;
+	/* Panels and strips of a wide picture while they come from the CPU, see wide.h */
+	SDL_Texture *side_texture[4];
+	bool drawSides(const SDL_Rect &middle);
 #endif
 
 public:
@@ -22,6 +25,9 @@ public:
 	virtual ~IOGfxDisplaySW();
 
 	virtual bool open();
+#ifdef FREEDINK_ACCELERATED
+	bool openSized();
+#endif
 	virtual void close();
 	virtual void logDisplayInfo();
 

@@ -176,6 +176,8 @@ bool font(const char *path, Font &out) {
     return true;
 }
 
+void (*letter_drawn)(const Font &, unsigned, SDL_Surface *, int, int);
+
 int Font::text(const char *label, SDL_Surface *target, int x, int y) const {
     if (!atlas || !label) return -1;
     int advance = 0, prev = 0;
@@ -194,6 +196,7 @@ int Font::text(const char *label, SDL_Surface *target, int x, int y) const {
             SDL_Rect dst = {x + advance + g.dx, y + g.dy, g.source.w, g.source.h};
             if (dst.x < 0 || dst.y < 0 || dst.x+dst.w > target->w || dst.y+dst.h > target->h ||
                 SDL_BlitSurface(atlas, &g.source, target, &dst) < 0) return -1;
+            if (letter_drawn) letter_drawn(*this, c, target, x + advance, y);
         }
         advance += g.advance;
     }

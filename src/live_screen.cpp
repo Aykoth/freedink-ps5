@@ -42,6 +42,9 @@ struct editor_screen cur_ed_screen;
 /* hardness */
 unsigned char screen_hitmap[600+1][400+1]; /* hit_map */
 
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+#include "wide.h"
+#endif
 int playx = 620;
 int playl = 20;
 int playy = 400;
@@ -490,6 +493,9 @@ bool transition(int fps_final)
 	int dumb = fps_final * 2;
 	
 	move_counter += dumb;
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+	wide_scroll(move_screen, SDL_min(move_counter, move_screen == 4 || move_screen == 6 ? 598 : 398));
+#endif
 	
 	
 	if (move_screen == 4) {
@@ -624,6 +630,9 @@ bool transition(int fps_final)
 
 /* Capture the current's backbuffer game zone for screen transition */
 void grab_trick(int dir) {
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+	wide_leave(dir);
+#endif
 	SDL_Rect src, dst;
 	src.x = playl;
 	src.y = 0;

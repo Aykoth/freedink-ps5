@@ -26,12 +26,15 @@
 #include "SDL_ttf.h"
 #include "IOGfxSurface.h"
 #include "rect.h"
+#include <string>
 #include <vector>
 
 struct TextCommand {
 	SDL_Surface* img;
 	SDL_Rect src;
 	SDL_Rect dst;
+	std::string text;      // for enhanced graphics; empty: use img
+	SDL_Color color;
 };
 
 typedef enum enum_font

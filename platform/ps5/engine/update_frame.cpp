@@ -60,6 +60,8 @@
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_title.h"
 #include "hd_pause.h"
+#include "quick_save.h"
+#include "wide.h"
 #include "hd_controller.h"
 #include "ps5_menu_pointer.h"
 #include "brain.h"
@@ -113,11 +115,14 @@ static unsigned long mold;
 #ifdef FREEDINK_HD_INTERFACE
 bool hd_cross_pressed=false;
 bool hd_circle_pressed=false;
+bool hd_circle_used=false;
 bool hd_options_pressed=false;
 bool hd_any_button_pressed=false;
 uint32_t hd_physical_held=0;
 uint32_t hd_physical_pressed=0;
 static bool hd_keyboard_confirm_held=false;
+static Uint32 menu_used=0;
+static bool menu_was_open=false;
 #endif
 void check_joystick()
 {
@@ -155,11 +160,21 @@ void check_joystick()
       // Poll physical button edges before applying any gameplay mapping.
       for(int b=0;b<num_buttons && b<32;++b)
           if(SDL_JoystickGetButton(jinfo,b)) raw|=Uint32(1)<<b;
+      if(!(raw & (1u<<1))) hd_circle_used=false;
+      // The game acts on held buttons (magic): one that closed a map, a list or the inventory does nothing until released.
+      const bool menu=showb.active || game_choice.active || show_inventory || hd_game_paused;
+      if(menu_was_open && !menu) menu_used|=hd_physical_held;
+      menu_used&=raw; menu_was_open=menu;
 #endif
       for (i = 0; i < NB_BUTTONS && i < num_buttons; i++) {
         if (!SDL_JoystickGetButton(jinfo, i))
           continue;
+#ifdef FREEDINK_HD_INTERFACE
+        if ((i == 1 && hd_circle_used) || (menu_used >> i & 1)) continue;
+#endif
         int action = input_get_button_action(i);
+        // L3, R3 and L1 as button 8 to 10: quick save, quick load and quest_keys.h look after them.
+        if (i >= 7 && action >= ACTION_BUTTON7 && action <= ACTION_BUTTON10 && !wait4b.active) continue;
         // Older PS5 saves stored NOOP for the touchpad. Treat that
         // legacy value as Map at runtime, but respect explicit remaps.
         if (i == 4 && action == ACTION_NOOP)
@@ -285,27 +300,50 @@ void check_joystick()
     }
 }
 
+#ifdef FREEDINK_ACCELERATED
+#define FD_TOUCH(s) (s)->touch()
+#define FD_TOUCH_MENU(s) (s)->touchMenu()
+#else
+#define FD_TOUCH(s) ((void)0)
+#define FD_TOUCH_MENU(s) ((void)0)
+#endif
+#ifdef FREEDINK_HD_INTERFACE
+// The scene behind the pause menu and the lists opened from it, in both resolutions.
+static IOGfxSurfaceSW *pause_scene = nullptr;
+static void pause_scene_drop() { delete pause_scene; pause_scene = nullptr; }
+static void pause_scene_keep(IOGfxSurfaceSW *from) {
+    pause_scene_drop();
+    SDL_Surface *copy = SDL_ConvertSurface(from->image, from->image->format, 0);
+    if (!copy) return;
+    pause_scene = new IOGfxSurfaceSW(copy);
+#ifdef FREEDINK_ACCELERATED
+    pause_scene->buffer = true;
+#endif
+    pause_scene->blit(from, nullptr, nullptr);
+}
+#endif
 void updateFrame() {
 	check_joystick();
 #ifdef FREEDINK_HD_INTERFACE
-    static SDL_Surface *pause_scene = nullptr;
+    quick_tick();
+    wide_tick();
     auto *pause_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
     if (hd_pause_choice()) {
-        if (!hd_game_paused && pause_target) {
-            SDL_FreeSurface(pause_scene);
-            pause_scene = SDL_ConvertSurface(pause_target->image, pause_target->image->format, 0);
+        if (!hd_game_paused && pause_target && !pause_scene) {
+            hd_pause_opened();    // the script waited before its list
+            pause_scene_keep(pause_target);
         }
         hd_pause_set(true);
         abort_this_flip = 0;
-        if (pause_scene && pause_target) SDL_BlitSurface(pause_scene, nullptr, pause_target->image, nullptr);
+        if (pause_scene && pause_target) pause_target->blit(pause_scene, nullptr, nullptr);
         if (!hd_pause_audio_input(pause_target ? pause_target->image : nullptr, SDL_GetTicks()))
             game_choice_logic();
         if (hd_pause_choice()) game_choice_renderer_render();
-        else { hd_pause_audio_reset(); hd_pause_set(false); SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+        else { hd_pause_audio_reset(); hd_pause_set(false); pause_scene_drop(); }
         return;
     }
     if (hd_game_paused) { hd_pause_audio_reset(); hd_pause_set(false); }
-    if (pause_scene) { SDL_FreeSurface(pause_scene); pause_scene = nullptr; }
+    pause_scene_drop();
 #endif
 	
 	int move_result ;
@@ -348,6 +386,9 @@ void updateFrame() {
 	}
 	
 	if (transition_in_progress) {
+#ifdef FREEDINK_HD_INTERFACE
+		if (wide_waiting()) { abort_this_flip = 1; return; }
+#endif
 		transition(fps_final);
 		return;
 	}
@@ -364,6 +405,9 @@ void updateFrame() {
 	
 	//Blit from background, which holds the base scene.
 	IOGFX_backbuffer->blit(IOGFX_background, NULL, NULL);
+#ifdef FREEDINK_HD_INTERFACE
+	wide_compose(get_frame);
+#endif
 	
 	
 	if (stop_entire_game == 1) {
@@ -371,7 +415,7 @@ void updateFrame() {
 			game_choice_logic();
 #ifdef FREEDINK_HD_INTERFACE
             auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
-            if (hd_target) hd_title_render(hd_target->image);
+            if (hd_target && hd_title_render(hd_target->image)) FD_TOUCH_MENU(hd_target);
 #endif
             game_choice_renderer_render();
 		} else {
@@ -502,6 +546,9 @@ void updateFrame() {
 	past:
 		check_seq_status(spr[h].seq);
 		draw_sprite_game(IOGFX_backbuffer, h);
+#ifdef FREEDINK_HD_INTERFACE
+		if (!get_frame) wide_sprite(h);
+#endif
 	} /* for 0->max_s */
 	
 	apply_mode();
@@ -545,7 +592,12 @@ void updateFrame() {
 	game_choice_logic(); // after brain_keyboard(), otherwise choice triggers Attack
 	 #ifdef FREEDINK_HD_INTERFACE
     auto *hd_target = dynamic_cast<IOGfxSurfaceSW *>(IOGFX_backbuffer);
-    if (hd_target) hd_title_render(hd_target->image);
+    if (hd_target && hd_title_render(hd_target->image)) FD_TOUCH_MENU(hd_target);
+    // The menu just opened: keep the scene without it, or it stays visible behind whatever opens from it.
+    if (hd_pause_choice() && hd_target) {
+        hd_pause_opened();
+        pause_scene_keep(hd_target);
+    }
 #endif
     game_choice_renderer_render();
 	

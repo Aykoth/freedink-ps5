@@ -1,5 +1,6 @@
 
 #ifdef HAVE_CONFIG_H
+#include "IOGfxSurfaceSW.h"
 #include <config.h>
 #endif
 
@@ -55,6 +56,9 @@ void BgTilesetsManager::loadSlot(int slot, char* relpath) {
 
 	SDL_Surface* image = ImageLoader::loadToBlitFormat(in);
 	slots[slot] = g_display->upload(image);
+#ifdef FREEDINK_ACCELERATED
+	static_cast<IOGfxSurfaceSW*>(slots[slot])->art = ImageLoader::fileHash;
+#endif
 
 	/* Note: attempting SDL_RLEACCEL showed no improvement for the
 	   memory usage, including when using a transparent color and

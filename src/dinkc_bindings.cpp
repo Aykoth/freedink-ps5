@@ -26,6 +26,9 @@
 #include <config.h>
 #endif
 
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+#include "wide.h"
+#endif
 #include "cheats.h"
 #include "dinkc_bindings.h"
 
@@ -643,6 +646,9 @@ void dc_copy_bmp_to_screen(int script, int* yield, int* preturnint, char* bmp_fi
 {
   log_info("copying BMP");
   copy_bmp(bmp_file);
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+  wide_covered(true);
+#endif
 }
 
 void dc_wait_for_button(int script, int* yield, int* preturnint)
@@ -1336,6 +1342,9 @@ void dc_fill_screen(int script, int* yield, int* preturnint, int palette_index)
 	if (palette_index < 0 || palette_index > 255)
 		palette_index = 0;
 	IOGFX_background->fill_screen(palette_index, GFX_ref_pal);
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+	wide_covered();
+#endif
 }
 
 void dc_load_game(int script, int* yield, int* preturnint, int game_slot)

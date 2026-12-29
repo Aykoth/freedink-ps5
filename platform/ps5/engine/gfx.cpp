@@ -35,7 +35,9 @@
 #include "DMod.h"
 #include "io_util.h"
 #include "gfx.h"
+#include "wide.h"
 #include "IOGfxPrimitives.h"
+void hd_name(IOGfxSurface *surf, const char *path);
 #include "IOGfxDisplaySW.h"
 #include "IOGfxDisplayGL2.h"
 #include "ImageLoader.h"
@@ -150,6 +152,16 @@ int gfx_init(bool dinkgl, bool windowed, char* splash_path) {
       SDL_Surface* image = ImageLoader::loadToBlitFormat(in);
       if (image != NULL)
         splash = g_display->upload(image);
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+      if (splash != NULL) {      /* its enhanced picture */
+        char *path = paths_dmodfile(splash_path);
+        FILE *own = fopen(path, "rb");
+        if (own == NULL) { free(path); path = paths_fallbackfile(splash_path); }
+        else fclose(own);
+        hd_name(splash, path);
+        free(path);
+      }
+#endif
     }
     if (splash == NULL) {
 	  log_error("Cannot load splash image %s", splash_path);
@@ -168,7 +180,13 @@ int gfx_init(bool dinkgl, bool windowed, char* splash_path) {
 
     fd_checkpoint("gfx: normal splash present\n");
  g_display->clear();
+#ifdef FREEDINK_HD_INTERFACE
+    wide_fill = true;
+#endif
     g_display->flipStretch(IOGFX_backbuffer);
+#ifdef FREEDINK_HD_INTERFACE
+    wide_fill = false;
+#endif
   }
 
 
@@ -225,6 +243,9 @@ bool gfx_set_truecolor(bool on)
  */
 void gfx_quit()
 {
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+  wide_quit();
+#endif
   gfx_fonts_quit();
 
   sprites_unload();

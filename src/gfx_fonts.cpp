@@ -57,7 +57,12 @@ static TTF_Font *system_font = NULL;
 /* Current font parameters */
 static SDL_Color text_color;
 
-static TTF_Font *load_default_font();
+static TTF_Font *load_default_font(int size = FONT_SIZE);
+#ifdef FREEDINK_ACCELERATED
+#include "IOGfxSurfaceSW.h"
+static TTF_Font *dialog_font_hd = NULL;
+TTF_Font *gfx_fonts_hd_dialog() { return dialog_font_hd; }
+#endif
 
 
 SDL_Color font_colors[16];
@@ -144,6 +149,10 @@ int gfx_fonts_init()
   if (dialog_font == NULL)
     return -1; /* error message set by load_default_font */
   setup_font(dialog_font);
+#ifdef FREEDINK_ACCELERATED
+  dialog_font_hd = load_default_font(FONT_SIZE * HD_SCALE);
+  if (dialog_font_hd) setup_font(dialog_font_hd);
+#endif
 
   gfx_fonts_init_colors();
 
@@ -155,6 +164,10 @@ int gfx_fonts_init()
  */
 void gfx_fonts_quit(void)
 {
+#ifdef FREEDINK_ACCELERATED
+  if (dialog_font_hd != NULL) TTF_CloseFont(dialog_font_hd);
+  dialog_font_hd = NULL;
+#endif
   if (dialog_font != NULL)
     {
       TTF_CloseFont(dialog_font);
@@ -175,7 +188,7 @@ void gfx_fonts_quit(void)
 /**
  * Default font from resources and pkgdatadir
  */
-static TTF_Font *load_default_font() {
+static TTF_Font *load_default_font(int size) {
   TTF_Font *font_object = NULL;
   SDL_RWops* rwops = NULL;
 
@@ -205,7 +218,7 @@ static TTF_Font *load_default_font() {
       return NULL;
     }
 
-  font_object = TTF_OpenFontRW(rwops, 1, FONT_SIZE);
+  font_object = TTF_OpenFontRW(rwops, 1, size);
   if (font_object == NULL)
     {
       log_error("Could not open font 'LiberationSans-Regular.ttf': %s", TTF_GetError());
@@ -249,6 +262,13 @@ int initfont(char* fontname) {
       else
 	{
 	  new_font = TTF_OpenFont(path, FONT_SIZE);
+#ifdef FREEDINK_ACCELERATED
+	  if (new_font != NULL) {
+	    if (dialog_font_hd != NULL) TTF_CloseFont(dialog_font_hd);
+	    dialog_font_hd = TTF_OpenFont(path, FONT_SIZE * HD_SCALE);
+	    if (dialog_font_hd != NULL) setup_font(dialog_font_hd);
+	  }
+#endif
 	  if (new_font == NULL)
 	    log_error("TTF_OpenFont: %s", TTF_GetError());
 	  free(path);
@@ -505,7 +525,7 @@ int print_text_wrap_getcmds(char *str, rect* box,
 					dst.x -= img->w / 2;
 				}
 				dst.y = y + res_height;
-				TextCommand cmd = {img, src, dst};
+				TextCommand cmd = {img, src, dst, font_type == FONT_DIALOG ? pline : "", color};
 				cmds->push_back(cmd);
 			}
 		}
@@ -525,6 +545,9 @@ void print_text_cmds(std::vector<TextCommand>* cmds) {
 		if (!truecolor)
 			it->img = ImageLoader::convertToPaletteFormat(it->img);
 		IOGfxSurface* surf = g_display->upload(it->img);
+#ifdef FREEDINK_ACCELERATED
+		if (!it->text.empty()) static_cast<IOGfxSurfaceSW*>(surf)->text = {{it->text, it->color, {0, 0, it->img->w, it->img->h}, {0, 0, it->img->w, it->img->h}}};
+#endif
 		IOGFX_backbuffer->blit(surf, &it->src, &it->dst);
 		delete surf;
 	}
@@ -570,6 +593,12 @@ IOGfxSurface* print_text_flatten_cmds(std::vector<TextCommand>* cmds) {
 	SDL_FillRect(flat, NULL, key);
 	SDL_SetColorKey(flat, SDL_TRUE, key);
 
+#ifdef FREEDINK_ACCELERATED
+	std::vector<HdTextLine> words;
+	for (const TextCommand &c : *cmds)
+		if (!c.text.empty()) words.push_back({c.text, c.color, c.src, {c.dst.x-min_x, c.dst.y-min_y, c.img->w, c.img->h}});
+	if (words.size() != cmds->size()) words.clear();
+#endif
 	// Blit all texts
 	for (std::vector<TextCommand>::iterator it = cmds->begin(); it != cmds->end(); ++it) {
 		// Normalize coordinates
@@ -580,10 +609,14 @@ IOGfxSurface* print_text_flatten_cmds(std::vector<TextCommand>* cmds) {
 		SDL_FreeSurface(it->img);
 	}
 	cmds->clear();
-	TextCommand cmd = {flat, {0,0,flat->w,flat->h}, {min_x,min_y,0,0}};
+	TextCommand cmd = {flat, {0,0,flat->w,flat->h}, {min_x,min_y,0,0}, "", {}};
 	cmds->push_back(cmd);
 
-	return g_display->upload((*cmds)[0].img);
+	IOGfxSurface* flat_surf = g_display->upload((*cmds)[0].img);
+#ifdef FREEDINK_ACCELERATED
+	static_cast<IOGfxSurfaceSW*>(flat_surf)->text = words;
+#endif
+	return flat_surf;
 }
 
 int print_text_wrap(char *str, rect* box,

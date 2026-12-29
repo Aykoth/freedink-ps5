@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.0
+
+- Enhanced graphics at four times the original size for the game, its menus and add-ons, made from the player's own files by the new program FreeDink HD Art. Options > Graphics: Enhanced or Original.
+- The GPU draws sprites and ground at that size.
+- Widescreen: the land beside the screen (default), stone sides, or the original 4:3. Options > Screen.
+- Output follows the TV: 4K when the PS5 sends 4K, else 1080p. Options > Output can hold it at 1080p.
+- Quick save (hold L3) and quick load (hold R3), one per quest.
+- Add-ons that use extra keyboard keys get L1, R1, L2 and R2; the pause menu shows and changes them.
+- Cheats and quick save also in add-ons with their own pause menu. Cheats go off when another quest is opened.
+- The load list looks like the save list; Circle returns to the pause menu.
+- A button that closes a menu no longer casts magic or attacks.
+- Faster change of screens.
+
 ## v0.9.0
 
 - Presentation uses the accelerated OpenGL driver. The game picture itself is still drawn by the CPU; upload, scaling and presentation are accelerated.

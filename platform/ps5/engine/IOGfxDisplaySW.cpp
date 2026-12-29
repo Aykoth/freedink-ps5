@@ -12,6 +12,12 @@ extern "C" void fd_checkpoint(const char *);
 
 #ifdef FREEDINK_ACCELERATED
 #include "graphics_stats.h"
+#include "gfx.h"
+#ifdef FREEDINK_HD_INTERFACE
+#include "wide.h"
+#include "freedink.h"
+#include "hd_settings.h"
+#endif
 #endif
 
 IOGfxDisplaySW::IOGfxDisplaySW(int w, int h, bool truecolor, Uint32 flags)
@@ -19,6 +25,7 @@ IOGfxDisplaySW::IOGfxDisplaySW(int w, int h, bool truecolor, Uint32 flags)
 	  render_texture_linear(NULL), render_texture_nearest(NULL), rgb_screen(NULL) {
 #ifdef FREEDINK_ACCELERATED
 	screen_texture = NULL;
+	SDL_zeroa(side_texture);
 #endif
 }
 
@@ -29,6 +36,19 @@ IOGfxDisplaySW::~IOGfxDisplaySW() {
 #ifdef FREEDINK_ACCELERATED
 /* GPU renderer or nothing: the software renderer was retired after the PS5 runs of 2026-12-26. */
 bool IOGfxDisplaySW::open() {
+#ifdef FREEDINK_HD_INTERFACE
+	const int first_w = w, first_h = h;
+	if (hd_4k_begin()) {
+		SDL_SetHint("SDL_PS5_DISPLAY_MODE", "3840x2160");
+		if (openSized()) return true;
+		hd_4k_failed();
+		w = first_w; h = first_h;
+	}
+	SDL_SetHint("SDL_PS5_DISPLAY_MODE", "1920x1080");
+#endif
+	return openSized();
+}
+bool IOGfxDisplaySW::openSized() {
 	const int req_w = w, req_h = h;
 	SDL_RendererInfo info;
 	SDL_zero(info);
@@ -58,6 +78,7 @@ bool IOGfxDisplaySW::open() {
 	}
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	graphics_stats_reset(info.name);
+	hd_art_start(renderer);
 	return true;
 }
 
@@ -88,6 +109,9 @@ bool IOGfxDisplaySW::open() {
 #endif
 
 void IOGfxDisplaySW::close() {
+#ifdef FREEDINK_ACCELERATED
+	hd_art_stop();
+#endif
 	if (render_texture_linear) SDL_DestroyTexture(render_texture_linear);
 	render_texture_linear = NULL;
 	if (render_texture_nearest) SDL_DestroyTexture(render_texture_nearest);
@@ -95,6 +119,7 @@ void IOGfxDisplaySW::close() {
 #ifdef FREEDINK_ACCELERATED
 	if (screen_texture) SDL_DestroyTexture(screen_texture);
 	screen_texture = NULL;
+	for (SDL_Texture *&t : side_texture) { if (t) SDL_DestroyTexture(t); t = NULL; }
 	graphics_stats_flush();
 #endif
 	if (rgb_screen) SDL_FreeSurface(rgb_screen);
@@ -317,6 +342,59 @@ void gfx_fade_apply(SDL_Surface* screen, int brightness) {
 	SDL_UnlockSurface(screen);
 }
 
+#if defined(FREEDINK_ACCELERATED) && defined(FREEDINK_HD_INTERFACE)
+bool IOGfxDisplaySW::drawSides(const SDL_Rect &middle) {
+	WideSide side[2];
+	if (middle.w >= w || !wide_show(side)) return true;
+	SDL_Color colors[256];
+	float light = SDL_clamp(brightness, 0, 256) / 256.f;
+	if (!truecolor && side[0].picture) memcpy(colors, GFX_ref_pal, sizeof colors);  /* the picture has colours of its own */
+	else if (!truecolor) gfx_palette_get_phys(colors);
+	const float f = middle.h / 480.f;
+	bool ok = true;
+	for (int i = 0; i < 4; i++) {
+		IOGfxSurfaceSW *from = i & 1 ? side[i / 2].strip : side[i / 2].panel;
+		if (!from) continue;
+		SDL_Texture *t = from->mirrorTexture();
+		if (!t) {
+			if (!side_texture[i]) side_texture[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING, from->w, from->h);
+			t = side_texture[i];
+			SDL_Surface *image = from->image, *rgb = image;
+			if (!truecolor) {      /* same colours as the picture in the middle */
+				rgb = SDL_CreateRGBSurfaceWithFormat(0, image->w, image->h, 32, SDL_PIXELFORMAT_RGB888);
+				SDL_Color keep[256];
+				memcpy(keep, image->format->palette->colors, sizeof keep);
+				SDL_SetPaletteColors(image->format->palette, colors, 0, 256);
+				ok = rgb && SDL_BlitSurface(image, NULL, rgb, NULL) == 0 && ok;
+				SDL_SetPaletteColors(image->format->palette, keep, 0, 256);
+			}
+			ok = t && rgb && SDL_UpdateTexture(t, NULL, rgb->pixels, rgb->pitch) == 0 && ok;
+			if (rgb != image) SDL_FreeSurface(rgb);
+			if (!t) continue;
+			SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+		}
+		const bool strip = i & 1, right = i / 2;
+		const float shown = strip ? side[i / 2].shown : 1;
+		if (shown <= 0) continue;
+		/* The panel and a locked screen's scenery stay outside the picture; else the scenery covers the stone frame. */
+		const bool outside = !strip || side[i / 2].locked;
+		const float unit = from->mirrorTexture() ? HD_SCALE : 1;
+		const int part = outside ? WIDE_BAR : WIDE_STRIP, skip = outside && right ? WIDE_STRIP - WIDE_BAR : 0;
+		SDL_Rect src = {int(skip * unit), 0, int(part * unit), int(from->h * unit)};
+		SDL_FRect dst = {middle.x + f * (right ? 620 + skip : -WIDE_BAR), float(middle.y), part * f, from->h * f};
+		const Uint8 c = Uint8(255 * light * (strip && side[i / 2].locked ? 0.4f : 1.f));
+		SDL_SetTextureColorMod(t, c, c, c);
+		SDL_SetTextureAlphaMod(t, Uint8(255 * shown));
+		SDL_SetTextureBlendMode(t, shown < 1 ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+		ok = SDL_RenderCopyF(renderer, t, &src, &dst) == 0 && ok;
+		SDL_SetTextureColorMod(t, 255, 255, 255);
+		SDL_SetTextureAlphaMod(t, 255);
+		SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+	}
+	return ok;
+}
+#endif
+
 void IOGfxDisplaySW::flip(IOGfxSurface* backbuffer, SDL_Rect* dstrect,
 						  bool interpolation, bool hwflip) {
 	/* For now we do all operations on the CPU side and perform a big
@@ -357,18 +435,49 @@ void IOGfxDisplaySW::flip(IOGfxSurface* backbuffer, SDL_Rect* dstrect,
 #ifdef FREEDINK_ACCELERATED
 	SDL_Texture *texture = interpolation ? render_texture_linear : render_texture_nearest;
 	frame.converted = SDL_GetPerformanceCounter();
-	bool ok = SDL_UpdateTexture(texture, NULL, source->pixels, source->pitch) == 0;
+	IOGfxSurfaceSW *enhanced = interpolation ? dynamic_cast<IOGfxSurfaceSW*>(backbuffer) : NULL;
+	if (enhanced && enhanced->mirrorTexture()) texture = enhanced->mirror; else enhanced = NULL;
+	bool ok = enhanced || SDL_UpdateTexture(texture, NULL, source->pixels, source->pitch) == 0;
 	frame.uploaded = SDL_GetPerformanceCounter();
 	/* Several callers present without clear(). A GPU back buffer does not keep
 	   the last frame, so the side bars must be cleared every time. */
 	if (hwflip) ok = SDL_RenderClear(renderer) == 0 && ok;
-	ok = SDL_RenderCopy(renderer, texture, NULL, dstrect) == 0 && ok;
+	if (enhanced) {
+		const Uint8 b = brightness >= 256 ? 255 : brightness <= 0 ? 0 : Uint8(brightness * 255 / 256);
+		SDL_SetTextureColorMod(texture, b, b, b);
+	}
+	const SDL_Rect *part = NULL;
+#ifdef FREEDINK_HD_INTERFACE
+	SDL_Rect lower, screen = {0, 0, w, h};
+	if (wide_fill && hwflip && dstrect && dstrect->w < w && wide_shape() != SHAPE_4_3
+	    && SDL_QueryTexture(texture, NULL, NULL, &lower.w, &lower.h) == 0) {
+		const int seen = lower.w * h / w;
+		lower = {0, lower.h - seen, lower.w, seen}; part = &lower; dstrect = &screen;
+	}
+#endif
+	ok = SDL_RenderCopy(renderer, texture, part, dstrect) == 0 && ok;
+	if (enhanced) {
+		SDL_SetTextureColorMod(texture, 255, 255, 255);
+		enhanced->showWords(dstrect ? *dstrect : SDL_Rect{0, 0, w, h});
+		hd_art_frame();
+	}
+#ifdef FREEDINK_HD_INTERFACE
+	if (hwflip && dstrect && backbuffer == IOGFX_backbuffer) {
+		const int bar = dstrect->w < w && wide_shape() != SHAPE_4_3 ? WIDE_BAR : 0;
+		const bool done = hd_menu_sides(*dstrect, bar, brightness) || (showb.active && hd_picture_sides(*dstrect, bar, brightness));
+		ok = (done || drawSides(*dstrect)) && ok;
+	}
+#endif
 	if (!ok) graphics_stats_error(SDL_GetError());
 	if (hwflip) {
 		frame.drawn = SDL_GetPerformanceCounter();
 		SDL_RenderPresent(renderer);
 		frame.presented = SDL_GetPerformanceCounter();
 		graphics_stats_frame(frame);
+#ifdef FREEDINK_HD_INTERFACE
+		static int shown = 0;
+		if (shown < 3 && ++shown == 3) hd_4k_works();
+#endif
 	}
 #else
 	if (interpolation) {
@@ -436,5 +545,9 @@ IOGfxSurface* IOGfxDisplaySW::allocBuffer(int surfW, int surfH) {
 	if (!truecolor)
 		SDL_SetPaletteColors(image->format->palette, GFX_ref_pal, 0, 256);
 
-	return new IOGfxSurfaceSW(image);
+	IOGfxSurfaceSW *screen = new IOGfxSurfaceSW(image);
+#ifdef FREEDINK_ACCELERATED
+	screen->buffer = true;
+#endif
+	return screen;
 }

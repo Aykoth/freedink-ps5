@@ -5,6 +5,7 @@
 #include "input.h"
 #include "game_engine.h"
 #include "game_choice.h"
+#include "freedink.h"
 #include "gfx_fonts.h"
 #include "dinkc.h"
 #include "hd_controller.h"
@@ -12,9 +13,17 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include "live_sprites_manager.h"
+// Reopening the pause script after Circle is not exercised here.
+void kill_script(int) {}
+int load_script(char*, int) { return 0; }
+int locate(int, char*) { return 0; }
+struct sp spr[MAX_SPRITES_AT_ONCE];
 
 extern void check_joystick();
 struct wait_for_button wait4b{};
+struct show_bmp showb{};
+int show_inventory=0;
 struct player_info play{};
 struct refinfo *rinfo[MAX_SCRIPTS]={};
 Uint32 thisTickCount=0;
@@ -183,6 +192,14 @@ int main(int argc,char **argv) {
     check_joystick(); assert(sjoy.rightd);
     assert(SDL_JoystickSetVirtualAxis(jinfo,0,0)==0);
     check_joystick();
+    // The map closes while its button is held: no magic until that button is pressed again.
+    showb.active=1; button(0,true); showb.active=0;
+    check_joystick(); assert(!sjoy.joybit[ACTION_MAGIC] && !sjoy.button[ACTION_MAGIC]);
+    check_joystick(); assert(!sjoy.joybit[ACTION_MAGIC]);
+    button(0,false); button(0,true);
+    assert(sjoy.joybit[ACTION_MAGIC] && sjoy.button[ACTION_MAGIC]);
+    button(0,false);
+    puts("PASS: the button that closes the map does not cast magic");
     puts("PASS: raw edges, remapped gameplay actions, movement, reserved Options");
 
     choice(2,"dialog","Second");
@@ -193,6 +210,7 @@ int main(int argc,char **argv) {
     assert(!game_choice.active && result==1 && ran==1);
     button(0,false);
     choice(11,"start-2","Nevermind");
+    strcpy(game_choice.line[1],"Slot 1 - 0:10 - Level 1");
     button(1,true);game_choice_logic();
     assert(!game_choice.active && result==11 && ran==1);
     button(1,false);

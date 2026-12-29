@@ -10,6 +10,19 @@
 #include "gfx_palette.h"
 #include "ImageLoader.h"
 
+#ifdef FREEDINK_ACCELERATED
+#include "IOGfxSurfaceSW.h"
+#endif
+
+// Which picture this is, for enhanced graphics.
+void hd_name(IOGfxSurface *surf, const char *path) {
+#ifdef FREEDINK_ACCELERATED
+	size_t size = 0; void *data = SDL_LoadFile(path, &size);
+	if (data) static_cast<IOGfxSurfaceSW*>(surf)->art = hd_sprite_key(data, size, HD_KEY_NONE);
+	SDL_free(data);
+#endif
+}
+
 /* Used to implement DinkC's copy_bmp_to_screen(). Difference with
    show_cmp: does not set showb.* (wait for button), install the image
    to lpDDSTwo (background) and not lpDDSBack (screen double
@@ -40,6 +53,7 @@ void copy_bmp(char* name) {
 				ImageLoader::blitFormat->format->palette->colors, 0, 256);
 	}
 	IOGfxSurface* surf = g_display->upload(image);
+	hd_name(surf, fullpath);
 	IOGFX_background->blit(surf, NULL, NULL);
 	delete surf;
 
@@ -71,6 +85,10 @@ void show_bmp(char* name, int script) {
 				ImageLoader::blitFormat->format->palette->colors, 0, 256);
 	}
 	IOGfxSurface* surf = g_display->upload(image);
+	hd_name(surf, fullpath);
+#ifdef FREEDINK_ACCELERATED
+	hd_picture_named(static_cast<IOGfxSurfaceSW*>(surf)->art);
+#endif
 	IOGFX_tmp1->blit(surf, NULL, NULL);
 	delete surf;
 

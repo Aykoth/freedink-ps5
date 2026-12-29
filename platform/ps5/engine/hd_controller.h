@@ -32,5 +32,6 @@ extern uint32_t hd_physical_held;
 extern uint32_t hd_physical_pressed;
 extern bool hd_cross_pressed;
 extern bool hd_circle_pressed;
+extern bool hd_circle_used;    // it closed a menu: no magic until it is released
 extern bool hd_options_pressed;
 extern bool hd_any_button_pressed;

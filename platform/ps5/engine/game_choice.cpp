@@ -37,6 +37,7 @@
 #include "paths.h"
 #include "dinkc.h"
 #include "hd_controller.h"
+#include "live_sprites_manager.h"
 #endif
 
 struct game_choice_struct game_choice;
@@ -79,21 +80,33 @@ void game_choice_logic() {
 		return;
 
 #ifdef FREEDINK_HD_INTERFACE
-    // Only known base-campaign choices; preserve arbitrary D-Mod scripts.
-    if(hd_circle_pressed && hd_base_campaign() &&
+    // Circle goes back, in known lists only. Add-ons without a pause script of their own use the campaign's; lists
+    // are recognised by their words, so other scripts are left alone.
+    if(hd_circle_pressed &&
        game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
        rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
        !game_choice.buffer[0]) {
-        const char *name=rinfo[game_choice.script]->name;
+        const bool pause=!SDL_strcasecmp(rinfo[game_choice.script]->name,"escape");
+        const auto is=[](int i,const char *words){return !SDL_strcasecmp(game_choice.line[i],words) && game_choice.line_return[i]==i;};
         int cancel=0;
-        if((!SDL_strcasecmp(name,"start-2") || !SDL_strcasecmp(name,"escape")) &&
-           game_choice.last==11 && !SDL_strcasecmp(game_choice.line[11],"Nevermind") &&
-           game_choice.line_return[11]==11) cancel=11;
-        else if(!SDL_strcasecmp(name,"escape") && game_choice.last==6 &&
-                !SDL_strcasecmp(game_choice.line[5],"Continue") &&
-                game_choice.line_return[5]==5) cancel=5;
+        // Any list of saved games, to load or to save, and the save machine's first question.
+        if(game_choice.last==11 && is(11,"Nevermind") && !SDL_strncmp(game_choice.line[1],"Slot ",5)) cancel=11;
+        else if(game_choice.last==2 && is(1,"Save your game") && is(2,"Leave the strange machine")) cancel=2;
+        else if(pause && game_choice.last==6 && is(5,"Continue")) cancel=5;
+        else if(pause && game_choice.last==2 && is(2,"No, go back!")) cancel=2;
+        else if(pause && game_choice.last==2 && is(2,"I was just kidding, back to the action, please")) {
+            // The script itself can only return to the game from here: open the pause menu again.
+            hd_circle_pressed=hd_cross_pressed=false; hd_circle_used=true;
+            const int old=game_choice.script;
+            game_choice_stop();
+            kill_script(old);
+            const int again=load_script("escape",1000);
+            if(again && locate(again,(char*)"MAIN")) run_script(again);
+            else spr[1].freeze=0;
+            return;
+        }
         if(cancel) {
-            hd_circle_pressed=false;
+            hd_circle_pressed=false; hd_circle_used=true;
             hd_cross_pressed=false;
             sjoy.button[ACTION_ATTACK]=0;
             int script=game_choice.script;

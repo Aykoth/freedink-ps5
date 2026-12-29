@@ -22,6 +22,9 @@
  */
 
 #ifdef HAVE_CONFIG_H
+#ifdef FREEDINK_ACCELERATED
+#include "graphics_stats.h"
+#endif
 #include <config.h>
 #endif
 
@@ -305,6 +308,9 @@ void load_batch(bool playmidi)
  */
 void figure_out(char* line)
 {
+#ifdef FREEDINK_ACCELERATED
+  GraphicsTimer timer(STEP_FILES);
+#endif
   int myseq = 0, myframe = 0;
   int special = 0;
   int special2 = 0;

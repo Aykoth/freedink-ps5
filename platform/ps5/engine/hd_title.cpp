@@ -13,7 +13,10 @@
 #include "paths.h"
 #include "SDL_mixer.h"
 #include "hd_settings.h"
+#include "hd_art.h"
 #include "hd_controller.h"
+#include "quick_save.h"
+#include "wide.h"
 #include "cheats.h"
 #ifdef FREEDINK_DMOD_SELECTOR
 #include "../online/dmod_store.h"
@@ -174,6 +177,18 @@ int continue_slot=0;
 bool about_open=false, options_open=false, controller_open=false, cheats_open=false;
 int cheat_row=0;
 int option_row=0, controller_row=0;
+bool output_at_start=true;
+// Rows top to bottom; 6 is the graphics switch, only there when enhanced pictures are installed; 7 the screen shape, 8 the output size.
+const int options_all[]={0,1,6,7,8,2,3,4,5}, options_plain[]={0,1,7,8,2,3,4,5};
+int option_count() {return hd_enhanced_available()?9:8;}
+const int *options_shown() {return hd_enhanced_available()?options_all:options_plain;}
+const char *screen_shapes[]={"Screen     < Original 4:3 >","Screen     < Wide >","Screen     < Wide, stone sides >"};
+const char *screen_hints[]={"Black bars left and right","Shows the land beside the screen","The original screen between stone"};
+int option_next(int row,int step) {
+    const int n=option_count(), *o=options_shown(); int i=0;
+    while(i<n-1 && o[i]!=row) ++i;
+    return o[(i+step+n)%n];
+}
 bool controller_saved=true;
 HdGamepadCapture controller_capture;
 bool controller_rejected=false;
@@ -273,6 +288,8 @@ bool prepare() {
         if(!hd::font(FD_DATA_PATH("/hd/interface/font_normal.rtfont"),about_font)) {
             SDL_FreeSurface(about_panel); about_panel=nullptr;
         }
+        static hd::Font twice={};
+        if(hd::font(FD_DATA_PATH("/hd/interface/font_normalx2.rtfont"),twice)) hd_menu_font(about_font,twice);
     }
     if(ready) {
         #ifdef FREEDINK_DMOD_SELECTOR
@@ -303,7 +320,7 @@ bool prepare() {
 void draw_back(bool active, int y=332, int h=48) {
     if(active) {
         SDL_Rect highlight={100,y,440,h};
-        SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
+        hd_menu_fill(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
     }
     const int labelw=about_font.text("Back");
     int labelx=(640-labelw)/2;
@@ -311,7 +328,7 @@ void draw_back(bool active, int y=332, int h=48) {
         const int size=h-6;
         const int x=(640-size-8-labelw)/2;
         SDL_Rect arrow=SDL_Rect{x,y+3,size,size};
-        SDL_BlitScaled(back_arrow,nullptr,frame,&arrow);
+        hd_menu_scaled(back_arrow,nullptr,frame,&arrow);
         labelx=x+size+8;
     }
     SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
@@ -321,7 +338,7 @@ void draw_back(bool active, int y=332, int h=48) {
 void draw_setting_row(int y, int h, bool active, const char *label, const char *value=nullptr) {
     if(active) {
         SDL_Rect highlight={100,y,440,h};
-        SDL_FillRect(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
+        hd_menu_fill(frame,&highlight,SDL_MapRGB(frame->format,91,55,28));
     }
     SDL_SetSurfaceColorMod(about_font.atlas,active?255:40,active?224:30,active?155:12);
     int baseline=y+(h-about_font.line)/2;
@@ -340,13 +357,13 @@ void draw_dmod_scrollbar(int count,int top) {
     int offset=0,thumb=0;
     if(!dmod_scrollbar(count,5,top,196,offset,thumb))return;
     SDL_Rect track={551,130,12,196};
-    SDL_FillRect(frame,&track,SDL_MapRGB(frame->format,91,55,28));
+    hd_menu_fill(frame,&track,SDL_MapRGB(frame->format,91,55,28));
     SDL_Rect interior={553,132,8,192};
-    SDL_FillRect(frame,&interior,SDL_MapRGB(frame->format,154,119,66));
+    hd_menu_fill(frame,&interior,SDL_MapRGB(frame->format,154,119,66));
     SDL_Rect grip={552,130+offset,10,thumb};
-    SDL_FillRect(frame,&grip,SDL_MapRGB(frame->format,218,188,111));
+    hd_menu_fill(frame,&grip,SDL_MapRGB(frame->format,218,188,111));
     SDL_Rect edge={553,130+offset,1,thumb};
-    SDL_FillRect(frame,&edge,SDL_MapRGB(frame->format,247,216,149));
+    hd_menu_fill(frame,&edge,SDL_MapRGB(frame->format,247,216,149));
 }
 bool menu_back() {
     return hd_circle_pressed || hd_options_pressed ||
@@ -358,7 +375,7 @@ void consume_menu_edges() {
     hd_physical_pressed=0;
 }
 bool draw(int i, SDL_Rect dst) {
-    return SDL_BlitScaled(images[i],nullptr,frame,&dst)==0;
+    return hd_menu_scaled(images[i],nullptr,frame,&dst)==0;
 }
 }
 static int dmod_scroll_direction=0;
@@ -374,6 +391,7 @@ static int dmod_scroll_step() {
     return 0;
 }
 bool hd_title_input(int cursor) {
+    static const bool started=(output_at_start=hd_output_automatic(),true); (void)started;
     int actions[3];
     if(cursor!=1) return false;
     if(!title_bindings(actions) || !prepare()) {
@@ -557,7 +575,7 @@ bool hd_title_input(int cursor) {
     }
     if(options_open) {
         if(sjoy.upd || sjoy.downd) {
-            option_row=(option_row+(sjoy.downd?1:5))%6;
+            option_row=option_next(option_row,sjoy.downd?1:-1);
             volume_direction=0;
             hd_title_click();
         }
@@ -585,9 +603,15 @@ bool hd_title_input(int cursor) {
         }
         if(menu_back() || (option_row==5 && hd_cross_pressed)) {
             options_open=false; volume_direction=0; hd_title_click();
-            if(hd_truecolor_wanted()!=(truecolor!=0)) {ps5_reload_campaign();entered=false;}
+            if((hd_truecolor_wanted()||hd_enhanced_wanted())!=(truecolor!=0)) {ps5_reload_campaign();entered=false;}
         } else if(option_row==2 && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
             settings_saved=hd_video_settings_set(!hd_truecolor_wanted());hd_title_click();
+        } else if(option_row==6 && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
+            settings_saved=hd_enhanced_set(!hd_enhanced_wanted());hd_title_click();
+        } else if(option_row==7 && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
+            settings_saved=wide_set_shape((wide_shape()+(sjoy.leftd?SHAPES-1:1))%SHAPES);hd_title_click();
+        } else if(option_row==8 && (hd_cross_pressed || sjoy.leftd || sjoy.rightd)) {
+            settings_saved=hd_output_set(!hd_output_automatic());hd_title_click();
         } else if(option_row==4 && hd_cross_pressed) {
             cheats_open=true;cheat_row=0;volume_direction=0;hd_title_click();
         } else if(option_row==3 && hd_cross_pressed) {
@@ -641,7 +665,7 @@ bool hd_title_input(int cursor) {
                    game_choice.script>0 && game_choice.script<MAX_SCRIPTS &&
                    rinfo[game_choice.script] && rinfo[game_choice.script]->name &&
                    !SDL_strcasecmp(rinfo[game_choice.script]->name,"start-2") &&
-                   game_choice.line_return[continue_slot]==continue_slot) {
+                   (continue_slot==QUICK_SLOT || game_choice.line_return[continue_slot]==continue_slot)) {
                     int script=game_choice.script;
                     game_choice_stop();
                     *presult=continue_slot;
@@ -659,12 +683,15 @@ bool hd_title_render(SDL_Surface *target) {
         c.active && c.script>0 && c.script<MAX_SCRIPTS && rinfo[c.script] && rinfo[c.script]->name &&
         !SDL_strcasecmp(rinfo[c.script]->name,"start-2") && c.last==11;
     if(!target || target->w!=640 || target->h!=480 || (!loading && !title_bindings(actions)) || !prepare()) return false;
+    hd_menu_begin(frame,0,0);
     if(!draw(0,{0,0,640,480})) return false;
+    if(truecolor) hd_menu_backdrop(images[0],{0,0,640,480});
     // Original HD sheet: four vertical frames, 125 ms per frame.
     SDL_Surface *fire=fire_frames[(SDL_GetTicks()/125)%4];
     if(fire) {
         SDL_Rect dst={0,320,640,160};
-        SDL_BlitScaled(fire,nullptr,frame,&dst);
+        hd_menu_scaled(fire,nullptr,frame,&dst);
+        if(truecolor) hd_menu_backdrop(fire,dst);
     }
     if(!draw(1,{64,30,512,256})) return false;
     SDL_Rect buttons[]={{64,300,160,50},{240,300,160,50},{519,390,81,40},{416,300,160,50},{35,385,130,50},{188,385,130,50},{341,385,130,50}};
@@ -690,7 +717,7 @@ bool hd_title_render(SDL_Surface *target) {
         if(!loading && i==selected && glows[i]) {
             int px=SDL_max(1,6*w/images[i+2]->w),py=SDL_max(1,6*h/images[i+2]->h);
             SDL_Rect halo={r.x-px,r.y-py,r.w+2*px,r.h+2*py};
-            SDL_BlitScaled(glows[i],nullptr,frame,&halo);
+            hd_menu_scaled(glows[i],nullptr,frame,&halo);
         }
         Uint8 shade=((i==3 && !continue_slot)||((i==4 || i==5) && !about_panel))?90:((i==selected || loading)?255:178);
         SDL_SetSurfaceColorMod(images[i+2],shade,shade,shade);
@@ -700,7 +727,7 @@ bool hd_title_render(SDL_Surface *target) {
     }
     if(dmods_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        hd_menu_blit(about_panel,nullptr,frame,&panel);
 #ifdef FREEDINK_DMOD_ONLINE
         if(!online_open)
 #endif
@@ -816,12 +843,12 @@ bool hd_title_render(SDL_Surface *target) {
     }
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
-        const char *lines[]={"About GNU FreeDink 0.9.0","Dink Smallwood - Seth A. Robinson / RTsoft",
+        hd_menu_blit(about_panel,nullptr,frame,&panel);
+        const char *lines[]={"About GNU FreeDink 1.0.0","Dink Smallwood - Seth A. Robinson / RTsoft",
             "GNU FreeDink - Sylvain Beucler and contributors",
             "Native PS5 port - Aykoth","PS5 graphics - ps5-opengl by BlackBearReloaded, Mesa",
-            "Free software, GNU GPL v3 or later. No warranty.",
-            "Game assets supplied by the player","Source: github.com/Aykoth/freedink-ps5"};
+            "Enhanced graphics - made with Real-ESRGAN",
+            "Free software, GNU GPL v3 or later. No warranty.","Source: github.com/Aykoth/freedink-ps5"};
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         for(int i=0;i<8;++i) {
             int w=about_font.text(lines[i]);
@@ -834,19 +861,19 @@ bool hd_title_render(SDL_Surface *target) {
     }
     if(cheats_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        hd_menu_blit(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         int w=about_font.text("Cheats");
         about_font.text("Cheats",frame,(640-w)/2,92);
         for(int i=0;i<Cheats::rows;++i)
             draw_setting_row(126+i*48,44,cheat_row==i,Cheats::label(i),cheats().value(i));
         draw_back(cheat_row==Cheats::rows,323,44);
-        const char *hint="Off again when the game is closed";
+        const char *hint="Off again in another quest or when closed";
         w=about_font.text(hint);
         about_font.text(hint,frame,(640-w)/2,375);
     } else if(controller_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        hd_menu_blit(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         int w=about_font.text("Gamepad options");
         about_font.text("Gamepad options",frame,(640-w)/2,84);
@@ -877,22 +904,30 @@ bool hd_title_render(SDL_Surface *target) {
         }
     } else if(options_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
-        SDL_BlitSurface(about_panel,nullptr,frame,&panel);
+        hd_menu_blit(about_panel,nullptr,frame,&panel);
         SDL_SetSurfaceColorMod(about_font.atlas,40,30,12);
         int w=about_font.text("Options");
         about_font.text("Options",frame,(640-w)/2,92);
-        for(int i=0;i<2;++i) {
+        const int rows=option_count(), step=rows==9?27:30;
+        for(int i=0;i<rows-1;++i) {
+            const int row=options_shown()[i];
             char label[80];
-            SDL_snprintf(label,sizeof(label),"%s     < %d%% >",i==0?"Music volume":"Sound effects",
-                (i==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
-            draw_setting_row(121+i*41,37,option_row==i,label);
+            if(row<2) SDL_snprintf(label,sizeof(label),"%s     < %d%% >",row==0?"Music volume":"Sound effects",
+                (row==0?Mix_VolumeMusic(-1):Mix_MasterVolume(-1))*100/MIX_MAX_VOLUME);
+            else SDL_snprintf(label,sizeof(label),"%s",
+                row==6?(hd_enhanced_wanted()?"Graphics     < Enhanced >":"Graphics     < Original >"):
+                row==7?screen_shapes[wide_shape()]:
+                row==8?(hd_output_automatic()?"Output     < Automatic >":"Output     < 1080p >"):
+                row==2?(hd_truecolor_wanted()||hd_enhanced_wanted()?"Colors     < True color >":"Colors     < Original >"):
+                row==3?"Gamepad options":"Cheats");
+            draw_setting_row((rows==9?118:121)+i*step,step-4,option_row==row,label);
         }
-        draw_setting_row(203,37,option_row==2,hd_truecolor_wanted()?"Colors     < True color >":"Colors     < Original >");
-        draw_setting_row(244,37,option_row==3,"Gamepad options");
-        draw_setting_row(285,37,option_row==4,"Cheats");
-        draw_back(option_row==5,328,40);
+        draw_back(option_row==5,rows==9?333:332,40);
         const char *status=settings_saved?
-            (option_row<2?"Left / Right to adjust":option_row==2?"True color suits newer D-Mods":""): "Could not save settings";
+            (option_row<2?"Left / Right to adjust":option_row==2?(hd_enhanced_wanted()?"Enhanced graphics use true color":"True color suits newer D-Mods"):
+             option_row==7?screen_hints[wide_shape()]:
+             option_row==8?(hd_output_automatic()!=output_at_start?"Close the game and start it again":hd_output_automatic()?hd_4k_running()?"Follows your TV: 4K now":"Follows your TV: 1080p now":"1080p on every TV"):
+             option_row==6?"Enhanced shows the larger pictures":""): "Could not save settings";
         w=about_font.text(status);
         about_font.text(status,frame,(640-w)/2,375);
     }

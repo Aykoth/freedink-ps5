@@ -40,6 +40,9 @@ extern "C" void fd_checkpoint(const char *);
 #define _(String) gettext (String)
 
 #include "app.h"
+#include "cheats.h"
+#include "wide.h"
+#include <string>
 #include "SDL.h"
 #include "dinkini.h"
 #include "DMod.h"
@@ -70,6 +73,7 @@ extern bool gfx_set_truecolor(bool on);
 #endif
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_settings.h"
+#include "hd_art.h"
 #endif
 
 #ifdef __ANDROID__
@@ -443,7 +447,7 @@ int App::main(int argc, char *argv[]) {
 #ifdef FREEDINK_HD_INTERFACE
   hd_video_settings_load();
   if (truecolor) hd_video_settings_set(true); // --truecolor
-  truecolor = hd_truecolor_wanted();
+  truecolor = hd_truecolor_wanted() || hd_enhanced_wanted();
 #endif
   fd_checkpoint("before gfx_init\n");
   if (gfx_init(dinkgl, windowed, splash_path) < 0) {
@@ -509,11 +513,20 @@ void App::loop() {
             sfx_quit();sprites_unload();
             SDL_memset(seq,0,sizeof(seq));SDL_memset(GFX_k,0,sizeof(GFX_k));
             dinkini_quit();g_dmod.unload();
+            const std::string quest_before=paths_getdmoddir()?paths_getdmoddir():"";
             if(!paths_select_managed_dmod(campaign_id)) {
                 log_error("Campaign selection failed; reloading current campaign");
             }
+            // Not when the same quest only starts again, as after a change of the graphics option.
+            if(quest_before!=(paths_getdmoddir()?paths_getdmoddir():"")) cheats().all_off();
+#ifdef FREEDINK_ACCELERATED
+            hd_art_quest();
 #ifdef FREEDINK_HD_INTERFACE
-            if(!gfx_set_truecolor(hd_truecolor_wanted())) log_error("Could not change the color mode");
+            wide_quit();
+#endif
+#endif
+#ifdef FREEDINK_HD_INTERFACE
+            if(!gfx_set_truecolor(hd_truecolor_wanted() || hd_enhanced_wanted())) log_error("Could not change the color mode");
 #endif
             g_dmod.load(paths_getdmoddir());sfx_init();
             load_campaign_data(opt_version,dinkini_playmidi);init();

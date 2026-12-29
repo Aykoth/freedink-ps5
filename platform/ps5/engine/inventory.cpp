@@ -290,7 +290,7 @@ void process_item()
 #ifdef FREEDINK_HD_INTERFACE
   const bool native_menu=hd_base_campaign();
   if (native_menu && hd_circle_pressed) {
-      hd_cross_pressed=hd_circle_pressed=false;
+      hd_cross_pressed=hd_circle_pressed=false; hd_circle_used=true;
       SoundPlayEffect(17,22050,0,0,0);
       show_inventory=0;
       return;

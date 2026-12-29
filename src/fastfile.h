@@ -31,6 +31,6 @@
   extern struct FF_Handle* FastFileOpen(char *name);
   extern int FastFileClose(struct FF_Handle* pfe);
   extern SDL_RWops* FastFileLock(struct FF_Handle* pfe);
-  extern int FastFileLen(void *i);
+  extern int FastFileLen(struct FF_Handle* i);
 
 #endif

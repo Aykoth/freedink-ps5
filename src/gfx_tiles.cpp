@@ -22,6 +22,9 @@
  */
 
 #ifdef HAVE_CONFIG_H
+#ifdef FREEDINK_ACCELERATED
+#include "graphics_stats.h"
+#endif
 #include <config.h>
 #endif
 
@@ -30,6 +33,9 @@
 #include "editor_screen.h"
 #include "gfx.h"
 #include "log.h"
+#ifdef FREEDINK_ACCELERATED
+#include "hd_art.h"
+#endif
 
 /* Animated tiles current status */
 static unsigned int water_timer = 0;
@@ -65,8 +71,14 @@ void gfx_tiles_draw(IOGfxSurface** gfx_tiles, int srctileset_idx0, int srctile_s
 void gfx_tiles_draw_screen(IOGfxSurface** gfx_tiles, struct editor_screen_tilerefs* tilerefs)
 {
   int x = 0;
+#ifdef FREEDINK_ACCELERATED
+  { GraphicsTimer timer(STEP_GROUND); hd_ground_begin(gfx_tiles, tilerefs); }
+#endif
   for (; x < GFX_TILES_PER_SCREEN; x++)
     {
+#ifdef FREEDINK_ACCELERATED
+      hd_ground_tile(0, 0, x);
+#endif
       int srctileset_idx0 = tilerefs[x].square_full_idx0 / 128;
       int srctile_square_idx0 = tilerefs[x].square_full_idx0 % 128;
       gfx_tiles_draw(gfx_tiles, srctileset_idx0, srctile_square_idx0, x);
@@ -90,7 +102,12 @@ void process_animated_tiles(IOGfxSurface** gfx_tiles, struct editor_screen_tiler
 	  int start_full_idx0 = (8-1) * 128; // 8th tileset -> 896
 	  if (screen_square_full_idx0 >= start_full_idx0
 	      && screen_square_full_idx0 < (start_full_idx0 + 128))
+		{
+#ifdef FREEDINK_ACCELERATED
+		  hd_ground_tile(flip, 0, x);
+#endif
 		  gfx_tiles_draw(gfx_tiles, (8-1) + flip, screen_square_full_idx0 % 128, x);
+		}
 	}
     }
 	
@@ -108,7 +125,12 @@ void process_animated_tiles(IOGfxSurface** gfx_tiles, struct editor_screen_tiler
 	int start_full_idx0 = (19-1) * 128; // 19th tileset -> 2304
 	if (screen_square_full_idx0 >= start_full_idx0
 	    && screen_square_full_idx0 < (start_full_idx0 + 128))
+		{
+#ifdef FREEDINK_ACCELERATED
+		hd_ground_tile(0, fire_flip, x);
+#endif
 		gfx_tiles_draw(gfx_tiles, (19-1) + fire_flip, screen_square_full_idx0 % 128, x);
+		}
       }
   }
 }

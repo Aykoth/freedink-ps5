@@ -1,3 +1,6 @@
+#ifdef FREEDINK_ACCELERATED
+#include "hd_art.h"
+#endif
 #include "ImageLoader.h"
 
 #include "SDL.h"
@@ -13,6 +16,7 @@ SDL_Color GFX_ref_pal[256];
  * GFX_ref_pal may change, but not this surface's palette */
 // TODO: make IOGfxDisplaySW->blit *not* do any palette conversion, so we can get rid of this global
 SDL_Surface* ImageLoader::blitFormat = NULL;
+Uint64 ImageLoader::fileHash = 0;
 
 void ImageLoader::initBlitFormat(Uint32 format) {
 	Uint32 Rmask=0, Gmask=0, Bmask=0, Amask=0; int bpp=0;
@@ -33,6 +37,15 @@ SDL_Surface* ImageLoader::loadToBlitFormat(FILE* in) {
 	if (in == NULL)
 		return NULL;
 
+#ifdef FREEDINK_ACCELERATED
+	fileHash = 0;
+	if (hd_enhanced_available()) {
+		std::vector<Uint8> raw(65536); size_t n; Uint64 h = hd_hash(NULL, 0);
+		while ((n = fread(raw.data(), 1, raw.size(), in)) > 0) h = hd_hash(raw.data(), n, h);
+		if (!ferror(in)) fileHash = h;
+		rewind(in);
+	}
+#endif
 	SDL_RWops* rw = SDL_RWFromFP(in, /*autoclose=*/SDL_TRUE);
 	SDL_Surface* image = IMG_Load_RW(rw, 1);
 	if (blitFormat->format->format == SDL_PIXELFORMAT_INDEX8)
