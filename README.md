@@ -54,7 +54,10 @@ The PS5 must already be able to run homebrew, with ShadowMountPlus and ftpsrv.
 | [Game files](docs/GAME_ASSETS.md) | which files are needed and what is kept |
 | [Known issues](docs/KNOWN_ISSUES.md) | limits, and what to send with a report |
 | [Building](docs/BUILDING.md) | from the source package |
-| [Architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md) | written for earlier versions |
+| [How it works](docs/HOW_IT_WORKS.md) | the parts, and the folders on the console |
+| [Fixes](docs/FIXES.md), [build history](docs/BUILD_HISTORY.md) | faults and their causes, every build with its result |
+| [Reporting a problem](docs/REPORTS.md) | the report file of 1.0.1 (not released yet) |
+| [All documents](docs/README.md) | with those for earlier versions |
 | [Changelog](CHANGELOG.md) | version history |
 
 ## Contributing
