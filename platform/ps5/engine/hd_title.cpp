@@ -18,6 +18,7 @@
 #include "quick_save.h"
 #include "wide.h"
 #include "cheats.h"
+#include "problem_report.h"
 #ifdef FREEDINK_DMOD_SELECTOR
 #include "../online/dmod_store.h"
 #ifdef FREEDINK_DMOD_ONLINE
@@ -844,7 +845,7 @@ bool hd_title_render(SDL_Surface *target) {
     if(about_open && about_panel) {
         SDL_Rect panel={35,58,570,365};
         hd_menu_blit(about_panel,nullptr,frame,&panel);
-        const char *lines[]={"About GNU FreeDink 1.0.0","Dink Smallwood - Seth A. Robinson / RTsoft",
+        const char *lines[]={"About GNU FreeDink " FREEDINK_RELEASE,"Dink Smallwood - Seth A. Robinson / RTsoft",
             "GNU FreeDink - Sylvain Beucler and contributors",
             "Native PS5 port - Aykoth","PS5 graphics - ps5-opengl by BlackBearReloaded, Mesa",
             "Enhanced graphics - made with Real-ESRGAN",

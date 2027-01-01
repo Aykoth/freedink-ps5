@@ -1,4 +1,4 @@
-# Building the Setup programs, and replacing Qt (1.0.0)
+# Building the Setup programs, and replacing Qt (1.0.1)
 
 Work in the `freedink` folder of the source package. `scripts/stage-setup.py` collects what Setup needs; it takes the FreePats package named in `setup_gui/dependencies.py`, and the finished app in `engine/setup_gui/app` (the contents of the release's app, its FFPKG and `SHA256SUMS`; made by `scripts/build-setup-app.sh`).
 

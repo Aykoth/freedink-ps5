@@ -31,6 +31,11 @@
 #include "game_engine.h"
 #include "log.h"
 #include "input.h"
+#ifdef FREEDINK_PSG_RUNTIME
+#include "graphics_stats.h"
+#endif
+#include <stdlib.h>
+#include <stdio.h>
 #include "gfx.h"
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_controller.h"
@@ -54,6 +59,7 @@ int scancodejustpressed[SDL_NUM_SCANCODES];
 /* Mouse left click */
 /*bool*/int mouse1 = 0;
   
+void input_follow_pad(void);
 SDL_Joystick* jinfo;
 int joystick = /*true*/1;
 
@@ -164,80 +170,92 @@ void input_init(void)
       return;
     }
 
-  /* first tests if a joystick driver is present */
-  /* if TRUE it makes certain that a joystick is plugged in */
-  log_info("%i joystick(s) were found.", SDL_NumJoysticks());
-  if (SDL_NumJoysticks() <= 0)
-    return;
-
-  int i;
-  log_info("The names of the joysticks are:");
-  for (i = 0; i < SDL_NumJoysticks(); i++) {
-    SDL_Joystick* jinfo = SDL_JoystickOpen(i);
-    if (!jinfo) {
-      log_warn("Couln't open joystick %i: %s", i, SDL_GetError());
-      continue;
-    }
-    SDL_JoystickGUID jguid = SDL_JoystickGetGUID(jinfo);
-    char guid_str[200];
-    SDL_JoystickGetGUIDString(jguid, guid_str, 200);
-    log_info("  #%d %s [guid=%s] [compat=%d]",
-	     i, SDL_JoystickName(jinfo), guid_str,
-	     SDL_IsGameController(i));
-    SDL_JoystickClose(jinfo);
-  }
-  
-  log_info("Picking the first available one...");
-  // TODO: make joystick # configurable
-  for (i = 0; i < SDL_NumJoysticks(); i++) {
-    jinfo = SDL_JoystickOpen(i);
-    if (!jinfo) {
-      log_error("Couldn't open joystick #%d", i);
-      continue;
-    }
-
-    /* if (strcasestr(strdup(SDL_JoystickName(jinfo)), "accelerometer")) { */
-    char* joyname = strdup(SDL_JoystickName(jinfo));
-    char* pc = joyname;
-    while (*pc != '\0') {
-      *pc = tolower(*pc);
-      pc++;
-    }
-    int is_accelerometer = strstr(joyname, "accelerometer") != NULL;
-    free(joyname);
-    if (is_accelerometer) {
-      log_info("Ignoring accelerometer #%d", i);
-      SDL_JoystickClose(jinfo);
-      jinfo = NULL;
-      continue;
-    }
-  }
-  if (!jinfo) {
-    return;
-  }
-
-  /* Don't activate joystick events, Dink polls joystick
-     manually.  Plus events would pile up in the queue. */
-  /* SDL_JoystickEventState(SDL_ENABLE); */
-  
-  log_info("Name: %s", SDL_JoystickName(jinfo));
-  log_info("Number of axes: %d", SDL_JoystickNumAxes(jinfo));
-  log_info("Number of buttons: %d", SDL_JoystickNumButtons(jinfo));
-  log_info("Number of balls: %d", SDL_JoystickNumBalls(jinfo));
-  log_info("Number of hats: %d", SDL_JoystickNumHats(jinfo));
-  
+  /* Every signed-in user of the PS5 has a pad of their own. Listen to all
+     of them; the one in use becomes 'jinfo' (input_follow_pad). */
   joystick = 1;
+  input_follow_pad();
+}
+
+/* The pads that are open. 'jinfo' is one of them, or NULL. */
+static SDL_Joystick* pads[8];
+static int pads_wait = 0;
+
+static bool pad_used(SDL_Joystick* pad)
+{
+  for (int b = 0; b < SDL_JoystickNumButtons(pad); b++)
+    if (SDL_JoystickGetButton(pad, b))
+      return true;
+  return abs(SDL_JoystickGetAxis(pad, 0)) > 16000 || abs(SDL_JoystickGetAxis(pad, 1)) > 16000;
+}
+
+static void pads_note(const char* what)
+{
+  int open = 0, used = -1;
+  for (int i = 0; i < 8; i++) {
+    if (pads[i]) open++;
+    if (pads[i] && pads[i] == jinfo) used = i;
+  }
+#ifdef FREEDINK_PSG_RUNTIME
+  graphics_log("controllers: %s, open=%d, in use=%d", what, open, used);
+#else
+  log_info("controllers: %s, open=%d, in use=%d", what, open, used);
+#endif
+}
+
+/* Call after SDL_JoystickUpdate(). */
+void input_follow_pad(void)
+{
+  bool changed = false;
+  for (int i = 0; i < 8; i++)
+    if (pads[i] && !SDL_JoystickGetAttached(pads[i])) {
+      if (jinfo == pads[i]) jinfo = NULL;
+      SDL_JoystickClose(pads[i]);
+      pads[i] = NULL;
+      changed = true;
+    }
+  /* Users can sign in at any time: look again about once a second. */
+  if (--pads_wait <= 0) {
+    pads_wait = 60;
+    static int failures = 0;
+    for (int d = 0; d < SDL_NumJoysticks(); d++) {
+      const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(d);
+      int place = -1;
+      bool known = false;
+      for (int i = 7; i >= 0; i--) {
+	if (!pads[i]) place = i;
+	else if (SDL_JoystickInstanceID(pads[i]) == id) known = true;
+      }
+      if (known || place < 0) continue;
+      pads[place] = SDL_JoystickOpen(d);
+      if (pads[place]) changed = true;
+      else if (failures++ < 5) {
+	char words[160];
+	snprintf(words, sizeof words, "#%d does not open (%s)", d, SDL_GetError());
+	pads_note(words);
+      }
+    }
+  }
+  if (!jinfo)
+    for (int i = 0; i < 8 && !jinfo; i++) jinfo = pads[i];
+  if (changed) pads_note("list changed");
+  if (jinfo && pad_used(jinfo)) return;
+  for (int i = 0; i < 8; i++)
+    if (pads[i] && pads[i] != jinfo && pad_used(pads[i])) {
+      jinfo = pads[i];
+      pads_note("another one is used");
+      return;
+    }
 }
 
 void input_quit(void)
 {
   if (joystick == 1)
     {
-      if (jinfo != NULL)
-	{
-	  SDL_JoystickClose(jinfo);
-	  jinfo = NULL;
-	}
+      for (int i = 0; i < 8; i++)
+	if (pads[i]) SDL_JoystickClose(pads[i]);
+      memset(pads, 0, sizeof pads);
+      jinfo = NULL;
+      pads_wait = 0;
       SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
     }
 }

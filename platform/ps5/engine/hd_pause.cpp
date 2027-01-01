@@ -12,6 +12,7 @@
 #include "input.h"
 #include "cheats.h"
 #include "quick_save.h"
+#include "problem_report.h"
 #include "quest_keys.h"
 #include "live_sprites_manager.h"
 #include "game_state.h"
@@ -23,12 +24,13 @@
 extern void hd_title_click();
 namespace {
 // Rows of the pause menu: 1 to 99 are the script's own choices, the rest are ours.
-enum { AUDIO=101, CHEATS, QUICK_SAVE, QUICK_LOAD, BUTTONS, MORE, BACK };
+enum { AUDIO=101, CHEATS, QUICK_SAVE, QUICK_LOAD, BUTTONS, REPORT, MORE, BACK };
 int extra_selected=0;      // one of ours, or 0 while game_choice.cur says which of the script's
 bool more_open=false;      // our rows on a page of their own
 std::string opening;       // the list the script opened with; the ones that follow keep the original box
 bool own_script=false;     // the add-on has a pause script of its own
-bool audio_open=false, cheats_open=false, keys_open=false, settings_saved=true;
+bool audio_open=false, cheats_open=false, keys_open=false, report_open=false, settings_saved=true;
+std::string report_name;   // empty: it could not be written
 int audio_row=0, cheat_row=0, key_row=0, repeat_direction=0;
 Uint32 repeat_at=0;
 bool attempted=false;
@@ -103,9 +105,9 @@ bool row_hidden(int row) {
 }
 // From top to bottom.
 std::vector<int> rows() {
-    std::vector<int> all,ours={QUICK_SAVE,QUICK_LOAD,BUTTONS,AUDIO,CHEATS},r;
+    std::vector<int> all,ours={QUICK_SAVE,QUICK_LOAD,BUTTONS,AUDIO,CHEATS,REPORT},r;
     if(more_open) {all=ours;all.push_back(BACK);}
-    else if(usual()) all={1,QUICK_SAVE,QUICK_LOAD,2,3,4,5,6,BUTTONS,AUDIO,CHEATS};
+    else if(usual()) all={1,QUICK_SAVE,QUICK_LOAD,2,3,4,5,6,BUTTONS,AUDIO,CHEATS,REPORT};
     else {
         for(int i=1;i<=game_choice.last;++i) all.push_back(i);
         int count=0;
@@ -161,7 +163,7 @@ bool slider(const char *label,int y,int volume,bool selected) {
 }
 
 void hd_pause_audio_reset() {
-    extra_selected=0;audio_open=cheats_open=keys_open=false;audio_row=cheat_row=key_row=0;repeat_direction=0;
+    extra_selected=0;audio_open=cheats_open=keys_open=report_open=false;audio_row=cheat_row=key_row=0;repeat_direction=0;
     settings_saved=true;quick_file=quick_exists();more_open=false;
 }
 // The pause script has just shown its first list.
@@ -177,7 +179,7 @@ void hd_pause_opened() {
 bool hd_pause_audio_input(SDL_Surface *target,Uint32 now) {
     // game_choice.cpp knows the campaign's list; here for all others.
     if(hd_circle_pressed && pause_script() && list_text()==opening && (!usual() || game_choice.buffer[0]) && !extra_selected && !more_open &&
-       !audio_open && !cheats_open && !keys_open && resume_choice()) {
+       !audio_open && !cheats_open && !keys_open && !report_open && resume_choice()) {
         hd_circle_used=true;consume_audio_edges();click();leave_menu();return true;
     }
     if(!supported(target)){hd_pause_audio_reset();return false;}
@@ -240,6 +242,10 @@ bool hd_pause_audio_input(SDL_Surface *target,Uint32 now) {
         }
         consume_audio_edges();return true;
     }
+    if(report_open) {
+        if(back || hd_cross_pressed) {report_open=false;repeat_direction=0;click();}
+        consume_audio_edges();return true;
+    }
     const std::vector<int> list=rows();
     if(more_open && back) {
         more_open=false;extra_selected=MORE;repeat_direction=0;
@@ -277,6 +283,7 @@ bool hd_pause_audio_input(SDL_Surface *target,Uint32 now) {
             if(row==AUDIO){audio_open=true;audio_row=0;settings_saved=true;}
             else if(row==BUTTONS){keys_open=true;key_row=0;settings_saved=true;}
             else if(row==CHEATS){cheats_open=true;cheat_row=0;}
+            else if(row==REPORT){report_name=problem_report_write();report_open=true;}
             else if(row==MORE){more_open=true;extra_selected=QUICK_SAVE;}
             else {more_open=false;extra_selected=MORE;}
             click();
@@ -329,6 +336,15 @@ bool hd_pause_render(SDL_Surface *target) {
         ink(false);
         if(!settings_saved){if(!centered("Settings not saved",300))return false;}
         else if(key_row<count && !centered("Left / Right: button   Cross: use now",300))return false;
+    } else if(report_open) {
+        ink(false);if(!centered("Report a Problem",25))return false;
+        const bool ok=!report_name.empty();
+        const std::string words[]={ok?"The last minute was saved as":"The report could not be saved.",ok?report_name:"Is the drive full?",
+            ok?"in the folder freedink/reports":"",ok?"Please attach it in our GitHub Issues:":"",ok?"Aykoth / freedink-ps5":""};
+        int y=76;
+        for(const auto &w:words) {if(!w.empty()&&!centered(w.c_str(),y))return false;y+=36;}
+        highlight(267,39);
+        ink(true);if(!centered("Back",270))return false;
     } else {
         const std::vector<int> list=rows();
         const std::vector<std::string> title=heading();
@@ -337,7 +353,7 @@ bool hd_pause_render(SDL_Surface *target) {
         ink(false);
         for(const auto &words:title) {if(!centered(words.c_str(),y))return false;y+=step;}
         for(int i:list) {
-            static const char *const names[]={"Audio Options","Cheats","Quick Save","Quick Load","Add-on Buttons","More Options","Back"};
+            static const char *const names[]={"Audio Options","Cheats","Quick Save","Quick Load","Add-on Buttons","Report a Problem","More Options","Back"};
             std::string label=i>=AUDIO?names[i-AUDIO]:says(i,"Quit to Windows")||says(i,"Quit to OS")?"Quit Game":game_choice.line[i];
             for(size_t p;(p=label.find('`'))!=std::string::npos;) label.erase(p,2);
             if(font.text(label.c_str())>460 || font.text(label.c_str())<=0) {

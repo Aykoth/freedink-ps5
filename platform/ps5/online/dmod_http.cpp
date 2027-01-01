@@ -72,7 +72,7 @@ bool request(const std::string &url,const std::string &ca,Sink &sink,std::string
     SET_OPTION(CURLOPT_LOW_SPEED_LIMIT,256L);
     SET_OPTION(CURLOPT_LOW_SPEED_TIME,30L);
     SET_OPTION(CURLOPT_MAXFILESIZE_LARGE,static_cast<curl_off_t>(sink.limit));
-    SET_OPTION(CURLOPT_USERAGENT,"GNU-FreeDink-PS5/1.0.0");
+    SET_OPTION(CURLOPT_USERAGENT,"GNU-FreeDink-PS5/1.0.1");
     SET_OPTION(CURLOPT_WRITEFUNCTION,write_data);
     SET_OPTION(CURLOPT_WRITEDATA,&sink);
     SET_OPTION(CURLOPT_NOPROGRESS,0L);

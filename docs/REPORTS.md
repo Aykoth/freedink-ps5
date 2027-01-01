@@ -1,7 +1,5 @@
 # Reporting a problem (from 1.0.1)
 
-> Version 1.0.1 is not released yet. With 1.0.0, see [known issues](KNOWN_ISSUES.md) for what to send.
-
 ## Something looks or works wrong
 1. Right after it happens, open the pause menu and choose **Report a Problem**.
 2. The game saves a file in `<drive>/freedink/reports`, named `report-DATE.txt`.

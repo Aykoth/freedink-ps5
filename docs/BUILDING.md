@@ -1,6 +1,6 @@
-# Building (1.0.0)
+# Building (1.0.1)
 
-The release page offers `FreeDink-PS5-v1.0.0-Source.tar`: this repository plus the exact sources of every library in the program. Its README has the steps:
+The release page offers `FreeDink-PS5-v1.0.1-Source.tar`: this repository plus the exact sources of every library in the program. Its README has the steps:
 
     freedink/scripts/build-from-source.sh /path/to/NEW_FOLDER
 

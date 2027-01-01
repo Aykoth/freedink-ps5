@@ -73,6 +73,8 @@ extern bool gfx_set_truecolor(bool on);
 #endif
 #ifdef FREEDINK_HD_INTERFACE
 #include "hd_settings.h"
+#include "problem_report.h"
+extern bool hd_pause_on();
 #include "hd_art.h"
 #endif
 
@@ -355,6 +357,9 @@ bool App::check_arg(int argc, char *argv[]) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,PACKAGE_STRING,log_getLastLog(),NULL);
         return false;
     }
+#ifdef FREEDINK_HD_INTERFACE
+	problem_report_start();
+#endif
 #ifdef FREEDINK_PSG_RUNTIME
 	music_bank_prepare(); // first start only: builds the MIDI instruments from the player's HD files
 #endif
@@ -500,6 +505,9 @@ void App::loop() {
 		
 		/* Main app logic */
 		logic();
+#ifdef FREEDINK_HD_INTERFACE
+		problem_report_frame(hd_pause_on());
+#endif
 		
 		/* Clean-up finished sounds: normally this is done by
 		   SDL_mixer but since we're using effects tricks to

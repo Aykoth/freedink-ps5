@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1
+
+- The controller works when more than one user is signed in to the PS5. The game follows the controller in use; before, it listened only to the last user's.
+- Report a Problem in the pause menu saves the last minute and the state of the game in `<drive>/freedink/reports`.
+- After a crash or a freeze, the next start saves a report there.
+
 ## v1.0.0
 
 - Enhanced graphics at four times the original size for the game, its menus and add-ons, made from the player's own files by the new program FreeDink HD Art. Options > Graphics: Enhanced or Original.

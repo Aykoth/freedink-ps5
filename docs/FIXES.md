@@ -4,7 +4,7 @@
 
 | What players saw | Cause | Fix | Checked on |
 | --- | --- | --- | --- |
-| The controller did nothing (1.0.1) | With two users signed in to the PS5, the game listened to the second user's controller only | It listens to all signed-in users and follows the controller in use, also one that signs in later | PC |
+| The controller did nothing (1.0.1) | With two users signed in to the PS5, the game listened to the second user's controller only | It listens to all signed-in users and follows the controller in use, also one that signs in later | PS5 |
 | Many older add-ons would not install ("Truncated or corrupted") | Old packing tools leave out the empty end of the archive | The missing end is added when all real data is present. 298 of 305 tested add-ons install; before it was 247 | PS5 |
 | Wrong colours in some add-ons | They need more than 256 colours | Options > Colors > True color | PS5 |
 | MIDI music with the wrong instruments on the first start from M.2 | The path was set before the drive was known | It is set afterwards | PS5 |

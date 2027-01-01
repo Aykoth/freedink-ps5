@@ -47,7 +47,7 @@ RC1 (2026-12-15), RC2 (2026-12-16) and 0.8.0 Beta (2026-12-17) are on the [relea
 | Build | What changed | Result on the PS5 |
 | --- | --- | --- |
 | candidate 1 | Problem reports | Report written and complete; controller did nothing while two users were signed in |
-| candidate 2 | The game follows the controller in use | Not tried yet |
+| candidate 2 | The game follows the controller in use. **Published as 1.0.1** | Passed with two users signed in |
 
 ## Program files
 SHA-256 of `eboot.bin`. Older test files are no longer kept; the published ones are on the releases page.

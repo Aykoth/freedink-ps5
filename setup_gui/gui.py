@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QFormLayout,
 class Setup(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("FreeDink PS5 Setup 1.0.0")
+        self.setWindowTitle("FreeDink PS5 Setup 1.0.1")
         self.resize(790, 900)
         self.setStyleSheet("""
             QWidget { background: #121826; color: #e8edf5; font-size: 14px; }

@@ -1,18 +1,16 @@
 ---
 name: Bug report
-about: Report a reproducible FreeDink PS5 issue
+about: Report a FreeDink PS5 issue
 ---
 
-**Version and host OS:**
+**What happened, and what did you expect?**
 
-**PS5 firmware / homebrew environment:**
+**Steps to make it happen again:**
 
-**Asset edition (HD / classic) and campaign area:**
+**FreeDink version and PS5 firmware:**
 
-**Steps to reproduce:**
+**Dink Smallwood HD or classic; main game or which D-Mod:**
 
-**Expected and actual behavior:**
+**Report file:** in the pause menu choose Report a Problem, or start the game once more after a crash. Attach the newest file from `<drive>/freedink/reports`. A photo helps too.
 
-**Sanitized log excerpts (optional):**
-
-Do not attach proprietary assets, saves, personal artwork, credentials or private network information.
+Do not attach game files, saves or passwords.

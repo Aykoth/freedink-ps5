@@ -1,6 +1,6 @@
 # GNU FreeDink for PS5
 
-![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![Version](https://img.shields.io/badge/Version-1.0.0-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-8957e5)
+![Platform](https://img.shields.io/badge/Platform-PS5-003791) ![Version](https://img.shields.io/badge/Version-1.0.1-238636) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Assets](https://img.shields.io/badge/Assets-BYOA-orange) ![Title ID](https://img.shields.io/badge/Title%20ID-PPSA89215-8957e5)
 
 Native PlayStation 5 port of GNU FreeDink, the free engine for Dink Smallwood. No emulator.
 
@@ -29,6 +29,7 @@ The PS5 must already be able to run homebrew, with ShadowMountPlus and ftpsrv.
 - True color option for D-Mods that need it
 - Optional cheats: invincibility, instant magic, infinite gold, more experience
 - DualSense with changeable buttons, touchpad map; add-ons that use extra keys get L1, R1, L2 and R2
+- **Report a Problem** in the pause menu saves a file for a bug report
 - One app for internal storage, M.2 and USB
 
 ## Controls
@@ -56,7 +57,7 @@ The PS5 must already be able to run homebrew, with ShadowMountPlus and ftpsrv.
 | [Building](docs/BUILDING.md) | from the source package |
 | [How it works](docs/HOW_IT_WORKS.md) | the parts, and the folders on the console |
 | [Fixes](docs/FIXES.md), [build history](docs/BUILD_HISTORY.md) | faults and their causes, every build with its result |
-| [Reporting a problem](docs/REPORTS.md) | the report file of 1.0.1 (not released yet) |
+| [Reporting a problem](docs/REPORTS.md) | the report file, and what is in it |
 | [All documents](docs/README.md) | with those for earlier versions |
 | [Changelog](CHANGELOG.md) | version history |
 

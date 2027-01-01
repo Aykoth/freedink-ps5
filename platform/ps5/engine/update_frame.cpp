@@ -53,6 +53,7 @@
 #include "log.h"
 #include "rect.h"
 #include "input.h"
+extern void input_follow_pad(void);
 #include "sfx.h"
 #include "text.h"
 #include "game_choice.h"
@@ -70,6 +71,7 @@
 #include "SDL_mixer.h"
 extern void game_pause_clock(bool);
 static bool hd_game_paused = false;
+bool hd_pause_on() { return hd_game_paused; }
 static bool hd_music_paused = false;
 static unsigned hd_paused_channels = 0;
 static bool hd_pause_choice() {
@@ -152,6 +154,7 @@ void check_joystick()
   if (joystick)
     {
       SDL_JoystickUpdate(); // required even with joystick events enabled
+      input_follow_pad();
       Sint16 x_pos = 0, y_pos = 0;
       /* SDL counts buttons from 0, not from 1 */
       int i = 0;
